@@ -18,6 +18,7 @@ import {
 } from "./contract.service";
 import { createPlanDeliveryLink } from "./delivery-link";
 import { sendPlanDeliveryReminderEmail } from "./email.service";
+import { purgeOldVerificationCodes } from "./verification.service";
 
 /**
  * Tareas diarias (SDD §7.8). Las ejecuta `GET /api/cron/daily` (Vercel Cron, una vez al día).
@@ -30,6 +31,8 @@ export type DailyJobsResult = {
   completed: number;
   reminders: { sent: number; failed: number; skippedNotBusinessDay: boolean };
   rateLimitBucketsPurged: number;
+  /** Códigos de verificación vencidos hace más de un día que se borraron (A36). */
+  otpCodesPurged: number;
 };
 
 export async function runDailyJobs(
@@ -42,7 +45,15 @@ export async function runDailyJobs(
   const completed = await completeExpiredContracts(db, now);
   const reminders = await sendPlanDeliveryReminders(db, now);
   const rateLimitBucketsPurged = await purgeRateLimitBuckets(undefined, db, now);
-  return { expiredPending, scheduledActivated, completed, reminders, rateLimitBucketsPurged };
+  const otpCodesPurged = await purgeOldVerificationCodes(db, now);
+  return {
+    expiredPending,
+    scheduledActivated,
+    completed,
+    reminders,
+    rateLimitBucketsPurged,
+    otpCodesPurged,
+  };
 }
 
 /**

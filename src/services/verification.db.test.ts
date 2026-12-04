@@ -11,7 +11,7 @@ vi.mock("./email.service", async (importOriginal) => ({
   sendVerificationCodeEmail: (...args: unknown[]) => sendVerificationCodeEmail(...args),
 }));
 
-const { confirmVerificationCode, requestVerificationCode, OTP_TTL_MS } =
+const { confirmVerificationCode, purgeOldVerificationCodes, requestVerificationCode, OTP_TTL_MS } =
   await import("./verification.service");
 const { EmailDeliveryError } = await import("./email.service");
 
@@ -154,5 +154,24 @@ describe.skipIf(!testDatabaseUrl)("verification.service con PostgreSQL (RF-15, A
     expect(await confirmVerificationCode("otra@example.com", lastCode(), prisma, t0)).toEqual({
       status: "expired",
     });
+  });
+
+  it("el cron borra los códigos que vencieron hace más de un día (A36)", async () => {
+    const now = new Date("2026-12-04T15:00:00Z");
+    const code = (email: string, expiresAt: Date) =>
+      prisma.oTPVerification.create({
+        data: {
+          email,
+          codeHash: "h",
+          expiresAt,
+          createdAt: new Date(expiresAt.getTime() - OTP_TTL_MS),
+        },
+      });
+    await code("viejo@example.com", new Date("2026-12-03T14:00:00Z")); // venció hace 25 h
+    await code("ayer@example.com", new Date("2026-12-03T16:00:00Z")); // venció hace 23 h
+    await code("vigente@example.com", new Date("2026-12-04T15:05:00Z"));
+    expect(await purgeOldVerificationCodes(prisma, now)).toBe(1);
+    const left = await prisma.oTPVerification.findMany({ select: { email: true } });
+    expect(left.map((c) => c.email).sort()).toEqual(["ayer@example.com", "vigente@example.com"]);
   });
 });

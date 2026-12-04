@@ -245,7 +245,10 @@ vez en live.
 **Crear una cortesía** (no cobrarle a alguien):
 
 1. Un cupón del **100 %** con duración **Forever** (puede ser uno solo para todas las cortesías).
-2. Para cada persona, un **código propio de un solo uso** (límite de canjes: 1), p. ej. `CORTESIA-ANA`.
+2. Para cada persona, un **código propio de un solo uso** (límite de canjes: 1) **con una parte al azar**, p. ej.
+   `CORTESIA-ANA-7Q2K`, y una **fecha de vencimiento** corta (p. ej. 7 días). Un código fácil de adivinar
+   (`CORTESIA-ANA`) lo podría canjear otra persona antes (DECISIONS A36). Evita caracteres que se confunden (O/0,
+   I/1).
 3. La persona se inscribe en la landing con **"Suscripción mensual con tarjeta"**, escribe su código y registra su
    tarjeta: ve "Sin costo (cortesía)" y paga $0. Cada mes se renueva en $0 y te llega la renovación con el botón de
    entrega, como con cualquier cliente. La tarjeta no se cobra mientras tenga el cupón.

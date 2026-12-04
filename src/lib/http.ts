@@ -81,6 +81,17 @@ export function getUserAgent(request: NextRequest): string | null {
 type ParsedBody<T> = { ok: true; data: T } | { ok: false; response: NextResponse };
 
 /**
+ * `415` si la solicitud no es `application/json`, o `null`. Un formulario HTML de otro sitio no
+ * puede mandar ese tipo sin una verificación previa CORS (que la app no permite): es una defensa
+ * contra CSRF además de la cookie `SameSite=Lax`. También la usan las rutas `POST` sin body.
+ */
+export function requireJsonContentType(request: NextRequest): NextResponse | null {
+  const contentType = request.headers.get("content-type") ?? "";
+  if (contentType.toLowerCase().startsWith("application/json")) return null;
+  return jsonError(415, "unsupported_media_type", "Se esperaba JSON.");
+}
+
+/**
  * Lee y valida un body JSON con Zod. Exigir `application/json` también evita que un formulario
  * HTML de otro sitio pueda enviar la solicitud sin una verificación previa CORS.
  */
@@ -88,13 +99,8 @@ export async function parseJsonBody<S extends z.ZodType>(
   request: NextRequest,
   schema: S,
 ): Promise<ParsedBody<z.output<S>>> {
-  const contentType = request.headers.get("content-type") ?? "";
-  if (!contentType.toLowerCase().startsWith("application/json")) {
-    return {
-      ok: false,
-      response: jsonError(415, "unsupported_media_type", "Se esperaba JSON."),
-    };
-  }
+  const notJson = requireJsonContentType(request);
+  if (notJson) return { ok: false, response: notJson };
   let raw: unknown;
   try {
     raw = await request.json();

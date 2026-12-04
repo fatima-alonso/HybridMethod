@@ -1,6 +1,6 @@
 # Plan de desarrollo — THE HYBRID METHOD (MVP)
 
-Basado en SRS v1.11 y SDD v1.19 (ya incluyen las decisiones A1–A12 y A14–A34). Una fase por sesión de Claude Code → un PR por fase.
+Basado en SRS v1.11 y SDD v1.20 (ya incluyen las decisiones A1–A12 y A14–A36). Una fase por sesión de Claude Code → un PR por fase.
 Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respondió B1–B12 (DECISIONS A17–A22).
@@ -264,7 +264,7 @@ recuerda si tiene cupón y avisa al cliente y a Ferro cuando lo pierde. Correos 
 (descuento parcial y del 100 % en el pago único, código ilegible, cortesía para siempre, acumulado con el 10 %, cupón de
 varios meses, cupón quitado, cancelación programada), restricción de la BD, plantillas e interfaz.
 
-## Fase 7C — Revisión de seguridad ⬜ (RNF-01, SDD §9, §12.3)
+## Fase 7C — Revisión de seguridad ✅ (RNF-01, SDD §9, §12.3)
 Decidido el 2026-12-04: revisar el código antes de desplegar (Fase 8), para que lo que se encuentre se corrija antes de
 que haya clientes y datos reales. Se hace sobre `main` con la Fase 7B ya fusionada.
 - **Acceso a datos:** nadie ve ni cambia datos de otro cliente por conocer su correo o una referencia (sesión de
@@ -284,6 +284,13 @@ que haya clientes y datos reales. Se hace sobre `main` con la Fase 7B ya fusiona
 - Entregable: un reporte con los hallazgos por gravedad (crítico, importante, menor) y las correcciones con sus pruebas
   en el PR de la fase. Las decisiones nuevas, en DECISIONS.
 
+**Resultado (2026-12-04).** DECISIONS A36, SDD v1.20. Sin hallazgos críticos; las pruebas de SDD §12.3 ya estaban
+cubiertas. Cambios: encabezados de seguridad en todo el sitio (HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy`,
+`Permissions-Policy`, sin `X-Powered-By`) y CSP en Report-Only (se hace obligatoria en la Fase 8); `/api/portal` exige
+JSON; el cron borra los códigos de verificación un día después de vencer; `cross-spawn` actualizado (`npm audit` sin
+vulnerabilidades); el README pide códigos de cortesía con una parte al azar y vencimiento. Pruebas de los encabezados,
+del 415 del portal y de la limpieza de códigos.
+
 ## Fase 8 — Lanzamiento ⬜ (RNF-01, RNF-03, RNF-08, SDD §11)
 - Versión final de privacidad y condiciones (hay un borrador desde el 2026-11-24, DECISIONS A22): datos del
   responsable y revisión legal.
@@ -295,4 +302,20 @@ que haya clientes y datos reales. Se hace sobre `main` con la Fase 7B ya fusiona
 - Revisión de seguridad de la configuración en staging, antes de producción (complementa la Fase 7C): variables de
   entorno en Vercel (claves live solo en producción, `STRIPE_WEBHOOK_SECRET`, hash del PIN de Ferro, `CRON_SECRET`),
   acceso a Neon, HTTPS y dominio, el cron exige su secreto, Customer Portal y reintentos configurados en Stripe live.
+- Pasar la CSP de `Content-Security-Policy-Report-Only` a `Content-Security-Policy` (DECISIONS A36) después de recorrer
+  en staging los tres flujos de pago con la consola del navegador abierta sin violaciones.
+- Seguridad de la cuenta de Stripe (fuera del código, complementa la Fase 7C):
+  - **Verificación en dos pasos** en todas las cuentas con acceso al Dashboard, y solo las personas necesarias, con el
+    rol mínimo. Quien entra puede crear cupones del 100 %, cancelar suscripciones o ver datos de clientes.
+  - Claves live solo en las variables de entorno de producción de Vercel, nunca en archivos ni en mensajes.
+  - Para la app en Vercel, una **clave restringida** (`rk_live_…`) con solo los permisos que usa: Checkout Sessions
+    (escritura), Customers (escritura, para crearlos), Prices (lectura, para comprobar el precio antes de cobrar),
+    Subscriptions (escritura: leerlas y cancelarlas al agotarse los cobros), Customer Portal (escritura) y Promotion
+    Codes (lectura). Comprobar en staging los
+    tres flujos, el portal y los cupones con esa clave. Los scripts que corre quien mantiene el sistema
+    (`stripe:sync`, que crea productos y precios, y `customer:change-email`) pueden necesitar más permisos: usarlos con
+    su propia clave, solo en su computadora.
+  - Webhook de producción solo con los eventos que la app usa (`STRIPE_WEBHOOK_EVENTS` en `src/lib/stripe.ts`) y su
+    `whsec_` solo en Vercel.
+  - Confirmar que Radar (protección contra fraude) y 3D Secure siguen con la configuración por defecto de Stripe.
 - Prueba de punta a punta de los tres flujos en staging, incluida la entrega del plan.
