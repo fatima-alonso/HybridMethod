@@ -1,9 +1,10 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { HERO, SECTION_IDS, applicationHref } from "@/content/landing";
 import { Container } from "@/components/shared/Container";
-import { ImagePlaceholder } from "@/components/shared/ImagePlaceholder";
 import { buttonPrimary, buttonSecondary } from "@/components/shared/styles";
+import heroPhoto from "../../../public/images/hero-ferro.jpg";
 
 export function Hero() {
   return (
@@ -43,7 +44,18 @@ export function Hero() {
             </Link>
           </p>
         </div>
-        <ImagePlaceholder label={HERO.imageLabel} className="aspect-[4/5] w-full lg:aspect-[4/5]" />
+        <div className="relative aspect-[4/5] w-full overflow-hidden border border-bone/15">
+          {/* Es lo primero que se ve: se carga con prioridad (LCP). */}
+          <Image
+            src={heroPhoto}
+            alt={HERO.imageAlt}
+            fill
+            priority
+            placeholder="blur"
+            sizes="(min-width: 1024px) 45vw, 100vw"
+            className="object-cover"
+          />
+        </div>
       </Container>
     </section>
   );

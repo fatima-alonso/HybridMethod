@@ -1,7 +1,9 @@
+import Image from "next/image";
+
 import { ABOUT, SECTION_IDS } from "@/content/landing";
 import { Container } from "@/components/shared/Container";
-import { ImagePlaceholder } from "@/components/shared/ImagePlaceholder";
 import { SectionHeading } from "@/components/shared/SectionHeading";
+import aboutPhoto from "../../../public/images/about-ferro.jpg";
 
 export function About() {
   return (
@@ -12,10 +14,17 @@ export function About() {
     >
       <Container>
         <div className="grid gap-12 lg:grid-cols-[1fr_1.2fr] lg:items-center">
-          <ImagePlaceholder
-            label={ABOUT.imageLabel}
-            className="order-last aspect-[4/5] w-full lg:order-first"
-          />
+          <div className="relative order-last aspect-[4/5] w-full overflow-hidden border border-bone/15 lg:order-first">
+            {/* La foto es más alta que el marco (2:3): se recorta abajo y conserva la cara. */}
+            <Image
+              src={aboutPhoto}
+              alt={ABOUT.imageAlt}
+              fill
+              placeholder="blur"
+              sizes="(min-width: 1024px) 40vw, 100vw"
+              className="object-cover object-[50%_20%]"
+            />
+          </div>
           <div>
             <SectionHeading id="about-title" title={ABOUT.title} />
             <p className="mt-6 font-display text-3xl font-bold text-volt uppercase sm:text-4xl">

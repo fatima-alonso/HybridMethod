@@ -1,8 +1,29 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { defineConfig, type Plugin } from "vitest/config";
+
+/**
+ * En Next.js, `import foto from "…/foto.jpg"` da un objeto con `src`, `width`, `height` y
+ * `blurDataURL` (lo usa `next/image`). En Vitest daría solo la ruta, así que se imita ese objeto.
+ */
+function nextStaticImages(): Plugin {
+  return {
+    name: "next-static-images",
+    enforce: "pre",
+    load(id) {
+      if (!/\.(jpe?g|png|webp|avif)$/i.test(id)) return null;
+      const src = `/_next/static/media/${id.split("/").pop()}`;
+      return `export default ${JSON.stringify({
+        src,
+        width: 800,
+        height: 1000,
+        blurDataURL: "data:image/png;base64,iVBORw0KGgo=",
+      })};`;
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [nextStaticImages(), react()],
   resolve: { tsconfigPaths: true },
   test: {
     environment: "node",
