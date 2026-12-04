@@ -76,8 +76,8 @@ export const ABOUT = {
       detail: "Strength · Endurance · Performance.",
     },
   ],
-  /** Retrato de Ferro (2026-12-04). */
-  imageAlt: "Ferro con los brazos cruzados frente a una pared negra",
+  /** Retrato de Ferro (2026-12-04, en blanco y negro). */
+  imageAlt: "Retrato en blanco y negro de Ferro con los brazos cruzados frente a una pared negra",
 };
 
 export const PROGRAMS_SECTION = {

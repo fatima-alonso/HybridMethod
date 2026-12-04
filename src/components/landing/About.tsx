@@ -15,7 +15,7 @@ export function About() {
       <Container>
         <div className="grid gap-12 lg:grid-cols-[1fr_1.2fr] lg:items-center">
           <div className="relative order-last aspect-[4/5] w-full overflow-hidden border border-bone/15 lg:order-first">
-            {/* La foto es más alta que el marco (2:3): se recorta abajo y conserva la cara. */}
+            {/* Si una foto futura es más alta que el marco 4:5, se recorta abajo y conserva la cara. */}
             <Image
               src={aboutPhoto}
               alt={ABOUT.imageAlt}
