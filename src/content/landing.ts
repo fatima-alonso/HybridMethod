@@ -36,7 +36,7 @@ export const HERO = {
   primaryCta: "Elige tu programa",
   secondaryCta: "Cómo funciona",
   /** Foto principal (2026-12-04). */
-  imageAlt: "Ferro, de negro y con micrófono de diadema, dando indicaciones en el gimnasio",
+  imageAlt: "Ferro, de negro y con micrófono de diadema, dando indicaciones en Bunker Studio",
 };
 
 /**
