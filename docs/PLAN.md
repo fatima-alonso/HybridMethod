@@ -304,4 +304,16 @@ del 415 del portal y de la limpieza de códigos.
   acceso a Neon, HTTPS y dominio, el cron exige su secreto, Customer Portal y reintentos configurados en Stripe live.
 - Pasar la CSP de `Content-Security-Policy-Report-Only` a `Content-Security-Policy` (DECISIONS A36) después de recorrer
   en staging los tres flujos de pago con la consola del navegador abierta sin violaciones.
+- Seguridad de la cuenta de Stripe (fuera del código, complementa la Fase 7C):
+  - **Verificación en dos pasos** en todas las cuentas con acceso al Dashboard, y solo las personas necesarias, con el
+    rol mínimo. Quien entra puede crear cupones del 100 %, cancelar suscripciones o ver datos de clientes.
+  - Claves live solo en las variables de entorno de producción de Vercel, nunca en archivos ni en mensajes.
+  - Para la app en Vercel, una **clave restringida** (`rk_live_…`) con solo los permisos que usa: Checkout Sessions,
+    Customers, Subscriptions, Invoices (lectura), Billing Portal y Promotion Codes (lectura). Comprobar en staging los
+    tres flujos, el portal y los cupones con esa clave. Los scripts que corre quien mantiene el sistema
+    (`stripe:sync`, que crea productos y precios, y `customer:change-email`) pueden necesitar más permisos: usarlos con
+    su propia clave, solo en su computadora.
+  - Webhook de producción solo con los eventos que la app usa (`STRIPE_WEBHOOK_EVENTS` en `src/lib/stripe.ts`) y su
+    `whsec_` solo en Vercel.
+  - Confirmar que Radar (protección contra fraude) y 3D Secure siguen con la configuración por defecto de Stripe.
 - Prueba de punta a punta de los tres flujos en staging, incluida la entrega del plan.
