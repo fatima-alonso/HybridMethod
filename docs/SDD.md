@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.19 |
+| **Versión** | 1.20 |
 | **Estado** | Diseño técnico actualizado |
 | **Relacionado con** | SRS v1.11 |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
@@ -19,6 +19,7 @@
 | 1.8 | 2026-11-24 | Respuestas de Ferro (DECISIONS A17–A22): `Program.subscriptionPrice` (10 % de descuento); entidades ServicePeriod y PlanDeliveryLink; estados `scheduled` y `expired`; `Contract.lastActivityAt` y un solo pendiente por cliente; periodos de un mes desde la fecha de pago; registro informativo de la entrega del plan con botón y recordatorios (§7.8); Customer Portal (§7.7); cron diario; Neon y GoDaddy. |
 | 1.10 | 2026-11-25 | Fase 4, parte 2 (DECISIONS A25): §4 `contract-request`, `service-period`, `delivery` y `cron` services; §7.3 respuestas (`outcome`, 201/200, 409) y `pendingAction`; §7.8 festivos de la LFT, horario del cron y reintento de recordatorios. |
 | 1.9 | 2026-11-24 | Fase 4, confirmación de transferencias (DECISIONS A23): §4 `transfer-approval.service`; §7.6 conteo de intentos antes de comparar el PIN, respuestas y rate limits de la confirmación y la regeneración; §9.3 PIN de 6 a 12 dígitos solo con bcrypt. |
+| 1.20 | 2026-12-04 | Fase 7C, revisión de seguridad (DECISIONS A36): §4 `security-headers`; §9.5 encabezados de seguridad, CSP en Report-Only, rutas `POST` solo JSON, IP de los rate limits; §9.6 los códigos de verificación se borran un día después de vencer. |
 | 1.19 | 2026-11-27 | Fase 7B, cupones (DECISIONS A34): §4 `discount.service`; §5.3 Payment con `discountAmount` y `promotionCode` (pago de $0 solo con descuento), Subscription con `hasDiscount` y `promotionCode`; §6.1 `allow_promotion_codes` y `payment_method_collection: always`; §6.2 correos con descuento y Subscription Discount Ended; §7.4; §7.5 `no_payment_required` y facturas de $0 por descuento. Script `customer:change-email` (DECISIONS A35). |
 | 1.18 | 2026-11-27 | Fase 7, portal y cancelación (DECISIONS A33): §4 página `suscripcion`, `portal` y `subscription-notifications` services; §6.2 correos de cancelación al pedirla y al terminar, de cambio de programa y de cancelación deshecha; §7.7 estados que abren el portal, respuestas, rate limit y detección de los cambios; §8.5. |
 | 1.17 | 2026-11-26 | Reintentos de la suscripción (DECISIONS A32): §6.1 tres intentos en días seguidos en lugar de Smart Retries; §7.5 al último intento fallido la app cancela la suscripción y el contrato; §8.3 y §13. |
@@ -175,6 +176,7 @@ the-hybrid-method/
 │   │   ├── validations.ts
 │   │   ├── crypto.ts
 │   │   ├── rate-limit.ts
+│   │   ├── security-headers.ts   # encabezados de seguridad y CSP (Fase 7C)
 │   │   └── config.ts
 │   ├── services/
 │   │   ├── customer.service.ts
@@ -1049,8 +1051,14 @@ Los endpoints deben validar:
 - Los límites de intentos en operaciones sensibles.
 - Las reglas de negocio antes de modificar registros.
 
+Además (Fase 7C, DECISIONS A36):
+- **Encabezados en todas las rutas** (`src/lib/security-headers.ts`, `next.config.ts`): `Strict-Transport-Security` (dos años, sin `includeSubDomains`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` (los enlaces privados mantienen `no-referrer`), `Permissions-Policy` (sin cámara, micrófono ni ubicación; sin tocar `payment`, que usan Apple Pay y Google Pay del formulario de Stripe) y sin `X-Powered-By`.
+- **CSP en modo `Report-Only`**: permite el sitio, Stripe.js y el formulario de pago de Stripe, y prohíbe iframes de otros sitios (`frame-ancestors 'none'`). Se pasa a obligatoria en la Fase 8, después de revisar en staging que la consola no muestra violaciones en los tres flujos de pago.
+- **Todas las rutas `POST` exigen `application/json`** (también `/api/portal`, que no tiene body): junto con la cookie `SameSite=Lax`, impide que un formulario de otro sitio las llame (CSRF).
+- **IP de los rate limits**: el primer valor de `x-forwarded-for`, que Vercel sobrescribe para que el cliente no pueda falsificarlo. Si la app se aloja en otro lugar, hay que revisar `getClientIp`.
+
 ### 9.6 Protección de datos
-Se pide y guarda solo la información necesaria para prestar el servicio y procesar la contratación. La política de privacidad y las condiciones de contratación deben estar accesibles desde el formulario y desde el footer. Los registros de auditoría y de errores no deben incluir códigos, tokens ni PIN.
+Se pide y guarda solo la información necesaria para prestar el servicio y procesar la contratación. La política de privacidad y las condiciones de contratación deben estar accesibles desde el formulario y desde el footer. Los registros de auditoría y de errores no deben incluir códigos, tokens ni PIN. Los códigos de verificación (OTP) se borran en el cron diario un día después de vencer (A36): guardan el correo de personas que quizá nunca se inscribieron.
 
 ---
 

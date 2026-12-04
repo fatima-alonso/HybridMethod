@@ -1,7 +1,7 @@
 # Decisiones — THE HYBRID METHOD
 
 Registro de decisiones y temas pendientes. Las decisiones A1–A8 ya están integradas en
-**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; este archivo conserva el porqué de cada una. Cuando se tome una
+**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; este archivo conserva el porqué de cada una. Cuando se tome una
 decisión nueva, se anota aquí y se actualizan el SRS/SDD en el mismo cambio.
 
 ## A. Decisiones tomadas (2026-11-23)
@@ -817,6 +817,35 @@ cambiarlo, Ferro lo pide y quien mantiene el sistema corre `npm run customer:cha
 
 No hay pantalla para que el cliente lo cambie solo; si se vuelve frecuente, sería una opción "Cambiar mi correo" en
 `/suscripcion` con un código al correo actual y otro al nuevo.
+
+### A36. Fase 7C: revisión de seguridad antes del lanzamiento (2026-12-04)
+Revisión del código completo antes de desplegar (PLAN, Fase 7C). No se encontró nada crítico. Lo que ya estaba bien:
+sesión de verificación firmada (HMAC, `HttpOnly`, `SameSite=Lax`, `Secure` y `__Host-` en producción), OTP con hash
+HMAC, 5 intentos y respuesta igual exista o no el correo; tokens de 32 bytes guardados solo como hash, de un solo uso y
+con vencimiento; PIN con bcrypt y conteo atómico de intentos; firma e idempotencia de los webhooks; importes, Price IDs
+y cupones siempre del servidor o de Stripe; cron con su secreto comparado en tiempo constante; logs sin datos
+personales ni códigos; correos escapados; sin secretos en el repositorio ni en su historial. Las pruebas de SDD §12.3
+ya estaban cubiertas.
+
+Cambios (todos reversibles):
+- **Encabezados de seguridad en todo el sitio** (importante): HSTS de dos años sin `includeSubDomains` (otros
+  subdominios del dominio de GoDaddy podrían no tener HTTPS), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`,
+  `Permissions-Policy` y sin `X-Powered-By`. Antes solo los enlaces privados tenían encabezados propios.
+- **CSP en modo Report-Only**: una CSP obligatoria que bloqueara algún dominio de Stripe rompería los pagos, y aquí no
+  se puede probar con el Stripe real. En la Fase 8, en staging, se recorren los tres flujos con la consola abierta y, si
+  no hay violaciones, se cambia el encabezado a `Content-Security-Policy`.
+- **`POST /api/portal` exige `application/json`** como las demás rutas `POST` (menor: la cookie `SameSite=Lax` ya
+  impedía el CSRF).
+- **Los códigos de verificación se borran un día después de vencer** en el cron diario (menor, minimización de datos).
+- **Dependencia**: `cross-spawn` 7.0.6 → 7.1.2 (`npm audit fix`). Era una vulnerabilidad crítica solo en Windows, en
+  herramientas de desarrollo (ESLint, Prisma); no llegaba a la app en Vercel.
+- **Códigos de cortesía difíciles de adivinar** (importante, de operación): un código como `CORTESIA-ANA` se puede
+  adivinar y canjear antes que la persona. El README pide un sufijo aleatorio (`CORTESIA-ANA-7Q2K`), límite de 1 canje
+  y una fecha de vencimiento corta (p. ej. 7 días), y evitar caracteres que se confunden (O/0, I/1).
+
+Pendiente para la Fase 8 (configuración, en staging): variables de entorno de Vercel, acceso a Neon, HTTPS y dominio, el
+cron con su secreto, Stripe live, y pasar la CSP a obligatoria. La IP de los rate limits depende de que Vercel
+sobrescriba `x-forwarded-for`.
 
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 

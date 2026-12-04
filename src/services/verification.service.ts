@@ -111,3 +111,21 @@ export async function confirmVerificationCode(
   if (used.count === 0) return { status: "expired" };
   return { status: "verified", email };
 }
+
+/**
+ * Cuánto se guardan los códigos después de vencer (Fase 7C, DECISIONS A36). Solo sirven mientras
+ * están vigentes (10 minutos); un día después ya no hacen falta ni para revisar un problema, y
+ * guardan el correo de personas que quizá nunca se inscribieron.
+ */
+export const OTP_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+/** Borra los códigos que vencieron hace más de un día (cron diario). Devuelve cuántos borró. */
+export async function purgeOldVerificationCodes(
+  db: Db = getPrisma(),
+  now: Date = new Date(),
+): Promise<number> {
+  const { count } = await db.oTPVerification.deleteMany({
+    where: { expiresAt: { lt: new Date(now.getTime() - OTP_RETENTION_MS) } },
+  });
+  return count;
+}

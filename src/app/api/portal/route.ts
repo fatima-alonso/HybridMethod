@@ -8,6 +8,7 @@ import {
   jsonError,
   jsonOk,
   rateLimited,
+  requireJsonContentType,
   unexpectedError,
 } from "@/lib/http";
 import { consumeRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
@@ -24,6 +25,10 @@ import { createPortalSession } from "@/services/portal.service";
  */
 export async function POST(request: NextRequest) {
   try {
+    // Defensa contra CSRF además de `SameSite=Lax` (Fase 7C, DECISIONS A36).
+    const notJson = requireJsonContentType(request);
+    if (notJson) return notJson;
+
     const session = getVerificationSession(request);
     if (!session) {
       return jsonError(

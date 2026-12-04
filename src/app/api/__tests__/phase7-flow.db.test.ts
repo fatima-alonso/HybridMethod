@@ -167,6 +167,15 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 7 (portal y cancelación) con 
       expect(fake.calls.portalSessionCreate).toBe(0);
     });
 
+    it("rechaza una solicitud que no es JSON (defensa contra CSRF, A36)", async () => {
+      await subscribe();
+      const req = request("/api/portal", { email: EMAIL });
+      req.headers.set("content-type", "application/x-www-form-urlencoded");
+      const res = await portalRoute.POST(req);
+      expect(res.status).toBe(415);
+      expect(fake.calls.portalSessionCreate).toBe(0);
+    });
+
     it("abre el portal del cliente de la sesión, con la landing como regreso", async () => {
       await subscribe();
       const customer = await prisma.customer.findUniqueOrThrow({ where: { email: EMAIL } });
