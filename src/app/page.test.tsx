@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { SECTION_IDS } from "@/content/landing";
+import { ABOUT, HERO, SECTION_IDS } from "@/content/landing";
 import { PROGRAMS } from "@/content/programs";
 import type { LandingProgram } from "@/types/program";
 import { formatPrice } from "@/utils/format";
@@ -171,13 +171,11 @@ describe("Landing (RF-01, RF-02, RF-03, SRS §4.2)", () => {
     expect(screen.getByText(/pendiente de configurar/)).toBeTruthy();
   });
 
-  it("marca las imágenes pendientes con texto alternativo", async () => {
+  it("muestra las fotos de la marca con texto alternativo, sin imágenes pendientes", async () => {
     render(await Home());
-    const placeholders = document.querySelectorAll('[data-placeholder="image"]');
-    expect(placeholders.length).toBeGreaterThan(0);
-    placeholders.forEach((el) => {
-      expect(el.getAttribute("role")).toBe("img");
-      expect(el.getAttribute("aria-label")).toMatch(/^Imagen pendiente: /);
-    });
+    expect(document.querySelectorAll('[data-placeholder="image"]')).toHaveLength(0);
+    const hero = screen.getByAltText(HERO.imageAlt);
+    expect(hero.getAttribute("src")).toMatch(/hero-ferro/);
+    expect(screen.getByAltText(ABOUT.imageAlt).getAttribute("src")).toMatch(/about-ferro/);
   });
 });

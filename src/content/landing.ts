@@ -3,8 +3,8 @@
  *
  * ⚠️ PLACEHOLDER: todo lo marcado con `placeholder: true` o con el comentario PLACEHOLDER es texto
  * de relleno que la marca debe reemplazar o aprobar antes del lanzamiento (SRS §4.2: "La marca
- * proporcionará o aprobará el contenido y las imágenes definitivas"). Las imágenes se muestran como
- * bloques "IMAGEN PENDIENTE" (componente `ImagePlaceholder`).
+ * proporcionará o aprobará el contenido y las imágenes definitivas"). Las fotos del hero y de About
+ * Me son las de la marca (2026-12-04), en `public/images/`.
  *
  * Los textos que describen el proceso (How It Works, métodos de pago, FAQ operativas) vienen del
  * SRS y no son de relleno. Los nombres de sección van en inglés (SRS §4.2); el resto, en español.
@@ -35,7 +35,8 @@ export const HERO = {
   lead: "Individualized training built for your goals. Strength, running and hybrid performance under one method.",
   primaryCta: "Elige tu programa",
   secondaryCta: "Cómo funciona",
-  imageLabel: "Foto principal: atleta entrenando fuerza y running",
+  /** Foto principal (2026-12-04). */
+  imageAlt: "Ferro, de negro y con micrófono de diadema, dando indicaciones en Bunker Studio",
 };
 
 /**
@@ -75,7 +76,8 @@ export const ABOUT = {
       detail: "Strength · Endurance · Performance.",
     },
   ],
-  imageLabel: "Retrato de Ferro",
+  /** Retrato de Ferro (2026-12-04). */
+  imageAlt: "Ferro con los brazos cruzados frente a una pared negra",
 };
 
 export const PROGRAMS_SECTION = {
@@ -122,7 +124,7 @@ export const PRICING = {
   methods: [
     {
       name: "Transferencia bancaria",
-      body: "Ferro confirma tu pago manualmente y activa tu servicio.",
+      body: "Es necesario registrarte en el formulario para activar tu servicio. Los datos bancarios se los pides a Ferro por WhatsApp; cuando confirma tu pago, activa tu servicio.",
     },
     { name: "Pago único", body: "Pagas un mes con tarjeta, sin renovación automática." },
     {
