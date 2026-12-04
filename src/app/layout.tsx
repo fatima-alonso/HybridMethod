@@ -5,7 +5,7 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { WhatsAppFloatingButton } from "@/components/shared/WhatsAppFloatingButton";
 import { FAQ } from "@/content/landing";
-import { getWhatsAppNumber } from "@/lib/config";
+import { getAppUrl, getWhatsAppNumber } from "@/lib/config";
 
 import "./globals.css";
 
@@ -22,10 +22,29 @@ const barlowCondensed = Barlow_Condensed({
   display: "swap",
 });
 
+const SITE_NAME = "THE HYBRID METHOD";
+const SITE_TITLE = "THE HYBRID METHOD · by Ferro Fits";
+const SITE_DESCRIPTION =
+  "Entrenamiento personalizado de fuerza, running y rendimiento híbrido. Programas HM RUN, HM STRENGTH y HM COMPLETE.";
+
+/**
+ * Metadatos de todo el sitio (Fase 8). Cada página pone solo su título (`%s · THE HYBRID METHOD`).
+ * La imagen para redes sociales es `opengraph-image.png` (`scripts/og-image.sh`); el favicon y el
+ * ícono de Apple son `favicon.ico`, `icon.png` y `apple-icon.png` de esta carpeta.
+ */
 export const metadata: Metadata = {
-  title: "THE HYBRID METHOD · by Ferro Fits",
-  description:
-    "Entrenamiento personalizado de fuerza, running y rendimiento híbrido. Programas HM RUN, HM STRENGTH y HM COMPLETE.",
+  metadataBase: new URL(getAppUrl()),
+  title: { default: SITE_TITLE, template: `%s · ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: {
+    type: "website",
+    locale: "es_MX",
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION },
 };
 
 export const viewport: Viewport = {

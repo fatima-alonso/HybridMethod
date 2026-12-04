@@ -5,10 +5,11 @@
  * - HSTS: solo HTTPS durante dos años. Sin `includeSubDomains` ni `preload`: el dominio está en
  *   GoDaddy y otros subdominios (p. ej. el correo) podrían no tener HTTPS.
  * - Nadie puede meter el sitio en un iframe (`X-Frame-Options` y `frame-ancestors`).
- * - La CSP va en modo **Report-Only** (DECISIONS A36): el formulario de pago de Stripe carga
- *   scripts, iframes y conexiones de varios dominios de Stripe, y una CSP que bloqueara alguno
- *   rompería los pagos. Se revisa la consola del navegador en staging y se pasa a obligatoria en
- *   la Fase 8.
+ * - La CSP va en modo **Report-Only** por defecto (DECISIONS A36): el formulario de pago de Stripe
+ *   carga scripts, iframes y conexiones de varios dominios de Stripe, y una CSP que bloqueara alguno
+ *   rompería los pagos. `CSP_MODE=enforce` la vuelve obligatoria (DECISIONS A37): primero en staging,
+ *   y en producción después de recorrer ahí los tres flujos de pago sin violaciones en la consola.
+ *   Next.js lee los encabezados en `next build`, así que cambiar la variable exige otro deploy.
  */
 
 export type Header = { key: string; value: string };
@@ -53,8 +54,20 @@ export function contentSecurityPolicy(isDevelopment: boolean): string {
     .join("; ");
 }
 
+export type CspMode = "report-only" | "enforce";
+
+/** Modo de la CSP según `CSP_MODE` (DECISIONS A37). Un valor desconocido falla el build. */
+export function cspModeFromEnv(value: string | undefined = process.env.CSP_MODE): CspMode {
+  if (value === undefined || value === "" || value === "report-only") return "report-only";
+  if (value === "enforce") return "enforce";
+  throw new Error('CSP_MODE debe ser "report-only" o "enforce"');
+}
+
 /** Encabezados para todas las rutas. */
-export function securityHeaders(isDevelopment = process.env.NODE_ENV === "development"): Header[] {
+export function securityHeaders(
+  isDevelopment = process.env.NODE_ENV === "development",
+  cspMode: CspMode = cspModeFromEnv(),
+): Header[] {
   return [
     { key: "Strict-Transport-Security", value: "max-age=63072000" },
     { key: "X-Content-Type-Options", value: "nosniff" },
@@ -66,7 +79,8 @@ export function securityHeaders(isDevelopment = process.env.NODE_ENV === "develo
       value: "camera=(), microphone=(), geolocation=(), browsing-topics=()",
     },
     {
-      key: "Content-Security-Policy-Report-Only",
+      key:
+        cspMode === "enforce" ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only",
       value: contentSecurityPolicy(isDevelopment),
     },
   ];

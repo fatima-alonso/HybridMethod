@@ -1,6 +1,6 @@
 # Plan de desarrollo — THE HYBRID METHOD (MVP)
 
-Basado en SRS v1.11 y SDD v1.20 (ya incluyen las decisiones A1–A12 y A14–A36). Una fase por sesión de Claude Code → un PR por fase.
+Basado en SRS v1.11 y SDD v1.21 (ya incluyen las decisiones A1–A12 y A14–A37). Una fase por sesión de Claude Code → un PR por fase.
 Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respondió B1–B12 (DECISIONS A17–A22).
@@ -291,7 +291,7 @@ JSON; el cron borra los códigos de verificación un día después de vencer; `c
 vulnerabilidades); el README pide códigos de cortesía con una parte al azar y vencimiento. Pruebas de los encabezados,
 del 415 del portal y de la limpieza de códigos.
 
-## Fase 8 — Lanzamiento ⬜ (RNF-01, RNF-03, RNF-08, SDD §11)
+## Fase 8 — Lanzamiento 🟡 (RNF-01, RNF-03, RNF-08, SDD §11)
 - Versión final de privacidad y condiciones (hay un borrador desde el 2026-11-24, DECISIONS A22): datos del
   responsable y revisión legal.
 - Metadatos SEO, Open Graph, favicon, sitemap y página 404.
@@ -319,3 +319,11 @@ del 415 del portal y de la limpieza de códigos.
     `whsec_` solo en Vercel.
   - Confirmar que Radar (protección contra fraude) y 3D Secure siguen con la configuración por defecto de Stripe.
 - Prueba de punta a punta de los tres flujos en staging, incluida la entrega del plan.
+
+**Avance (2026-12-04).** DECISIONS A37, SDD v1.21. Hecho en el código: metadatos SEO con plantilla de títulos, Open
+Graph con imagen de 1200×630, `sitemap.xml`, `robots.txt` y página 404 (el favicon ya existía); migraciones en el deploy
+(`vercel-build`, con `DIRECT_DATABASE_URL` opcional para Neon); `STRIPE_SECRET_KEY` acepta la clave restringida
+`rk_…`; la CSP pasa a obligatoria con `CSP_MODE=enforce`, sin otro PR. Los pasos fuera del código (Vercel, Neon,
+Stripe live, Resend, GoDaddy, revisión de seguridad en staging, CSP, prueba de punta a punta) están en
+`docs/LANZAMIENTO.md`. Falta: los datos del responsable y la revisión legal de privacidad y condiciones, y seguir esa
+guía.

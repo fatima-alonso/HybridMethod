@@ -1,7 +1,7 @@
 # Decisiones — THE HYBRID METHOD
 
 Registro de decisiones y temas pendientes. Las decisiones A1–A8 ya están integradas en
-**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; este archivo conserva el porqué de cada una. Cuando se tome una
+**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; este archivo conserva el porqué de cada una. Cuando se tome una
 decisión nueva, se anota aquí y se actualizan el SRS/SDD en el mismo cambio.
 
 ## A. Decisiones tomadas (2026-11-23)
@@ -846,6 +846,26 @@ Cambios (todos reversibles):
 Pendiente para la Fase 8 (configuración, en staging): variables de entorno de Vercel, acceso a Neon, HTTPS y dominio, el
 cron con su secreto, Stripe live, y pasar la CSP a obligatoria. La IP de los rate limits depende de que Vercel
 sobrescriba `x-forwarded-for`.
+
+### A37. Fase 8: lo que va en el código para el lanzamiento (2026-12-04)
+La mayor parte de la Fase 8 es configuración fuera del código; su lista de pasos está en `docs/LANZAMIENTO.md`. En el
+código se resolvió así (todo reversible):
+- **CSP configurable**: `CSP_MODE` (`report-only` por defecto, o `enforce`) elige entre
+  `Content-Security-Policy-Report-Only` y `Content-Security-Policy`. Así se prueba obligatoria en staging sin tocar
+  producción, y se activa en producción con una variable, sin otro PR. Next.js lee los encabezados en `next build`:
+  cambiarla exige otro deploy. Un valor desconocido falla el build.
+- **Clave restringida de Stripe**: `STRIPE_SECRET_KEY` acepta `rk_…` además de `sk_…` (antes la configuración
+  rechazaba la clave restringida que pide el PLAN para Vercel).
+- **Migraciones en el deploy**: script `vercel-build` (`prisma migrate deploy && next build`), que Vercel usa en lugar
+  de `build`. Si una migración falla, el deploy falla y el sitio anterior sigue en línea. `DIRECT_DATABASE_URL`
+  (opcional) es la conexión directa de Neon para las migraciones, que no funcionan a través del pooler; la app usa
+  `DATABASE_URL`.
+- **SEO**: `metadataBase` y `sitemap.xml`/`robots.txt` salen de `APP_URL` (`getAppUrl()`, que valida solo esa
+  variable para poder prerenderizar en el build, como A9). Títulos con plantilla `%s · THE HYBRID METHOD`. El sitemap
+  solo lista `/`, `/privacidad` y `/condiciones`; `robots.txt` excluye la API, el pago, la suscripción y los enlaces
+  privados (que además llevan `noindex`). Open Graph en `es_MX` con una imagen fija de 1200×630
+  (`src/app/opengraph-image.png`, generada con `scripts/og-image.sh` a partir de la foto del hero y el logo).
+- **Página 404** con la identidad del sitio y `noindex`.
 
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 

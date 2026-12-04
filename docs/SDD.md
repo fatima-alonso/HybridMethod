@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.20 |
+| **Versión** | 1.21 |
 | **Estado** | Diseño técnico actualizado |
 | **Relacionado con** | SRS v1.11 |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
@@ -20,6 +20,7 @@
 | 1.10 | 2026-11-25 | Fase 4, parte 2 (DECISIONS A25): §4 `contract-request`, `service-period`, `delivery` y `cron` services; §7.3 respuestas (`outcome`, 201/200, 409) y `pendingAction`; §7.8 festivos de la LFT, horario del cron y reintento de recordatorios. |
 | 1.9 | 2026-11-24 | Fase 4, confirmación de transferencias (DECISIONS A23): §4 `transfer-approval.service`; §7.6 conteo de intentos antes de comparar el PIN, respuestas y rate limits de la confirmación y la regeneración; §9.3 PIN de 6 a 12 dígitos solo con bcrypt. |
 | 1.20 | 2026-12-04 | Fase 7C, revisión de seguridad (DECISIONS A36): §4 `security-headers`; §9.5 encabezados de seguridad, CSP en Report-Only, rutas `POST` solo JSON, IP de los rate limits; §9.6 los códigos de verificación se borran un día después de vencer. |
+| 1.21 | 2026-12-04 | Fase 8 (DECISIONS A37): §4 `sitemap`, `robots`, `not-found`, `opengraph-image` y `scripts/og-image.sh`; §9.1 `CSP_MODE`, `DIRECT_DATABASE_URL` y clave restringida de Stripe; §9.5 CSP configurable; §11 migraciones en el deploy (`vercel-build`), cron solo en producción y guía `docs/LANZAMIENTO.md`. |
 | 1.19 | 2026-11-27 | Fase 7B, cupones (DECISIONS A34): §4 `discount.service`; §5.3 Payment con `discountAmount` y `promotionCode` (pago de $0 solo con descuento), Subscription con `hasDiscount` y `promotionCode`; §6.1 `allow_promotion_codes` y `payment_method_collection: always`; §6.2 correos con descuento y Subscription Discount Ended; §7.4; §7.5 `no_payment_required` y facturas de $0 por descuento. Script `customer:change-email` (DECISIONS A35). |
 | 1.18 | 2026-11-27 | Fase 7, portal y cancelación (DECISIONS A33): §4 página `suscripcion`, `portal` y `subscription-notifications` services; §6.2 correos de cancelación al pedirla y al terminar, de cambio de programa y de cancelación deshecha; §7.7 estados que abren el portal, respuestas, rate limit y detección de los cambios; §8.5. |
 | 1.17 | 2026-11-26 | Reintentos de la suscripción (DECISIONS A32): §6.1 tres intentos en días seguidos en lugar de Smart Retries; §7.5 al último intento fallido la app cancela la suscripción y el contrato; §8.3 y §13. |
@@ -134,10 +135,15 @@ the-hybrid-method/
 │   ├── hash-pin.ts
 │   ├── stripe-sync.ts
 │   ├── stripe-listen.ts      # webhooks en local (DECISIONS A30)
-│   └── change-email.ts       # cambia el correo de un cliente en la BD y en Stripe (DECISIONS A35)
+│   ├── change-email.ts       # cambia el correo de un cliente en la BD y en Stripe (DECISIONS A35)
+│   └── og-image.sh           # genera la imagen para redes sociales (Fase 8)
 ├── src/
 │   ├── app/
 │   │   ├── page.tsx
+│   │   ├── not-found.tsx         # página 404 (Fase 8)
+│   │   ├── sitemap.ts            # sitemap.xml y robots.txt desde APP_URL (Fase 8)
+│   │   ├── robots.ts
+│   │   ├── opengraph-image.png   # imagen para redes sociales, 1200×630 (Fase 8)
 │   │   ├── programs/
 │   │   ├── checkout/
 │   │   ├── verify/
@@ -1008,7 +1014,13 @@ TRANSFER_LINK_TTL_DAYS=7
 PENDING_CONTRACT_TTL_DAYS=7
 PLAN_DELIVERY_REMINDER_BUSINESS_DAYS=1
 CRON_SECRET=
+CSP_MODE=
+DIRECT_DATABASE_URL=
 ```
+`CSP_MODE` (`report-only` por defecto o `enforce`, §9.5) y `DIRECT_DATABASE_URL` (conexión directa de Neon para
+`prisma migrate deploy`, §11.3) son opcionales en cualquier entorno y no los lee `config.ts` (DECISIONS A37).
+`STRIPE_SECRET_KEY` acepta una clave secreta (`sk_…`) o restringida (`rk_…`); en producción, Vercel usa una
+restringida (PLAN, Fase 8).
 Los valores reales nunca se suben al repositorio. `src/lib/config.ts` valida al iniciar que existan las variables obligatorias.
 En producción todas las variables son obligatorias salvo `TRANSFER_LINK_TTL_DAYS` (7 por defecto), `PENDING_CONTRACT_TTL_DAYS` (7 por defecto) y `PLAN_DELIVERY_REMINDER_BUSINESS_DAYS` (1 por defecto); en desarrollo y pruebas son opcionales para poder trabajar sin claves reales (modo desarrollo de cada servicio). Una variable definida siempre se valida en formato. La validación se ejecuta al arrancar el servidor (`src/instrumentation.ts`), no durante `next build` (DECISIONS A9). En producción y pruebas la configuración validada se guarda en memoria; en desarrollo se vuelve a leer en cada llamada para tomar los cambios de `.env.local` sin reiniciar (DECISIONS A30).
 
@@ -1053,7 +1065,7 @@ Los endpoints deben validar:
 
 Además (Fase 7C, DECISIONS A36):
 - **Encabezados en todas las rutas** (`src/lib/security-headers.ts`, `next.config.ts`): `Strict-Transport-Security` (dos años, sin `includeSubDomains`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` (los enlaces privados mantienen `no-referrer`), `Permissions-Policy` (sin cámara, micrófono ni ubicación; sin tocar `payment`, que usan Apple Pay y Google Pay del formulario de Stripe) y sin `X-Powered-By`.
-- **CSP en modo `Report-Only`**: permite el sitio, Stripe.js y el formulario de pago de Stripe, y prohíbe iframes de otros sitios (`frame-ancestors 'none'`). Se pasa a obligatoria en la Fase 8, después de revisar en staging que la consola no muestra violaciones en los tres flujos de pago.
+- **CSP**: permite el sitio, Stripe.js y el formulario de pago de Stripe, y prohíbe iframes de otros sitios (`frame-ancestors 'none'`). Va en modo `Report-Only` salvo con `CSP_MODE=enforce`, que la vuelve obligatoria (DECISIONS A37): primero en staging y, después de revisar ahí que la consola no muestra violaciones en los tres flujos de pago, en producción. Se aplica en el build.
 - **Todas las rutas `POST` exigen `application/json`** (también `/api/portal`, que no tiene body): junto con la cookie `SameSite=Lax`, impide que un formulario de otro sitio las llame (CSRF).
 - **IP de los rate limits**: el primer valor de `x-forwarded-for`, que Vercel sobrescribe para que el cliente no pueda falsificarlo. Si la app se aloja en otro lugar, hay que revisar `getClientIp`.
 
@@ -1105,10 +1117,13 @@ La aplicación se despliega en Vercel conectando el repositorio de GitHub. Se co
 - Configuración de producción.
 - Integración con PostgreSQL.
 - Endpoints de webhook de Stripe.
-- Cron diario `GET /api/cron/daily` (§7.8), protegido con `CRON_SECRET`.
+- Cron diario `GET /api/cron/daily` (§7.8), protegido con `CRON_SECRET`. Vercel solo corre los cron en producción;
+  en staging se llama a mano con el secreto.
+
+Los pasos concretos (paneles de Vercel, Neon, Stripe, Resend y GoDaddy) están en `docs/LANZAMIENTO.md`.
 
 ### 11.3 Migraciones
-Prisma Migrate administra los cambios del esquema. Las migraciones se prueban antes de aplicarlas a producción.
+Prisma Migrate administra los cambios del esquema. Las migraciones se prueban antes de aplicarlas a producción (en staging, que tiene su propia base). En Vercel, el script `vercel-build` (`prisma migrate deploy && next build`) aplica las migraciones pendientes antes de cada build; si una falla, el deploy falla y sigue en línea el anterior. Usa `DIRECT_DATABASE_URL` si está definida (la conexión directa de Neon, porque las migraciones no funcionan a través del pooler) y si no `DATABASE_URL` (DECISIONS A37).
 
 ### 11.4 Dominio y correo
 El dominio se compra en GoDaddy (DECISIONS A17). Sus DNS se apuntan a Vercel y se agregan los registros de Resend (SPF, DKIM) para verificar el remitente.

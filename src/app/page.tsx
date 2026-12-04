@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+
 import { About } from "@/components/landing/About";
 import { FaqContact } from "@/components/landing/FaqContact";
 import { Hero } from "@/components/landing/Hero";
@@ -8,6 +10,8 @@ import { ProgramsSection } from "@/components/programs/ProgramsSection";
 import { getWhatsAppNumber } from "@/lib/config";
 
 import { getCachedLandingPrograms } from "./landing-programs";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 /** Landing (SRS §4.2): secciones en el orden definido por el SRS. */
 export default async function Home() {

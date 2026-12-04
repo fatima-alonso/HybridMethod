@@ -296,6 +296,11 @@ Las pruebas automáticas están en `src/app/api/__tests__/phase7b-flow.db.test.t
 | `npm run stripe:listen` | Reenvía los webhooks de Stripe a la app local y guarda su `whsec_`. |
 | `npm run stripe:test-clock` | Prueba renovaciones y pagos fallidos de la suscripción con un test clock. |
 | `npm run customer:change-email` | Cambia el correo de un cliente en la BD y en Stripe (ver abajo). |
+| `npm run vercel-build` | Lo corre Vercel en cada deploy: `prisma migrate deploy` y `next build` (Fase 8). |
+| `scripts/og-image.sh`  | Regenera la imagen para redes sociales (ImageMagick) si cambian la foto o el logo. |
+
+**Despliegue (Fase 8):** los pasos en Vercel, Neon, Stripe, Resend y GoDaddy están en
+[`docs/LANZAMIENTO.md`](docs/LANZAMIENTO.md).
 
 Antes de abrir un PR: `npm run lint`, `npm run typecheck` y `npm test` sin errores. La CI
 (`.github/workflows/ci.yml`) ejecuta además `format:check` y `build` en cada PR.

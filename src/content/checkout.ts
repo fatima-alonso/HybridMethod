@@ -162,7 +162,7 @@ export const FLOW_ERRORS = {
  */
 export const CHECKOUT_RETURN_PAGES = {
   success: {
-    metaTitle: "Pago enviado · THE HYBRID METHOD",
+    metaTitle: "Pago enviado",
     title: "¡Gracias!",
     lead: "Estamos procesando tu pago. En cuanto se confirme te llegarán por correo tu confirmación de compra y la bienvenida a tu programa.",
     steps: [
