@@ -825,7 +825,7 @@ No hay pantalla para que el cliente lo cambie solo; si se vuelve frecuente, ser�
 | 1 | Proveedor PostgreSQL | — | Resuelto en A17: Neon |
 | 2 | Importe final e impuestos (IVA) | — | Resuelto en A18: precios finales; 10 % de descuento en suscripción |
 | 3 | Correo de notificaciones de Ferro | — | Resuelto en A17: se carga en Vercel |
-| 4 | Dominio | Fase 8 | Resuelto en A17: se compra en GoDaddy |
+| 4 | Dominio | Fase 8 | Resuelto en A17: comprado en GoDaddy (2026-12-04, solo el dominio, sin hosting). La página sigue en Vercel; en la Fase 8 se apuntan los DNS |
 | 5 | Remitente de Resend | — | Resuelto en A17: se carga en Vercel; se verifica con el dominio (Fase 8) |
 | 6 | Fechas exactas del periodo de un mes | — | Resuelto en A19: un mes desde la fecha de pago; la entrega del plan es solo referencia |
 | 7 | Reintentos y suspensión por pagos fallidos | — | Resuelto en A19 y A32: tres intentos en días seguidos; el servicio se suspende mientras haya un pago vencido; si ninguno pasa, se cancela |

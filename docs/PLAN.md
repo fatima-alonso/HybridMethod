@@ -4,7 +4,8 @@ Basado en SRS v1.11 y SDD v1.19 (ya incluyen las decisiones A1–A12 y A14–A34
 Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respondió B1–B12 (DECISIONS A17–A22).
-Para el lanzamiento (Fase 8) faltan la compra del dominio y los datos del responsable en el aviso de privacidad.
+Para el lanzamiento (Fase 8) faltan los datos del responsable en el aviso de privacidad. El dominio ya se compró en
+GoDaddy (2026-12-04, solo el dominio): en la Fase 8 se apunta a Vercel, que sigue siendo el hosting.
 
 ---
 
