@@ -1,10 +1,11 @@
 # Plan de desarrollo — THE HYBRID METHOD (MVP)
 
-Basado en SRS v1.10 y SDD v1.18 (ya incluyen las decisiones A1–A12 y A14–A33). Una fase por sesión de Claude Code → un PR por fase.
+Basado en SRS v1.11 y SDD v1.19 (ya incluyen las decisiones A1–A12 y A14–A34). Una fase por sesión de Claude Code → un PR por fase.
 Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respondió B1–B12 (DECISIONS A17–A22).
-Para el lanzamiento (Fase 8) faltan la compra del dominio y los datos del responsable en el aviso de privacidad.
+Para el lanzamiento (Fase 8) faltan los datos del responsable en el aviso de privacidad. El dominio ya se compró en
+GoDaddy (2026-12-04, solo el dominio): en la Fase 8 se apunta a Vercel, que sigue siendo el hosting.
 
 ---
 
@@ -202,7 +203,7 @@ Pruebas: plantillas, flujo de la página y del aviso de suscripción activa, y c
 (portal con y sin suscripción, otro correo, `past_due`, terminada, Stripe caído, rate limit; cancelar, deshacer, `cancel_at`,
 fin del periodo, cobros fallidos, cambio de programa y eventos repetidos o fuera de orden).
 
-## Fase 7B — Cupones de descuento con tarjeta ⬜ (RF-07, RF-08, RN-03, RN-10, RN-11)
+## Fase 7B — Cupones de descuento con tarjeta ✅ (RF-07, RF-08, RN-03, RN-10, RN-11)
 Ferro quiere dar descuentos o no cobrarle a algunas personas (2026-11-27). Alcance decidido por la dueña del proyecto:
 **pago único y suscripción mensual con tarjeta**, incluido el 100 % (cortesía). La transferencia no lleva cupones. Va
 antes del lanzamiento. Se registra en DECISIONS (A34) y en el SRS/SDD al implementarla.
@@ -249,6 +250,40 @@ antes del lanzamiento. Se registra en DECISIONS (A34) y en el SRS/SDD al impleme
   mes, varios meses y siempre; renovación en $0 por cupón; cambio de programa con cupón; correos; y que el navegador
   no puede mandar un importe ni un cupón que Stripe no aplicó.
 
+**Resultado (2026-11-27).** DECISIONS A34; SRS v1.11 (RN-16) y SDD v1.19. El SDK de Stripe confirma que el formulario de
+Checkout Studio muestra el campo de código cuando la sesión lleva `allow_promotion_codes` (no hizo falta un campo
+propio). Probado en local con claves de prueba (2026-11-27): el campo aparece y valida el código; cupones del 100 % y del
+20 % en el pago único y en la suscripción funcionan, igual que un cupón por 2 meses y quitarle el cupón a una suscripción
+desde el Dashboard (llegan los dos avisos). `POST /api/checkout` acepta códigos en los dos modos y la
+suscripción pide siempre la tarjeta. El paso de pago muestra el descuento, el código y "Hoy pagas" con el evento
+`change` del SDK. Pago único de $0 (`no_payment_required`) y facturas de $0 por un descuento abren su mes; un pago de $0
+sin descuento sigue rechazado por la BD. El Payment guarda lo cobrado, el descuento y el código (migración
+`payment_discounts`); se audita `stripe.discount_applied` sin marcar el cobro como importe distinto. La Subscription
+recuerda si tiene cupón y avisa al cliente y a Ferro cuando lo pierde. Correos con precio, descuento y total o
+"Cortesía". Condiciones y README (cómo crear cupones y cortesías). Pruebas con PostgreSQL y el Stripe en memoria
+(descuento parcial y del 100 % en el pago único, código ilegible, cortesía para siempre, acumulado con el 10 %, cupón de
+varios meses, cupón quitado, cancelación programada), restricción de la BD, plantillas e interfaz.
+
+## Fase 7C — Revisión de seguridad ⬜ (RNF-01, SDD §9, §12.3)
+Decidido el 2026-12-04: revisar el código antes de desplegar (Fase 8), para que lo que se encuentre se corrija antes de
+que haya clientes y datos reales. Se hace sobre `main` con la Fase 7B ya fusionada.
+- **Acceso a datos:** nadie ve ni cambia datos de otro cliente por conocer su correo o una referencia (sesión de
+  verificación OTP y su cookie, `/api/portal`, `/api/contracts/pending`, `/api/transfers`, `/api/checkout`).
+- **Pagos:** firma e idempotencia de los webhooks, que el navegador no decida importes, Price IDs ni cupones, pagos de
+  $0, cobros duplicados y pagos tardíos.
+- **Enlaces privados y códigos:** confirmación de transferencias con PIN, botón de entrega del plan, OTP: aleatorios
+  seguros, solo el hash guardado, un solo uso, expiración y límite de intentos.
+- **Abuso:** rate limits (OTP, checkout, transferencias, portal, PIN, entrega), enumeración de correos, el cron con su
+  secreto.
+- **Datos personales:** qué se guarda en AuditLog y en los logs, qué va en los correos y en las respuestas de la API.
+- **Navegador:** encabezados de seguridad (CSP, HSTS, `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy`), cookies
+  (`HttpOnly`, `Secure`, `SameSite`) y CSRF en las rutas `POST`.
+- **Dependencias y secretos:** `npm audit`, secretos en el repositorio o en el historial, `.env.example` al día, scripts
+  (`customer:change-email`, `stripe:sync`) con sus protecciones para producción.
+- Revisar que las pruebas de seguridad de SDD §12.3 estén cubiertas y agregar las que falten.
+- Entregable: un reporte con los hallazgos por gravedad (crítico, importante, menor) y las correcciones con sus pruebas
+  en el PR de la fase. Las decisiones nuevas, en DECISIONS.
+
 ## Fase 8 — Lanzamiento ⬜ (RNF-01, RNF-03, RNF-08, SDD §11)
 - Versión final de privacidad y condiciones (hay un borrador desde el 2026-11-24, DECISIONS A22): datos del
   responsable y revisión legal.
@@ -257,4 +292,7 @@ antes del lanzamiento. Se registra en DECISIONS (A34) y en el SRS/SDD al impleme
   Stripe, Customer Portal configurado, dominio de GoDaddy apuntado a Vercel y remitente verificado en Resend.
 - Stripe en modo live: claves live en Vercel, `npm run stripe:sync -- --live`, endpoint de webhook de producción (su
   `whsec_` en Vercel), OXXO desactivado y recibos de Stripe activados (DECISIONS A26).
+- Revisión de seguridad de la configuración en staging, antes de producción (complementa la Fase 7C): variables de
+  entorno en Vercel (claves live solo en producción, `STRIPE_WEBHOOK_SECRET`, hash del PIN de Ferro, `CRON_SECRET`),
+  acceso a Neon, HTTPS y dominio, el cron exige su secreto, Customer Portal y reintentos configurados en Stripe live.
 - Prueba de punta a punta de los tres flujos en staging, incluida la entrega del plan.
