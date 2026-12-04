@@ -264,6 +264,26 @@ recuerda si tiene cupón y avisa al cliente y a Ferro cuando lo pierde. Correos 
 (descuento parcial y del 100 % en el pago único, código ilegible, cortesía para siempre, acumulado con el 10 %, cupón de
 varios meses, cupón quitado, cancelación programada), restricción de la BD, plantillas e interfaz.
 
+## Fase 7C — Revisión de seguridad ⬜ (RNF-01, SDD §9, §12.3)
+Decidido el 2026-12-04: revisar el código antes de desplegar (Fase 8), para que lo que se encuentre se corrija antes de
+que haya clientes y datos reales. Se hace sobre `main` con la Fase 7B ya fusionada.
+- **Acceso a datos:** nadie ve ni cambia datos de otro cliente por conocer su correo o una referencia (sesión de
+  verificación OTP y su cookie, `/api/portal`, `/api/contracts/pending`, `/api/transfers`, `/api/checkout`).
+- **Pagos:** firma e idempotencia de los webhooks, que el navegador no decida importes, Price IDs ni cupones, pagos de
+  $0, cobros duplicados y pagos tardíos.
+- **Enlaces privados y códigos:** confirmación de transferencias con PIN, botón de entrega del plan, OTP: aleatorios
+  seguros, solo el hash guardado, un solo uso, expiración y límite de intentos.
+- **Abuso:** rate limits (OTP, checkout, transferencias, portal, PIN, entrega), enumeración de correos, el cron con su
+  secreto.
+- **Datos personales:** qué se guarda en AuditLog y en los logs, qué va en los correos y en las respuestas de la API.
+- **Navegador:** encabezados de seguridad (CSP, HSTS, `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy`), cookies
+  (`HttpOnly`, `Secure`, `SameSite`) y CSRF en las rutas `POST`.
+- **Dependencias y secretos:** `npm audit`, secretos en el repositorio o en el historial, `.env.example` al día, scripts
+  (`customer:change-email`, `stripe:sync`) con sus protecciones para producción.
+- Revisar que las pruebas de seguridad de SDD §12.3 estén cubiertas y agregar las que falten.
+- Entregable: un reporte con los hallazgos por gravedad (crítico, importante, menor) y las correcciones con sus pruebas
+  en el PR de la fase. Las decisiones nuevas, en DECISIONS.
+
 ## Fase 8 — Lanzamiento ⬜ (RNF-01, RNF-03, RNF-08, SDD §11)
 - Versión final de privacidad y condiciones (hay un borrador desde el 2026-11-24, DECISIONS A22): datos del
   responsable y revisión legal.
@@ -272,4 +292,7 @@ varios meses, cupón quitado, cancelación programada), restricción de la BD, p
   Stripe, Customer Portal configurado, dominio de GoDaddy apuntado a Vercel y remitente verificado en Resend.
 - Stripe en modo live: claves live en Vercel, `npm run stripe:sync -- --live`, endpoint de webhook de producción (su
   `whsec_` en Vercel), OXXO desactivado y recibos de Stripe activados (DECISIONS A26).
+- Revisión de seguridad de la configuración en staging, antes de producción (complementa la Fase 7C): variables de
+  entorno en Vercel (claves live solo en producción, `STRIPE_WEBHOOK_SECRET`, hash del PIN de Ferro, `CRON_SECRET`),
+  acceso a Neon, HTTPS y dominio, el cron exige su secreto, Customer Portal y reintentos configurados en Stripe live.
 - Prueba de punta a punta de los tres flujos en staging, incluida la entrega del plan.
