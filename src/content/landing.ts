@@ -124,7 +124,7 @@ export const PRICING = {
   methods: [
     {
       name: "Transferencia bancaria",
-      body: "Ferro confirma tu pago manualmente y activa tu servicio.",
+      body: "Es necesario registrarte en el formulario para activar tu servicio. Después, Ferro confirma tu pago manualmente y lo activa.",
     },
     { name: "Pago único", body: "Pagas un mes con tarjeta, sin renovación automática." },
     {
