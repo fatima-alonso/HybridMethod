@@ -308,8 +308,10 @@ del 415 del portal y de la limpieza de códigos.
   - **Verificación en dos pasos** en todas las cuentas con acceso al Dashboard, y solo las personas necesarias, con el
     rol mínimo. Quien entra puede crear cupones del 100 %, cancelar suscripciones o ver datos de clientes.
   - Claves live solo en las variables de entorno de producción de Vercel, nunca en archivos ni en mensajes.
-  - Para la app en Vercel, una **clave restringida** (`rk_live_…`) con solo los permisos que usa: Checkout Sessions,
-    Customers, Subscriptions, Invoices (lectura), Billing Portal y Promotion Codes (lectura). Comprobar en staging los
+  - Para la app en Vercel, una **clave restringida** (`rk_live_…`) con solo los permisos que usa: Checkout Sessions
+    (escritura), Customers (escritura, para crearlos), Prices (lectura, para comprobar el precio antes de cobrar),
+    Subscriptions (escritura: leerlas y cancelarlas al agotarse los cobros), Customer Portal (escritura) y Promotion
+    Codes (lectura). Comprobar en staging los
     tres flujos, el portal y los cupones con esa clave. Los scripts que corre quien mantiene el sistema
     (`stripe:sync`, que crea productos y precios, y `customer:change-email`) pueden necesitar más permisos: usarlos con
     su propia clave, solo en su computadora.
