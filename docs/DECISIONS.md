@@ -1,7 +1,7 @@
 # Decisiones — THE HYBRID METHOD
 
 Registro de decisiones y temas pendientes. Las decisiones A1–A8 ya están integradas en
-**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; este archivo conserva el porqué de cada una. Cuando se tome una
+**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; A38 es de contenido (política de privacidad); este archivo conserva el porqué de cada una. Cuando se tome una
 decisión nueva, se anota aquí y se actualizan el SRS/SDD en el mismo cambio.
 
 ## A. Decisiones tomadas (2026-11-23)
@@ -868,6 +868,17 @@ código se resolvió así (todo reversible):
 - **Página 404** con la identidad del sitio y `noindex`.
 - **Node fijo a `22.x`** en `engines` (antes `>=22`): con `>=22`, Vercel pasaría solo a una versión mayor nueva de Node
   sin probarla. La CI ya usa 22 (`.nvmrc`). Se sube a propósito, en un PR, cuando haga falta.
+
+### A38. Cookies: solo las necesarias, sin banner (2026-12-05)
+El sitio solo usa cookies necesarias para el servicio que la persona pide: la sesión de verificación (nuestra, 30
+minutos, después de verificar el correo; SDD §7.1) y las de Stripe en el paso de pago con tarjeta (prevención de
+fraude). No hay analítica, publicidad ni rastreo entre sitios. Por eso **no se muestra un banner de cookies**: la ley
+mexicana pide informar en el aviso de privacidad sobre las cookies y tecnologías de rastreo, y los banners de
+consentimiento son para las no esenciales. Se agrega una sección "Cookies" a la política de privacidad (borrador de A22,
+que revisará el abogado junto con el resto).
+
+Si más adelante se agrega analítica o publicidad (Google Analytics, Meta Pixel, Vercel Analytics…), antes de activarla
+hace falta un banner que permita rechazarla y actualizar esta sección.
 
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 
