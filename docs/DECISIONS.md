@@ -866,6 +866,8 @@ código se resolvió así (todo reversible):
   privados (que además llevan `noindex`). Open Graph en `es_MX` con una imagen fija de 1200×630
   (`src/app/opengraph-image.png`, generada con `scripts/og-image.sh` a partir de la foto del hero y el logo).
 - **Página 404** con la identidad del sitio y `noindex`.
+- **Node fijo a `22.x`** en `engines` (antes `>=22`): con `>=22`, Vercel pasaría solo a una versión mayor nueva de Node
+  sin probarla. La CI ya usa 22 (`.nvmrc`). Se sube a propósito, en un PR, cuando haga falta.
 
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 

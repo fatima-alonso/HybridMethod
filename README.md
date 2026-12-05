@@ -13,7 +13,7 @@ Vitest · PostgreSQL (Neon) + Prisma 7 · Stripe (Checkout, Billing y webhooks) 
 
 ## Requisitos previos
 
-- Node.js 22 o superior (ver `.nvmrc`) y npm.
+- Node.js 22 (ver `.nvmrc`; `package.json` lo fija a `22.x`, la versión que usan la CI y Vercel) y npm.
 - PostgreSQL 16 (opcional en desarrollo: sin `DATABASE_URL` la landing usa el catálogo del código).
 
 ## Arranque en local
