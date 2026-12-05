@@ -7,7 +7,7 @@ import { getWhatsAppNumber } from "@/lib/config";
 import { buildWhatsAppLink } from "@/utils/whatsapp";
 
 export const metadata: Metadata = {
-  title: `${SUBSCRIPTION_PAGE.metaTitle} · THE HYBRID METHOD`,
+  title: SUBSCRIPTION_PAGE.metaTitle,
   description: SUBSCRIPTION_PAGE.metaDescription,
   robots: { index: false, follow: false },
 };

@@ -32,7 +32,7 @@ export const API_MESSAGES = {
 } as const;
 
 export const CONFIRM_PAGE = {
-  metaTitle: "Confirmar transferencia · THE HYBRID METHOD",
+  metaTitle: "Confirmar transferencia",
   title: "Confirmar transferencia",
   question: "¿Confirmas que recibiste el pago?",
   readOnlyNote:

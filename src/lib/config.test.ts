@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   ConfigError,
+  getAppUrl,
   getConfig,
   getDatabaseUrl,
   getWhatsAppNumber,
@@ -96,6 +97,11 @@ describe("parseConfig en producción", () => {
     expect(config.TRANSFER_LINK_TTL_DAYS).toBe(7);
   });
 
+  it("acepta una clave restringida de Stripe (rk_live_…, DECISIONS A37)", () => {
+    const config = parseConfig({ ...validProductionEnv, STRIPE_SECRET_KEY: "rk_live_123" });
+    expect(config.STRIPE_SECRET_KEY).toBe("rk_live_123");
+  });
+
   it("aplica TRANSFER_LINK_TTL_DAYS=7 por defecto y respeta un valor configurado", () => {
     const { TRANSFER_LINK_TTL_DAYS: _omit, ...withoutTtl } = validProductionEnv;
     expect(parseConfig(withoutTtl).TRANSFER_LINK_TTL_DAYS).toBe(7);
@@ -172,6 +178,23 @@ describe("getWhatsAppNumber", () => {
     expect(() =>
       getWhatsAppNumber({ NODE_ENV: "production", FERRO_WHATSAPP_NUMBER: "+52 55" }),
     ).toThrow(ConfigError);
+  });
+});
+
+describe("getAppUrl (Fase 8)", () => {
+  it("devuelve la URL sin la diagonal final y sin exigir los demás secretos", () => {
+    expect(getAppUrl({ NODE_ENV: "production", APP_URL: "https://thehybridmethod.mx/" })).toBe(
+      "https://thehybridmethod.mx",
+    );
+  });
+
+  it("usa localhost si no está definida o está vacía", () => {
+    expect(getAppUrl({})).toBe("http://localhost:3000");
+    expect(getAppUrl({ APP_URL: "" })).toBe("http://localhost:3000");
+  });
+
+  it("lanza ConfigError con una URL inválida", () => {
+    expect(() => getAppUrl({ APP_URL: "ftp://thehybridmethod.mx" })).toThrow(ConfigError);
   });
 });
 

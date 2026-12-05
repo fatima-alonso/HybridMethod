@@ -46,7 +46,10 @@ const pinHash = z
 const fields = {
   DATABASE_URL: postgresUrl,
 
-  STRIPE_SECRET_KEY: prefixed("sk_"),
+  /** Clave secreta (`sk_…`) o restringida (`rk_…`, la de Vercel en producción, DECISIONS A37). */
+  STRIPE_SECRET_KEY: z
+    .string()
+    .regex(/^(sk|rk)_/, 'debe empezar con "sk_" (secreta) o "rk_" (restringida)'),
   STRIPE_WEBHOOK_SECRET: prefixed("whsec_"),
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: prefixed("pk_"),
 
@@ -217,6 +220,22 @@ export function getDatabaseUrl(
   const result = optional(postgresUrl).safeParse(env.DATABASE_URL);
   if (!result.success) {
     throw new ConfigError([`DATABASE_URL: ${result.error.issues[0]?.message}`]);
+  }
+  return result.data;
+}
+
+/**
+ * URL pública de la app (sin "/" final) para los metadatos, el sitemap y `robots.txt` (Fase 8).
+ *
+ * Igual que `getWhatsAppNumber`, valida solo `APP_URL` en lugar de llamar a `getConfig()`: esas rutas
+ * se prerenderizan en `next build`, donde no se exigen los demás secretos (DECISIONS A9). Si no está
+ * definida usa `http://localhost:3000`, como en desarrollo; en producción el arranque del servidor ya
+ * garantiza que existe. Un valor inválido lanza `ConfigError`.
+ */
+export function getAppUrl(env: Record<string, string | undefined> = process.env): string {
+  const result = developmentSchema.shape.APP_URL.safeParse(env.APP_URL);
+  if (!result.success) {
+    throw new ConfigError([`APP_URL: ${result.error.issues[0]?.message}`]);
   }
   return result.data;
 }

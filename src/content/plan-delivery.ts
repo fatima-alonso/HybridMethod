@@ -3,7 +3,7 @@
  * de `POST /api/plan-delivery/confirm`.
  */
 export const DELIVERY_PAGE = {
-  metaTitle: "Registrar entrega del plan · THE HYBRID METHOD",
+  metaTitle: "Registrar entrega del plan",
   title: "Registrar entrega del plan",
   readOnlyNote:
     "Abrir este enlace no registra nada. La fecha solo se guarda cuando presionas «Confirmar entrega». Es solo de referencia: no cambia el periodo ni los cobros.",
