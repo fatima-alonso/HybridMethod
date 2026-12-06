@@ -65,9 +65,12 @@ Marca cada casilla al terminar. Ningún valor secreto se escribe en este archivo
 
 En **modo de prueba** para staging y en **modo live** para producción (repetir en el paso 8).
 
-- [ ] Catálogo: desde tu computadora, con `DATABASE_URL` de la base del entorno y una clave secreta con permisos de
-      escritura en productos y precios: `npm run stripe:sync` (prueba) o `npm run stripe:sync -- --live` (live).
-      Guarda los Price IDs en esa base. Esa clave se usa solo ahí, no en Vercel.
+- [ ] Programas en la base: el deploy crea las tablas, pero vacías. Desde tu computadora, con `DATABASE_URL` de la
+      base del entorno: `npm run db:seed` (copia HM RUN, HM STRENGTH y HM COMPLETE con sus precios). Sin esto la
+      landing no muestra programas. La base de staging ya los tenía de las pruebas en local.
+- [ ] Catálogo de Stripe: desde tu computadora, con `DATABASE_URL` de la base del entorno y una clave secreta con
+      permisos de escritura en productos y precios: `npm run stripe:sync` (prueba) o `npm run stripe:sync -- --live`
+      (live). Guarda los Price IDs en esa base. Esa clave se usa solo ahí, no en Vercel.
 - [ ] Webhook (Developers → Webhooks → Add endpoint): URL `https://<dominio del entorno>/api/webhooks/stripe` y
       **solo** los eventos de `STRIPE_WEBHOOK_EVENTS` (`src/lib/stripe.ts`). Su `whsec_…` va a
       `STRIPE_WEBHOOK_SECRET` de ese entorno en Vercel.
