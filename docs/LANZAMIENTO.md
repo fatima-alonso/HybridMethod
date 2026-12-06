@@ -125,7 +125,8 @@ Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155`
       comercial hace falta el plan Pro). Neon: transferir los proyectos a la organización del negocio. Resend: invitar
       al correo del negocio y darle el rol de dueño. Stripe siempre a nombre del negocio de Ferro.
 - [x] Datos del responsable y de contacto en privacidad y condiciones (DECISIONS A40).
-- [ ] Revisión legal de privacidad y condiciones; después, quitar la marca de borrador (`LegalDocumentView`).
+- [x] Sin la marca de borrador (decisión de la marca, DECISIONS A40).
+- [ ] Recomendado: revisión legal de privacidad y condiciones.
 - [ ] Repetir los pasos 3 y 4 en modo live, con las variables de *Production* del paso 2.
 - [ ] `CSP_MODE=enforce` en producción una vez cumplido el paso 6, y redeploy.
 - [ ] Un pago real pequeño de punta a punta (p. ej. con un cupón del 100 % de un solo uso, o un pago real que luego se

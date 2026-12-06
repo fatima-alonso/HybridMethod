@@ -901,8 +901,9 @@ Completan el borrador de A22:
 - **Correo de contacto** (privacidad, derechos ARCO, reembolsos y dudas): `ferro@hybrid-method.mx` (Google Workspace).
 
 Los datos viven en `LEGAL_CONTACT` (`src/content/legal.ts`) y aparecen en "Responsable" y "Tus derechos" de la
-política de privacidad y en "Reembolsos" y "Contacto" de las condiciones. Los documentos siguen marcados como borrador
-hasta la revisión de un abogado.
+política de privacidad y en "Reembolsos" y "Contacto" de las condiciones. Por decisión de la marca (2026-12-06) se
+quita la marca de "Borrador": los documentos se publican como versión vigente. Sigue siendo recomendable que los revise
+un abogado; si cambian, se actualiza la fecha de "Última actualización".
 
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 
@@ -919,7 +920,7 @@ hasta la revisión de un abogado.
 | 9 | Nuevas contrataciones con un periodo vigente o un contrato pendiente | — | Resuelto en A20 |
 | 10 | WhatsApp oficial de Ferro | — | Resuelto en A17: se carga en Vercel |
 | 11 | Expiración del enlace de transferencia | — | Resuelto en A7: 7 días, regenerable |
-| 12 | Política de privacidad y condiciones | Fase 8 | Borrador en A22; datos del responsable en A40 (2026-12-06); falta la revisión legal |
+| 12 | Política de privacidad y condiciones | Fase 8 | Borrador en A22; datos del responsable y sin marca de borrador en A40 (2026-12-06); revisión legal recomendada |
 | 13 | Formato del WhatsApp guardado (E.164 vs. 10 dígitos sin lada) | — | Resuelto en A15: selector de país (México por defecto), cualquier país, E.164 |
 | 14 | ¿Los recordatorios de entrega paran cuando termina el mes aunque no se haya registrado la entrega? | — | Pendiente de Ferro. Hoy siguen hasta que se registra (A19, A25); se espera que Ferro siempre la registre. Si decide que paren, es un filtro en `sendPlanDeliveryReminders` |
 | 15 | Pago asíncrono fallido (p. ej. OXXO sin pagar): ¿el contrato pasa a `payment_failed` o sigue pendiente? | — | Resuelto en A26 (2026-11-25): sigue `pending_payment`, el cliente recibe un aviso y puede reintentar con la misma referencia; vence a los 7 días sin actividad |

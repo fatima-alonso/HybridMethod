@@ -1,8 +1,6 @@
 /**
- * BORRADOR de la política de privacidad y de las condiciones de contratación (DECISIONS A22).
- *
- * Se usa mientras no haya una versión validada. Los datos del responsable ya están (DECISIONS A40);
- * falta la revisión de un abogado, y entonces se quita la marca de borrador.
+ * Política de privacidad y condiciones de contratación (DECISIONS A22, A40). Se publican sin marca
+ * de borrador por decisión de la marca; sigue siendo recomendable que las revise un abogado.
  * Las reglas de negocio que se describen aquí salen del SRS v1.7 (RF-18, RF-19, RF-21, RF-22, RN-09,
  * RN-13): si cambian, actualizar también este texto.
  */
