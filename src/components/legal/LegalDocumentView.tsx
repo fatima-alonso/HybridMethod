@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Container } from "@/components/shared/Container";
 import type { LegalDocument } from "@/content/legal";
 
-/** Muestra un documento legal de `src/content/legal.ts`. Hoy es un borrador (DECISIONS A22). */
+/** Muestra un documento legal de `src/content/legal.ts`. Sigue marcado como borrador hasta la revisión legal (DECISIONS A22, A40). */
 export function LegalDocumentView({ document }: { document: LegalDocument }) {
   return (
     <Container className="py-20 sm:py-28">

@@ -23,6 +23,18 @@ describe("borradores legales (DECISIONS A22)", () => {
     expect(screen.getByText(/Cookies de Stripe/)).toBeTruthy();
   });
 
+  it("los dos documentos tienen los datos del responsable y el correo de contacto (DECISIONS A40)", () => {
+    for (const Page of [PrivacyPage, TermsPage]) {
+      const { container, unmount } = render(<Page />);
+      const text = container.textContent ?? "";
+      expect(text).not.toContain("[Pendiente");
+      expect(text).toContain("Fernando Daniel González Cárdenas");
+      expect(text).toContain("Carretera Nacional km 269");
+      expect(text).toContain("ferro@hybrid-method.mx");
+      unmount();
+    }
+  });
+
   it("las condiciones explican el mes desde el pago y el descuento de la suscripción", () => {
     render(<TermsPage />);
     expect(screen.getByRole("heading", { name: "Tu mes de servicio" })).toBeTruthy();
