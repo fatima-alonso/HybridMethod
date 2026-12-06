@@ -866,6 +866,11 @@ código se resolvió así (todo reversible):
   privados (que además llevan `noindex`). Open Graph en `es_MX` con una imagen fija de 1200×630
   (`src/app/opengraph-image.png`, generada con `scripts/og-image.sh` a partir de la foto del hero y el logo).
 - **Página 404** con la identidad del sitio y `noindex`.
+- **CSP y la tipografía del formulario de pago** (2026-12-06, encontrado en staging con `CSP_MODE=enforce`): el
+  formulario de Stripe usa Inter (`fonts.cssSrc`, Fase 7B) y Stripe.js descarga esa hoja de estilos desde la página,
+  así que `https://fonts.googleapis.com` va en `connect-src`. Sin él, el formulario se ve con la letra del sistema; el
+  pago no se afecta. Solo se pide en el paso de pago con tarjeta y Google Fonts no pone cookies. Si se prefiere no
+  contactar a Google, la alternativa es servir Inter desde el propio sitio (`fonts.src`) o quitar `fonts`.
 - **Node fijo a `22.x`** en `engines` (antes `>=22`): con `>=22`, Vercel pasaría solo a una versión mayor nueva de Node
   sin probarla. La CI ya usa 22 (`.nvmrc`). Se sube a propósito, en un PR, cuando haga falta.
 
