@@ -1,9 +1,6 @@
 /**
- * BORRADOR de la política de privacidad y de las condiciones de contratación (DECISIONS A22).
- *
- * Se usa mientras no haya una versión validada. Antes del lanzamiento (Fase 8):
- * - Completar los datos marcados como [Pendiente] (responsable, domicilio, correo de contacto).
- * - Pedir la revisión de un abogado.
+ * Política de privacidad y condiciones de contratación (DECISIONS A22, A40). Se publican sin marca
+ * de borrador por decisión de la marca; sigue siendo recomendable que las revise un abogado.
  * Las reglas de negocio que se describen aquí salen del SRS v1.7 (RF-18, RF-19, RF-21, RF-22, RN-09,
  * RN-13): si cambian, actualizar también este texto.
  */
@@ -21,20 +18,27 @@ export type LegalDocument = {
   sections: readonly LegalSection[];
 };
 
-const DRAFT_DATE = "24 de noviembre de 2026";
-/** Se agregó la sección de cookies (DECISIONS A38). */
-const PRIVACY_UPDATED_AT = "5 de diciembre de 2026";
+/** Datos del responsable y de contacto (DECISIONS A40). */
+export const LEGAL_CONTACT = {
+  responsible: "Fernando Daniel González Cárdenas",
+  address:
+    "Bunker Studio, El Escorial, Carretera Nacional km 269, C.P. 64988, Monterrey, Nuevo León",
+  email: "ferro@hybrid-method.mx",
+} as const;
+
+/** Se completaron los datos del responsable y de contacto (DECISIONS A40). */
+const UPDATED_AT = "6 de diciembre de 2026";
 
 export const PRIVACY_POLICY: LegalDocument = {
   title: "Política de privacidad",
-  updatedAt: PRIVACY_UPDATED_AT,
+  updatedAt: UPDATED_AT,
   intro:
     "En THE HYBRID METHOD (by Ferro Fits) cuidamos tus datos personales. Este aviso explica qué datos pedimos, para qué los usamos y cómo puedes ejercer tus derechos.",
   sections: [
     {
       heading: "Responsable",
       paragraphs: [
-        "El responsable del tratamiento de tus datos es [Pendiente: nombre o razón social del responsable], con domicilio en [Pendiente: domicilio]. Para cualquier tema de privacidad, escríbenos a [Pendiente: correo de contacto].",
+        `El responsable del tratamiento de tus datos es ${LEGAL_CONTACT.responsible}, con domicilio en ${LEGAL_CONTACT.address}. Para cualquier tema de privacidad, escríbenos a ${LEGAL_CONTACT.email}.`,
       ],
     },
     {
@@ -74,7 +78,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       heading: "Tus derechos",
       paragraphs: [
-        "Puedes acceder a tus datos, rectificarlos, cancelarlos u oponerte a su uso (derechos ARCO), así como revocar tu consentimiento, escribiendo a [Pendiente: correo de contacto]. Te responderemos en los plazos que marca la ley.",
+        `Puedes acceder a tus datos, rectificarlos, cancelarlos u oponerte a su uso (derechos ARCO), así como revocar tu consentimiento, escribiendo a ${LEGAL_CONTACT.email}. Te responderemos en los plazos que marca la ley.`,
       ],
     },
     {
@@ -100,7 +104,7 @@ export const PRIVACY_POLICY: LegalDocument = {
 
 export const TERMS: LegalDocument = {
   title: "Condiciones de contratación",
-  updatedAt: DRAFT_DATE,
+  updatedAt: UPDATED_AT,
   intro:
     "Estas condiciones aplican a la contratación de los programas de THE HYBRID METHOD (by Ferro Fits) desde este sitio.",
   sections: [
@@ -145,13 +149,13 @@ export const TERMS: LegalDocument = {
     {
       heading: "Reembolsos",
       paragraphs: [
-        "No hay reembolsos automáticos. Si tienes algún problema con tu pago o tu servicio, escríbele a tu entrenador por WhatsApp o a [Pendiente: correo de contacto] y lo revisaremos contigo. Estas condiciones no limitan los derechos que te reconoce la legislación de protección al consumidor.",
+        `No hay reembolsos automáticos. Si tienes algún problema con tu pago o tu servicio, escríbele a tu entrenador por WhatsApp o a ${LEGAL_CONTACT.email} y lo revisaremos contigo. Estas condiciones no limitan los derechos que te reconoce la legislación de protección al consumidor.`,
       ],
     },
     {
       heading: "Contacto",
       paragraphs: [
-        "Para dudas sobre estas condiciones, escríbenos a [Pendiente: correo de contacto] o por WhatsApp.",
+        `El servicio lo presta ${LEGAL_CONTACT.responsible}, con domicilio en ${LEGAL_CONTACT.address}. Para dudas sobre estas condiciones, escríbenos a ${LEGAL_CONTACT.email} o por WhatsApp.`,
       ],
     },
   ],

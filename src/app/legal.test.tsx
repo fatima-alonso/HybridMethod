@@ -7,12 +7,13 @@ import PrivacyPage from "./privacidad/page";
 
 afterEach(cleanup);
 
-describe("borradores legales (DECISIONS A22)", () => {
-  it("la política de privacidad muestra sus secciones y que es un borrador", () => {
+describe("documentos legales (DECISIONS A22, A40)", () => {
+  it("la política de privacidad muestra sus secciones y su fecha, sin marca de borrador", () => {
     render(<PrivacyPage />);
     expect(screen.getByRole("heading", { level: 1, name: "Política de privacidad" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Tus derechos" })).toBeTruthy();
-    expect(screen.getByText(/Borrador/)).toBeTruthy();
+    expect(screen.getByText(/Última actualización: 6 de diciembre de 2026/)).toBeTruthy();
+    expect(screen.queryByText(/Borrador/)).toBeNull();
   });
 
   it("la política de privacidad explica las cookies necesarias (DECISIONS A38)", () => {
@@ -21,6 +22,18 @@ describe("borradores legales (DECISIONS A22)", () => {
     expect(screen.getByText(/No usamos cookies de analítica/)).toBeTruthy();
     expect(screen.getByText(/Sesión de verificación/)).toBeTruthy();
     expect(screen.getByText(/Cookies de Stripe/)).toBeTruthy();
+  });
+
+  it("los dos documentos tienen los datos del responsable y el correo de contacto (DECISIONS A40)", () => {
+    for (const Page of [PrivacyPage, TermsPage]) {
+      const { container, unmount } = render(<Page />);
+      const text = container.textContent ?? "";
+      expect(text).not.toContain("[Pendiente");
+      expect(text).toContain("Fernando Daniel González Cárdenas");
+      expect(text).toContain("Carretera Nacional km 269");
+      expect(text).toContain("ferro@hybrid-method.mx");
+      unmount();
+    }
   });
 
   it("las condiciones explican el mes desde el pago y el descuento de la suscripción", () => {

@@ -325,5 +325,5 @@ Graph con imagen de 1200×630, `sitemap.xml`, `robots.txt` y página 404 (el fav
 (`vercel-build`, con `DIRECT_DATABASE_URL` opcional para Neon); `STRIPE_SECRET_KEY` acepta la clave restringida
 `rk_…`; la CSP pasa a obligatoria con `CSP_MODE=enforce`, sin otro PR. Los pasos fuera del código (Vercel, Neon,
 Stripe live, Resend, GoDaddy, revisión de seguridad en staging, CSP, prueba de punta a punta) están en
-`docs/LANZAMIENTO.md`. Falta: los datos del responsable y la revisión legal de privacidad y condiciones, y seguir esa
-guía.
+`docs/LANZAMIENTO.md`. Falta: la revisión legal de privacidad y condiciones (los datos del responsable ya están, DECISIONS A40), y seguir
+esa guía.
