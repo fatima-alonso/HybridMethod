@@ -15,6 +15,14 @@ describe("borradores legales (DECISIONS A22)", () => {
     expect(screen.getByText(/Borrador/)).toBeTruthy();
   });
 
+  it("la política de privacidad explica las cookies necesarias (DECISIONS A38)", () => {
+    render(<PrivacyPage />);
+    expect(screen.getByRole("heading", { name: "Cookies" })).toBeTruthy();
+    expect(screen.getByText(/No usamos cookies de analítica/)).toBeTruthy();
+    expect(screen.getByText(/Sesión de verificación/)).toBeTruthy();
+    expect(screen.getByText(/Cookies de Stripe/)).toBeTruthy();
+  });
+
   it("las condiciones explican el mes desde el pago y el descuento de la suscripción", () => {
     render(<TermsPage />);
     expect(screen.getByRole("heading", { name: "Tu mes de servicio" })).toBeTruthy();
