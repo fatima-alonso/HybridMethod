@@ -10,7 +10,7 @@ import {
   type DeliveryDetails,
   type DeliveryView,
 } from "@/services/delivery.service";
-import { formatBusinessDateTime } from "@/utils/format";
+import { formatBusinessDate } from "@/utils/format";
 
 /**
  * `GET /plan/entrega/[token]` (SDD §7.8, DECISIONS A19). Página de solo lectura: abrirla no
@@ -100,12 +100,12 @@ function Details({ details }: { details: DeliveryDetails }) {
     [labels.programName, details.programName],
     [labels.reference, details.reference],
     [labels.amount, details.amount],
-    [labels.paidAt, formatBusinessDateTime(details.paidAt)],
+    [labels.paidAt, formatBusinessDate(details.paidAt)],
     [
       labels.period,
       DELIVERY_PAGE.period(
-        formatBusinessDateTime(details.startDate),
-        formatBusinessDateTime(details.endDate),
+        formatBusinessDate(details.startDate),
+        formatBusinessDate(details.endDate),
       ),
     ],
   ];

@@ -8,7 +8,7 @@ import { useHydrated } from "@/components/shared/useHydrated";
 import { buttonPrimary, buttonSecondary } from "@/components/shared/styles";
 import { CONFIRM_PAGE } from "@/content/transfer-approval";
 import { approvalPinSchema } from "@/lib/validations";
-import { formatBusinessDate, formatBusinessDateTime } from "@/utils/format";
+import { formatBusinessDate } from "@/utils/format";
 
 import { RegenerateLinkForm } from "./RegenerateLinkForm";
 import { inputClass } from "./styles";
@@ -92,8 +92,8 @@ export function ConfirmTransferForm({ token, reference }: Props) {
         </p>
         <p className="text-bone/85">
           {CONFIRM_PAGE.period(
-            formatBusinessDateTime(confirmed.serviceStartDate),
-            formatBusinessDateTime(confirmed.serviceEndDate),
+            formatBusinessDate(confirmed.serviceStartDate),
+            formatBusinessDate(confirmed.serviceEndDate),
           )}
         </p>
       </div>

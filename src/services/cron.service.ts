@@ -8,7 +8,7 @@ import {
   isBusinessDay,
   type DateString,
 } from "@/utils/business-calendar";
-import { formatBusinessDateTime } from "@/utils/format";
+import { formatBusinessDate } from "@/utils/format";
 
 import { recordAudit } from "./audit.service";
 import {
@@ -105,7 +105,7 @@ export async function sendPlanDeliveryReminders(
         customerName: period.contract.customer.fullName,
         programName: period.program.name,
         reference: period.contract.reference,
-        paidAt: formatBusinessDateTime(period.paidAt),
+        paidAt: formatBusinessDate(period.paidAt),
         deliveryUrl: link.url,
       });
       sent += 1;

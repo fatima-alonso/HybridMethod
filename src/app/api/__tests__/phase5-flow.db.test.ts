@@ -455,6 +455,13 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 5 (Stripe) con PostgreSQL", ()
         method: "Pago único con tarjeta (Stripe)",
       });
       expect(String(received.deliveryUrl)).toMatch(/\/plan\/entrega\//);
+      // Fechas sin hora en los correos (DECISIONS A39): "25 de diciembre de 2026".
+      const dateOnly = /^\d{1,2} de [a-z]+ de \d{4}$/;
+      for (const field of ["paidAt", "serviceStart", "serviceEnd"]) {
+        expect(String(received[field])).toMatch(dateOnly);
+      }
+      const confirmation = sent.find((s) => s.kind === "purchase_confirmation")!.input;
+      expect(String(confirmation.serviceEnd)).toMatch(dateOnly);
       expect(
         await prisma.auditLog.count({
           where: { action: "stripe.payment_succeeded", entityId: contract.id },

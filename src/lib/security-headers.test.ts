@@ -31,6 +31,8 @@ describe("encabezados de seguridad", () => {
     expect(csp).toContain("script-src 'self' 'unsafe-inline' https://js.stripe.com");
     expect(csp).toContain("frame-src https://js.stripe.com");
     expect(csp).toContain("connect-src 'self' https://api.stripe.com");
+    // Hoja de estilos de Inter del formulario de pago, que Stripe.js descarga desde la página.
+    expect(csp).toMatch(/connect-src [^;]*https:\/\/fonts\.googleapis\.com/);
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).not.toContain("unsafe-eval");
