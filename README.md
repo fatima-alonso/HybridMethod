@@ -135,9 +135,12 @@ el contrato queda `active` con el periodo de la factura y llegan los mismos corr
 (DECISIONS A32: tres intentos en tres días seguidos):
 
 - **Sin Smart Retries**: programación personalizada con **2 reintentos, 1 día después del intento anterior**.
-- Si todos los reintentos fallan: **cancelar la suscripción** (no dejarla `unpaid` ni vencida). La app también la
-  cancela al recibir el último intento fallido, y el contrato pasa a `cancelled`.
-- Opcional: los correos de Stripe sobre pagos fallidos (la app ya avisa al cliente y a Ferro en el primer fallo).
+- Si todos los reintentos fallan: **cancelar la suscripción** (no dejarla `unpaid` ni vencida) y **marcar la factura
+  como incobrable** ("uncollectible", DECISIONS A41). La app también la cancela al recibir el último intento
+  fallido, y el contrato pasa a `cancelled`.
+- Disputas de un cobro recurrente: **cancelar la suscripción de inmediato, sin prorrateo** (A41).
+- Correos de Stripe (Billing → Customer emails): renovación próxima y tarjeta por vencer **encendidos**; pago fallido
+  **apagado**, porque la app ya avisa al cliente y a Ferro en el primer fallo (A41).
 
 **Renovaciones y pagos fallidos con test clocks** (`npm run stripe:test-clock`, solo con claves de prueba). Un test
 clock es un reloj simulado de Stripe: al adelantarlo, Stripe hace las renovaciones, cobros, reintentos y cancelaciones
