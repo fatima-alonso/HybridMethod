@@ -1,7 +1,7 @@
 # Decisiones — THE HYBRID METHOD
 
 Registro de decisiones y temas pendientes. Las decisiones A1–A8 ya están integradas en
-**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; A38, A39 y A40 son de contenido; este archivo conserva el porqué de cada una. Cuando se tome una
+**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; A38, A39 y A40 son de contenido; A41 es de configuración de los servicios; este archivo conserva el porqué de cada una. Cuando se tome una
 decisión nueva, se anota aquí y se actualizan el SRS/SDD en el mismo cambio.
 
 ## A. Decisiones tomadas (2026-11-23)
@@ -904,6 +904,31 @@ Los datos viven en `LEGAL_CONTACT` (`src/content/legal.ts`) y aparecen en "Respo
 política de privacidad y en "Reembolsos" y "Contacto" de las condiciones. Por decisión de la marca (2026-12-06) se
 quita la marca de "Borrador": los documentos se publican como versión vigente. Sigue siendo recomendable que los revise
 un abogado; si cambian, se actualiza la fecha de "Última actualización".
+
+### A41. Configuración de Stripe live y de staging en Vercel (2026-12-06)
+Ajustes del Dashboard que el SDD no definía, decididos al configurar la cuenta live (Fase 8). Aplican también al
+sandbox, para que staging se comporte igual. Todos son reversibles en el Dashboard.
+- **Cobro fallido de la suscripción** (Billing → Revenue recovery): sin Smart Retries; 2 reintentos, uno por día
+  (A32); si todos fallan, se **cancela la suscripción** y la factura se marca **incobrable** ("uncollectible"), no
+  "past-due". Así nadie puede pagar después una factura de una suscripción ya cancelada; si el cliente vuelve,
+  contrata de nuevo desde el sitio.
+- **Disputas** de un cobro recurrente: se **cancela la suscripción de inmediato, sin prorrateo**. La app recibe
+  `customer.subscription.deleted` y avisa como en cualquier cancelación.
+- **Correos de Stripe** (Billing → Customer emails): encendidos los avisos de **renovación próxima** y de **tarjeta
+  por vencer** (la app no los manda); apagado el de **pago fallido** (la app ya avisa al cliente y a Ferro, A32);
+  sin recordatorios de prueba gratis. La actualización de tarjeta y la administración de la suscripción enlazan a
+  las páginas de Stripe y al Customer Portal. Recibos de pagos exitosos y de reembolsos encendidos (A26), en español.
+- **Radar:** **Lite** (incluido, sin costo por pago) por ahora; la marca puede subir a Standard después.
+- **Stripe Tax:** sin activar; los precios ya son finales (A18). Impuestos y facturación, con el contador.
+- **Sin copiar nada del sandbox** a la cuenta live: productos y precios los crea `stripe:sync -- --live` y los
+  cupones de prueba no deben existir en live.
+- **Staging en Vercel:** los deploys de Preview tienen Vercel Authentication, que también bloquearía a Stripe. El
+  webhook del sandbox usa la URL de staging con `?x-vercel-protection-bypass=<secreto>` (Deployment Protection →
+  Protection Bypass for Automation). El secreto solo vive en esa URL del Dashboard de Stripe. Producción no está
+  protegida y su webhook no lo lleva.
+- **Resend:** una API key por entorno, solo con permiso de envío; la de producción limitada al dominio
+  `hybrid-method.mx`. Remitente `THE HYBRID METHOD <ferro@hybrid-method.mx>`. En staging los avisos para Ferro van al
+  correo de quien prueba, para no llenar el buzón de Ferro.
 
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 

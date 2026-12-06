@@ -71,18 +71,26 @@ En **modo de prueba** para staging y en **modo live** para producción (repetir 
 - [ ] Catálogo de Stripe: desde tu computadora, con `DATABASE_URL` de la base del entorno y una clave secreta con
       permisos de escritura en productos y precios: `npm run stripe:sync` (prueba) o `npm run stripe:sync -- --live`
       (live). Guarda los Price IDs en esa base. Esa clave se usa solo ahí, no en Vercel.
-- [ ] Webhook (Developers → Webhooks → Add endpoint): URL `https://<dominio del entorno>/api/webhooks/stripe` y
-      **solo** los eventos de `STRIPE_WEBHOOK_EVENTS` (`src/lib/stripe.ts`). Su `whsec_…` va a
-      `STRIPE_WEBHOOK_SECRET` de ese entorno en Vercel.
+- [ ] Webhook (Developers → Webhooks → Add destination): "Your account", payload **Snapshot**, versión de la API de la
+      misma familia que el SDK (hoy `….endive`), **solo** los eventos de `STRIPE_WEBHOOK_EVENTS` (`src/lib/stripe.ts`)
+      y URL `https://<dominio del entorno>/api/webhooks/stripe`. En staging, como los Preview están protegidos, la URL
+      lleva `?x-vercel-protection-bypass=<secreto>` (Vercel → Settings → Deployment Protection → Protection Bypass for
+      Automation). Su `whsec_…` va a `STRIPE_WEBHOOK_SECRET` de ese entorno en Vercel.
 - [ ] Customer Portal (Settings → Billing → Customer portal) configurado como en el README (sección "Portal y
       cancelación"): cancelar al final del periodo, cambiar de programa entre los precios mensuales, actualizar
       tarjeta, y el enlace de regreso a `APP_URL`.
-- [ ] Reintentos de cobro (Settings → Billing → Revenue recovery) como en el README (sección "Suscripción mensual").
-- [ ] Métodos de pago: **OXXO desactivado**. Recibos de Stripe por correo **activados** (DECISIONS A26).
+- [ ] Reintentos de cobro (Settings → Billing → Revenue recovery) como en el README (sección "Suscripción mensual"):
+      cancelar la suscripción y marcar la factura como **uncollectible**; disputas: cancelar de inmediato (A41).
+- [ ] Correos de Stripe (Billing → Customer emails): renovación próxima y tarjeta por vencer encendidos; pago fallido
+      apagado (A41).
+- [ ] Métodos de pago: tarjeta, Apple Pay y Google Pay; **OXXO y transferencias de Stripe desactivados**. Recibos de
+      Stripe por correo **activados**, en español (DECISIONS A26).
+- [ ] Public details: sitio, correo y teléfono de soporte, descriptor `HYBRID METHOD`, y enlaces a `/privacidad` y
+      `/condiciones`. Branding: logo y colores de la marca.
 - [ ] Clave restringida para Vercel (`rk_…`, Developers → API keys → Create restricted key) con solo:
       Checkout Sessions (escritura), Customers (escritura), Prices (lectura), Subscriptions (escritura),
       Customer Portal (escritura) y Promotion Codes (lectura). Todo lo demás en *None*.
-- [ ] Radar y 3D Secure con la configuración por defecto de Stripe.
+- [ ] Radar **Lite** (incluido) por ahora, o Standard si la marca lo decide (A41); 3D Secure por defecto.
 - [ ] Cuentas del Dashboard: verificación en dos pasos en todas, solo las personas necesarias, con el rol mínimo.
 
 ## 5. Revisión de seguridad en staging (complementa la Fase 7C)
