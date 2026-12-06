@@ -8,7 +8,7 @@ import {
 } from "@/generated/prisma/client";
 import { getWhatsAppNumber } from "@/lib/config";
 import { getPrisma, type Db } from "@/lib/prisma";
-import { formatBusinessDate, formatBusinessDateTime, formatPrice } from "@/utils/format";
+import { formatBusinessDate, formatPrice } from "@/utils/format";
 import { buildWhatsAppLink } from "@/utils/whatsapp";
 
 import { recordAudit } from "./audit.service";
@@ -87,8 +87,8 @@ export async function sendPaidNotifications(
   db: Db = getPrisma(),
 ): Promise<void> {
   const { contract, customer, program, servicePeriod, method } = input;
-  const serviceStart = formatBusinessDateTime(contract.serviceStartDate!);
-  const serviceEnd = formatBusinessDateTime(contract.serviceEndDate!);
+  const serviceStart = formatBusinessDate(contract.serviceStartDate!);
+  const serviceEnd = formatBusinessDate(contract.serviceEndDate!);
   const amount = formatPrice(input.amount, input.currency);
   const discount = emailDiscount(input.amount, input.currency, input.discount);
   const labels = PAYMENT_METHOD_LABELS[method];
@@ -159,7 +159,7 @@ export async function sendPaidNotifications(
           programName: program.name,
           amount,
           method: labels.ferro,
-          paidAt: formatBusinessDateTime(servicePeriod.paidAt),
+          paidAt: formatBusinessDate(servicePeriod.paidAt),
           serviceStart,
           serviceEnd,
           prepaid: startsLater
@@ -218,8 +218,8 @@ export async function sendRenewalNotifications(
   db: Db = getPrisma(),
 ): Promise<void> {
   const { contract, customer, program, servicePeriod } = input;
-  const serviceStart = formatBusinessDateTime(servicePeriod.startDate);
-  const serviceEnd = formatBusinessDateTime(servicePeriod.endDate);
+  const serviceStart = formatBusinessDate(servicePeriod.startDate);
+  const serviceEnd = formatBusinessDate(servicePeriod.endDate);
   const amount = formatPrice(input.amount, input.currency);
   const discount = emailDiscount(input.amount, input.currency, input.discount);
   await sendEach(
@@ -250,7 +250,7 @@ export async function sendRenewalNotifications(
             programName: program.name,
             amount,
             method: PAYMENT_METHOD_LABELS.stripe_subscription.ferro,
-            paidAt: formatBusinessDateTime(servicePeriod.paidAt),
+            paidAt: formatBusinessDate(servicePeriod.paidAt),
             serviceStart,
             serviceEnd,
             monthNumber: servicePeriod.sequence,

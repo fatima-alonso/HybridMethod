@@ -12,7 +12,7 @@ import {
   type TransferApprovalDetails,
   type TransferApprovalView,
 } from "@/services/transfer-approval.service";
-import { formatBusinessDateTime } from "@/utils/format";
+import { formatBusinessDate, formatBusinessDateTime } from "@/utils/format";
 
 /**
  * `GET /transfer/confirm/[token]` (RF-11, SDD §7.6). Página privada de Ferro, de solo lectura:
@@ -79,8 +79,8 @@ async function TransferApproval({ params }: { params: Promise<{ token: string }>
           {view.serviceStartDate && view.serviceEndDate ? (
             <p className="text-bone/85">
               {CONFIRM_PAGE.period(
-                formatBusinessDateTime(view.serviceStartDate),
-                formatBusinessDateTime(view.serviceEndDate),
+                formatBusinessDate(view.serviceStartDate),
+                formatBusinessDate(view.serviceEndDate),
               )}
             </p>
           ) : null}
@@ -137,7 +137,7 @@ function Details({ details }: { details: TransferApprovalDetails }) {
     [labels.method, details.method],
     [labels.reference, details.reference],
     [labels.status, statusLabels[details.status]],
-    [labels.createdAt, formatBusinessDateTime(details.createdAt)],
+    [labels.createdAt, formatBusinessDate(details.createdAt)],
   ];
   return (
     <dl className="grid grid-cols-1 gap-x-6 gap-y-3 border-2 border-bone/15 p-5 sm:grid-cols-[auto_1fr]">

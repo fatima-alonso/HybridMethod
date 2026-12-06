@@ -1,7 +1,7 @@
 # Decisiones — THE HYBRID METHOD
 
 Registro de decisiones y temas pendientes. Las decisiones A1–A8 ya están integradas en
-**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; A38 es de contenido (política de privacidad); este archivo conserva el porqué de cada una. Cuando se tome una
+**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; A38 y A39 son de contenido; este archivo conserva el porqué de cada una. Cuando se tome una
 decisión nueva, se anota aquí y se actualizan el SRS/SDD en el mismo cambio.
 
 ## A. Decisiones tomadas (2026-11-23)
@@ -884,6 +884,13 @@ que revisará el abogado junto con el resto).
 
 Si más adelante se agrega analítica o publicidad (Google Analytics, Meta Pixel, Vercel Analytics…), antes de activarla
 hace falta un banner que permita rechazarla y actualizar esta sección.
+
+### A39. Fechas sin hora en correos y páginas (2026-12-06)
+Decisión de la marca al probar staging: la fecha de pago y la vigencia del mes (inicio y fin) se muestran **solo con la
+fecha** ("25 de diciembre de 2026"), sin hora, en los correos al cliente y a Ferro, en el recordatorio de entrega y en
+las páginas de confirmación de transferencia y de registro de entrega. La regla del periodo no cambia: sigue empezando
+y terminando a la hora del pago (A19, A23); solo cambia cómo se muestra. Conservan la hora los datos operativos de los
+enlaces de Ferro: cuándo vence el enlace de confirmación y cuándo se usó.
 
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 
