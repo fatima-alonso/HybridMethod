@@ -1,7 +1,7 @@
 # Decisiones — THE HYBRID METHOD
 
 Registro de decisiones y temas pendientes. Las decisiones A1–A8 ya están integradas en
-**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; A38 y A39 son de contenido; este archivo conserva el porqué de cada una. Cuando se tome una
+**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; A38, A39 y A40 son de contenido; este archivo conserva el porqué de cada una. Cuando se tome una
 decisión nueva, se anota aquí y se actualizan el SRS/SDD en el mismo cambio.
 
 ## A. Decisiones tomadas (2026-11-23)
@@ -892,6 +892,19 @@ las páginas de confirmación de transferencia y de registro de entrega. La regl
 y terminando a la hora del pago (A19, A23); solo cambia cómo se muestra. Conservan la hora los datos operativos de los
 enlaces de Ferro: cuándo vence el enlace de confirmación y cuándo se usó.
 
+### A40. Datos del responsable en privacidad y condiciones (2026-12-06)
+Completan el borrador de A22:
+- **Responsable:** Fernando Daniel González Cárdenas (persona física).
+- **Domicilio:** el de Bunker Studio (El Escorial, Carretera Nacional km 269, C.P. 64988, Monterrey, Nuevo León), no
+  uno particular. La ley de protección al consumidor pide dar un domicilio físico en el comercio electrónico y el aviso
+  de privacidad identifica al responsable con su domicilio; Stripe también revisa que el sitio tenga datos de contacto.
+- **Correo de contacto** (privacidad, derechos ARCO, reembolsos y dudas): `ferro@hybrid-method.mx` (Google Workspace).
+
+Los datos viven en `LEGAL_CONTACT` (`src/content/legal.ts`) y aparecen en "Responsable" y "Tus derechos" de la
+política de privacidad y en "Reembolsos" y "Contacto" de las condiciones. Por decisión de la marca (2026-12-06) se
+quita la marca de "Borrador": los documentos se publican como versión vigente. Sigue siendo recomendable que los revise
+un abogado; si cambian, se actualiza la fecha de "Última actualización".
+
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 
 | # | Decisión | Bloquea | Estado |
@@ -907,7 +920,7 @@ enlaces de Ferro: cuándo vence el enlace de confirmación y cuándo se usó.
 | 9 | Nuevas contrataciones con un periodo vigente o un contrato pendiente | — | Resuelto en A20 |
 | 10 | WhatsApp oficial de Ferro | — | Resuelto en A17: se carga en Vercel |
 | 11 | Expiración del enlace de transferencia | — | Resuelto en A7: 7 días, regenerable |
-| 12 | Política de privacidad y condiciones | Fase 8 | Borrador en A22; faltan los datos del responsable y la revisión legal |
+| 12 | Política de privacidad y condiciones | Fase 8 | Borrador en A22; datos del responsable y sin marca de borrador en A40 (2026-12-06); revisión legal recomendada |
 | 13 | Formato del WhatsApp guardado (E.164 vs. 10 dígitos sin lada) | — | Resuelto en A15: selector de país (México por defecto), cualquier país, E.164 |
 | 14 | ¿Los recordatorios de entrega paran cuando termina el mes aunque no se haya registrado la entrega? | — | Pendiente de Ferro. Hoy siguen hasta que se registra (A19, A25); se espera que Ferro siempre la registre. Si decide que paren, es un filtro en `sendPlanDeliveryReminders` |
 | 15 | Pago asíncrono fallido (p. ej. OXXO sin pagar): ¿el contrato pasa a `payment_failed` o sigue pendiente? | — | Resuelto en A26 (2026-11-25): sigue `pending_payment`, el cliente recibe un aviso y puede reintentar con la misma referencia; vence a los 7 días sin actividad |
