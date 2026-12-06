@@ -22,10 +22,12 @@ export type LegalDocument = {
 };
 
 const DRAFT_DATE = "24 de noviembre de 2026";
+/** Se agregó la sección de cookies (DECISIONS A38). */
+const PRIVACY_UPDATED_AT = "5 de diciembre de 2026";
 
 export const PRIVACY_POLICY: LegalDocument = {
   title: "Política de privacidad",
-  updatedAt: DRAFT_DATE,
+  updatedAt: PRIVACY_UPDATED_AT,
   intro:
     "En THE HYBRID METHOD (by Ferro Fits) cuidamos tus datos personales. Este aviso explica qué datos pedimos, para qué los usamos y cómo puedes ejercer tus derechos.",
   sections: [
@@ -73,6 +75,18 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: "Tus derechos",
       paragraphs: [
         "Puedes acceder a tus datos, rectificarlos, cancelarlos u oponerte a su uso (derechos ARCO), así como revocar tu consentimiento, escribiendo a [Pendiente: correo de contacto]. Te responderemos en los plazos que marca la ley.",
+      ],
+    },
+    {
+      // DECISIONS A38: solo cookies necesarias, sin banner. Si se agrega analítica o publicidad
+      // (Google Analytics, Meta Pixel…), hace falta pedir consentimiento antes y actualizar esto.
+      heading: "Cookies",
+      items: [
+        "Sesión de verificación (nuestra): se guarda cuando verificas tu correo con el código y dura 30 minutos. Sirve para recordar que ya lo verificaste mientras contratas o administras tu suscripción. Solo contiene tu correo, firmado para que no se pueda alterar.",
+        "Cookies de Stripe: se guardan solo en el paso de pago con tarjeta y sirven para prevenir fraudes. Las administra Stripe según su propia política de privacidad.",
+      ],
+      paragraphs: [
+        "Son las únicas cookies del sitio y son necesarias para prestarte el servicio. No usamos cookies de analítica, de publicidad ni para seguirte en otros sitios.",
       ],
     },
     {

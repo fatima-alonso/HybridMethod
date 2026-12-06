@@ -1,7 +1,7 @@
 # Decisiones — THE HYBRID METHOD
 
 Registro de decisiones y temas pendientes. Las decisiones A1–A8 ya están integradas en
-**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; este archivo conserva el porqué de cada una. Cuando se tome una
+**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; A38 es de contenido (política de privacidad); este archivo conserva el porqué de cada una. Cuando se tome una
 decisión nueva, se anota aquí y se actualizan el SRS/SDD en el mismo cambio.
 
 ## A. Decisiones tomadas (2026-11-23)
@@ -866,6 +866,19 @@ código se resolvió así (todo reversible):
   privados (que además llevan `noindex`). Open Graph en `es_MX` con una imagen fija de 1200×630
   (`src/app/opengraph-image.png`, generada con `scripts/og-image.sh` a partir de la foto del hero y el logo).
 - **Página 404** con la identidad del sitio y `noindex`.
+- **Node fijo a `22.x`** en `engines` (antes `>=22`): con `>=22`, Vercel pasaría solo a una versión mayor nueva de Node
+  sin probarla. La CI ya usa 22 (`.nvmrc`). Se sube a propósito, en un PR, cuando haga falta.
+
+### A38. Cookies: solo las necesarias, sin banner (2026-12-05)
+El sitio solo usa cookies necesarias para el servicio que la persona pide: la sesión de verificación (nuestra, 30
+minutos, después de verificar el correo; SDD §7.1) y las de Stripe en el paso de pago con tarjeta (prevención de
+fraude). No hay analítica, publicidad ni rastreo entre sitios. Por eso **no se muestra un banner de cookies**: la ley
+mexicana pide informar en el aviso de privacidad sobre las cookies y tecnologías de rastreo, y los banners de
+consentimiento son para las no esenciales. Se agrega una sección "Cookies" a la política de privacidad (borrador de A22,
+que revisará el abogado junto con el resto).
+
+Si más adelante se agrega analítica o publicidad (Google Analytics, Meta Pixel, Vercel Analytics…), antes de activarla
+hace falta un banner que permita rechazarla y actualizar esta sección.
 
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 
@@ -889,3 +902,4 @@ código se resolvió así (todo reversible):
 | 16 | Promoción de varios meses en un solo pago (p. ej. paga 3 y el 4.º gratis) | — | Idea de Ferro para el futuro (A28), sin fecha. Implicaría un Price de paquete en Stripe y que un Payment abra varios ServicePeriod seguidos (hoy `ServicePeriod.paymentId` es UNIQUE), con sus correos y recordatorios por mes |
 | 17 | Cupones de descuento | — | Resuelto en A34 (Fase 7B). Alcance decidido (2026-11-27): pago único y suscripción mensual con tarjeta, incluido el 100 % (cortesía); la transferencia no. Cortesías: suscripción con cupón del 100 % "para siempre", código de un solo uso por persona, pidiendo la tarjeta, y Ferro la termina a mano (cancelar o quitar el cupón). El cupón se acumula con el 10 % de la suscripción (B18). Ferro los crea en el Dashboard de Stripe. Probado en modo de prueba con claves reales (2026-11-27): el formulario muestra el campo de código y lo valida; cupones del 100 % y del 20 % en el pago único y en la suscripción, cupón por 2 meses en la suscripción y quitarle el cupón a una suscripción desde el Dashboard (llegan "Tu descuento terminó" y "Descuento terminado") |
 | 18 | ¿Un cupón en la suscripción se acumula con su 10 % de descuento? | — | Resuelto (2026-11-27): **sí se acumulan**. El cupón se aplica sobre el precio de la suscripción, que ya tiene el 10 % (p. ej. 20 % sobre $1,080 = $864 al mes en HM RUN). Integrado en A34 |
+| 19 | Solicitudes de borrado de datos (derecho de cancelación, ARCO) | Después del lanzamiento | Decidido (2026-12-05): **sin botón** de "borrar mi cuenta" (no hay cuentas). El cliente lo pide al correo de contacto de la política de privacidad (pendiente en A22). Falta una herramienta: un script de mantenimiento `npm run customer:erase` (como `customer:change-email`, A35) que anonimice al cliente en la BD y en Stripe (nombre, WhatsApp, correo, verificaciones) y conserve los pagos con lo mínimo, bloqueados, por las obligaciones fiscales. Se construye cuando llegue la primera solicitud; mientras, a mano y con cuidado. El abogado confirma el plazo de respuesta, el de conservación fiscal y el procedimiento al revisar el aviso |
