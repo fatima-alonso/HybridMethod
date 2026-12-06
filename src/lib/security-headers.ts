@@ -27,6 +27,13 @@ const STRIPE = {
   img: ["https://*.stripe.com"],
 };
 
+/**
+ * Hoja de estilos de Inter para el formulario de pago (`fonts.cssSrc` en `CardPaymentStep`):
+ * Stripe.js la descarga desde la página, así que va en `connect-src`. Las fuentes las carga el
+ * iframe de Stripe con su propia CSP. Solo se pide en el paso de pago con tarjeta.
+ */
+const STRIPE_FORM_FONTS = ["https://fonts.googleapis.com"];
+
 /** Política de contenido. En desarrollo Next.js necesita `unsafe-eval` (recarga en caliente). */
 export function contentSecurityPolicy(isDevelopment: boolean): string {
   const directives: Record<string, string[]> = {
@@ -42,7 +49,7 @@ export function contentSecurityPolicy(isDevelopment: boolean): string {
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:", ...STRIPE.img],
     "font-src": ["'self'", "data:"],
-    "connect-src": ["'self'", ...STRIPE.connect],
+    "connect-src": ["'self'", ...STRIPE.connect, ...STRIPE_FORM_FONTS],
     "frame-src": STRIPE.frame,
     "frame-ancestors": ["'none'"],
     "form-action": ["'self'"],
