@@ -3,8 +3,8 @@
  *
  * ⚠️ PLACEHOLDER: todo lo marcado con `placeholder: true` o con el comentario PLACEHOLDER es texto
  * de relleno que la marca debe reemplazar o aprobar antes del lanzamiento (SRS §4.2: "La marca
- * proporcionará o aprobará el contenido y las imágenes definitivas"). Las fotos del hero y de About
- * Me son las de la marca (2026-12-04), en `public/images/`.
+ * proporcionará o aprobará el contenido y las imágenes definitivas"). Las fotos del hero (2026-12-04) y
+ * de About Me (2026-12-10) son las de la marca, en `public/images/`.
  *
  * Los textos que describen el proceso (How It Works, métodos de pago, FAQ operativas) vienen del
  * SRS y no son de relleno. Los nombres de sección van en inglés (SRS §4.2); el resto, en español.
@@ -76,8 +76,9 @@ export const ABOUT = {
       detail: "Strength · Endurance · Performance.",
     },
   ],
-  /** Retrato de Ferro (2026-12-04, en blanco y negro). */
-  imageAlt: "Retrato en blanco y negro de Ferro con los brazos cruzados frente a una pared negra",
+  /** Foto de Ferro (2026-12-10, en blanco y negro, recortada a 4:5 desde el original 9:16). */
+  imageAlt:
+    "Ferro en blanco y negro, sentado en un banco del gimnasio bebiendo agua, junto a una mochila de HYROX Monterrey",
 };
 
 export const PROGRAMS_SECTION = {
