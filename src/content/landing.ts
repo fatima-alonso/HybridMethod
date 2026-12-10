@@ -78,7 +78,7 @@ export const ABOUT = {
   ],
   /** Foto de Ferro (2026-12-10, en blanco y negro, recortada a 4:5 desde el original 9:16). */
   imageAlt:
-    "Ferro en blanco y negro, sentado en un banco del gimnasio bebiendo agua, junto a una mochila de HYROX Monterrey",
+    "Ferro en blanco y negro, sentado en un banco bebiendo agua, junto a una mochila de HYROX Monterrey en Momentum.",
 };
 
 export const PROGRAMS_SECTION = {
