@@ -3,9 +3,9 @@
 
 | | |
 |---|---|
-| **Versión** | 1.21 |
+| **Versión** | 1.22 |
 | **Estado** | Diseño técnico actualizado |
-| **Relacionado con** | SRS v1.11 |
+| **Relacionado con** | SRS v1.12 |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 
 ### Historial de cambios
@@ -20,6 +20,7 @@
 | 1.10 | 2026-11-25 | Fase 4, parte 2 (DECISIONS A25): §4 `contract-request`, `service-period`, `delivery` y `cron` services; §7.3 respuestas (`outcome`, 201/200, 409) y `pendingAction`; §7.8 festivos de la LFT, horario del cron y reintento de recordatorios. |
 | 1.9 | 2026-11-24 | Fase 4, confirmación de transferencias (DECISIONS A23): §4 `transfer-approval.service`; §7.6 conteo de intentos antes de comparar el PIN, respuestas y rate limits de la confirmación y la regeneración; §9.3 PIN de 6 a 12 dígitos solo con bcrypt. |
 | 1.20 | 2026-12-04 | Fase 7C, revisión de seguridad (DECISIONS A36): §4 `security-headers`; §9.5 encabezados de seguridad, CSP en Report-Only, rutas `POST` solo JSON, IP de los rate limits; §9.6 los códigos de verificación se borran un día después de vencer. |
+| 1.22 | 2026-12-11 | Comunidad HM (DECISIONS A42): §6.2 Welcome Email con el botón del grupo de WhatsApp; §6.4 y §9.1 `WHATSAPP_COMMUNITY_URL`, opcional en cualquier entorno. |
 | 1.21 | 2026-12-04 | Fase 8 (DECISIONS A37): §4 `sitemap`, `robots`, `not-found`, `opengraph-image` y `scripts/og-image.sh`; §9.1 `CSP_MODE`, `DIRECT_DATABASE_URL` y clave restringida de Stripe; §9.5 CSP configurable; §11 migraciones en el deploy (`vercel-build`), cron solo en producción y guía `docs/LANZAMIENTO.md`. |
 | 1.19 | 2026-11-27 | Fase 7B, cupones (DECISIONS A34): §4 `discount.service`; §5.3 Payment con `discountAmount` y `promotionCode` (pago de $0 solo con descuento), Subscription con `hasDiscount` y `promotionCode`; §6.1 `allow_promotion_codes` y `payment_method_collection: always`; §6.2 correos con descuento y Subscription Discount Ended; §7.4; §7.5 `no_payment_required` y facturas de $0 por descuento. Script `customer:change-email` (DECISIONS A35). |
 | 1.18 | 2026-11-27 | Fase 7, portal y cancelación (DECISIONS A33): §4 página `suscripcion`, `portal` y `subscription-notifications` services; §6.2 correos de cancelación al pedirla y al terminar, de cambio de programa y de cancelación deshecha; §7.7 estados que abren el portal, respuestas, rate limit y detección de los cambios; §8.5. |
@@ -542,7 +543,7 @@ Resend envía los correos electrónicos.
 |---|---|---|
 | Verification Code | Cliente | Solicitud de verificación de correo |
 | Purchase Confirmation | Cliente | Pago inicial exitoso |
-| Welcome Email | Cliente | Activación del servicio (incluye "Ferro te entregará tu plan en 3 a 5 días hábiles") |
+| Welcome Email | Cliente | Activación del servicio (incluye "Ferro te entregará tu plan en 3 a 5 días hábiles" y, si `WHATSAPP_COMMUNITY_URL` está configurada, el botón "Unirme a la comunidad HM", DECISIONS A42) |
 | Plan Delivery Reminder | Entrenador | Cada día hábil, uno por cada mes sin fecha de entrega: "Está pendiente el plan de [cliente]", con su propio botón "Registrar entrega del plan" |
 | Transfer Pending | Entrenador | Nueva transferencia pendiente (incluye el enlace privado) |
 | Payment Received | Entrenador | Cada pago confirmado (pago único, transferencia, primer pago de suscripción): datos completos del cliente y de la compra, y botón "Registrar entrega del plan" |
@@ -574,6 +575,8 @@ No se implementará la integración con la WhatsApp Business API. Se usará un e
 La landing se prerenderiza en el build, así que lee solo `FERRO_WHATSAPP_NUMBER` (`getWhatsAppNumber()` en `src/lib/config.ts`) sin exigir los demás secretos; si falta, oculta los enlaces de WhatsApp (DECISIONS A12).
 
 El número oficial ya está disponible y se carga en la variable de entorno de Vercel.
+
+El correo de bienvenida puede invitar al grupo de WhatsApp de la comunidad HM con el enlace de invitación de `WHATSAPP_COMMUNITY_URL` (solo `https://chat.whatsapp.com/<código>`). Es opcional en cualquier entorno: sin él, el botón no aparece (DECISIONS A42).
 
 ---
 
@@ -1006,6 +1009,7 @@ RESEND_API_KEY=
 RESEND_FROM_EMAIL=
 FERRO_NOTIFICATION_EMAIL=
 FERRO_WHATSAPP_NUMBER=
+WHATSAPP_COMMUNITY_URL=
 
 APP_URL=
 FERRO_APPROVAL_PIN_HASH=
@@ -1017,7 +1021,7 @@ CRON_SECRET=
 CSP_MODE=
 DIRECT_DATABASE_URL=
 ```
-`CSP_MODE` (`report-only` por defecto o `enforce`, §9.5) y `DIRECT_DATABASE_URL` (conexión directa de Neon para
+`WHATSAPP_COMMUNITY_URL` (invitación al grupo de la comunidad HM, §6.4) es opcional en cualquier entorno; si está definida, se valida. `CSP_MODE` (`report-only` por defecto o `enforce`, §9.5) y `DIRECT_DATABASE_URL` (conexión directa de Neon para
 `prisma migrate deploy`, §11.3) son opcionales en cualquier entorno y no los lee `config.ts` (DECISIONS A37).
 `STRIPE_SECRET_KEY` acepta una clave secreta (`sk_…`) o restringida (`rk_…`); en producción, Vercel usa una
 restringida (PLAN, Fase 8).

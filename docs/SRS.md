@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.11 |
+| **Versión** | 1.12 |
 | **Estado** | Actualizado para desarrollo |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 | **Tipo de sistema** | Landing page informativa y plataforma básica de contratación y pagos |
@@ -15,6 +15,7 @@
 | 1.4 | 2026-11-23 | Se incorporan las decisiones de `docs/DECISIONS.md` (A1–A8): verificación de correo obligatoria antes de contratar, confirmación de transferencias con enlace + PIN, eliminación de la acción de rechazo, mismo precio para el pago único y la suscripción, y expiración de enlaces definida. |
 | 1.5 | 2026-11-23 | RF-05: se define el formato permitido del número de WhatsApp (DECISIONS A11). |
 | 1.6 | 2026-11-23 | RF-04/RF-05: WhatsApp de cualquier país con selector de lada (México por defecto), validado por país y guardado en E.164 (DECISIONS A15, reemplaza a A11). |
+| 1.12 | 2026-12-11 | RF-14 y §11: el correo de bienvenida invita al grupo de WhatsApp de la comunidad HM cuando el enlace está configurado (DECISIONS A42). |
 | 1.11 | 2026-11-27 | Fase 7B (DECISIONS A34): RN-16 cupones de descuento de Stripe en el pago único y la suscripción, incluidas las cortesías del 100 %; RF-07 y RF-08 los mencionan; avisos de descuento terminado. |
 | 1.10 | 2026-11-27 | Fase 7 (DECISIONS A33): RF-13, RF-14 y §9.4: la cancelación se confirma al pedirla y se avisa al terminar; avisos de cambio de programa y de cancelación deshecha al cliente y al entrenador; acceso a "Administrar mi suscripción" desde el pie de página, los correos de la suscripción y el aviso de suscripción activa. |
 | 1.9 | 2026-11-26 | RF-18: tres intentos de cobro en días seguidos; si ninguno pasa, la suscripción y el contrato se cancelan (DECISIONS A32). |
@@ -328,7 +329,7 @@ La dirección de correo definitiva ya está disponible y deberá agregarse a la 
 El sistema deberá enviar:
 - El código de verificación de correo.
 - La confirmación de compra.
-- El correo de bienvenida, con el aviso de que Ferro entregará el plan en 3 a 5 días hábiles.
+- El correo de bienvenida, con el aviso de que Ferro entregará el plan en 3 a 5 días hábiles y, si está configurado, el botón para unirse al grupo de WhatsApp de la comunidad HM (DECISIONS A42).
 - La confirmación de pago.
 - La confirmación de cancelación de la suscripción, al pedirla (con la fecha en que termina el servicio), y el aviso cuando la suscripción termina (DECISIONS A33).
 - Avisos sobre renovaciones y pagos fallidos.
@@ -567,7 +568,7 @@ La estructura técnica y las relaciones se especifican en el SDD.
 | GoDaddy | Proveedor del dominio |
 | WhatsApp | Comunicación directa entre cliente y entrenador |
 
-La comunicación por WhatsApp será mediante enlaces de contacto. El MVP no incluye integración con la API de WhatsApp.
+La comunicación por WhatsApp será mediante enlaces de contacto y la invitación al grupo de la comunidad HM (DECISIONS A42). El MVP no incluye integración con la API de WhatsApp.
 
 ---
 

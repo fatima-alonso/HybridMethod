@@ -4,10 +4,10 @@ Landing page + plataforma básica de contratación y pagos para THE HYBRID METHO
 servicio de entrenamiento personalizado de fuerza, running y rendimiento híbrido.
 
 ## Documentos de referencia (fuente de verdad)
-- `docs/SRS.md` — requisitos (RF-xx), reglas de negocio (RN-xx), no funcionales (RNF-xx). SRS v1.11.
-- `docs/SDD.md` — arquitectura, modelo de datos, API, flujos, seguridad. SDD v1.21.
+- `docs/SRS.md` — requisitos (RF-xx), reglas de negocio (RN-xx), no funcionales (RNF-xx). SRS v1.12.
+- `docs/SDD.md` — arquitectura, modelo de datos, API, flujos, seguridad. SDD v1.22.
 - `docs/PLAN.md` — fases de desarrollo y su estado.
-- `docs/DECISIONS.md` — registro de decisiones (A1–A12 y A14–A37 ya están integradas en el SRS/SDD; A13, A38, A39 y A40 son de contenido; A41, de configuración de los servicios) y pendientes.
+- `docs/DECISIONS.md` — registro de decisiones (A1–A12, A14–A37 y A42 ya están integradas en el SRS/SDD; A13, A38, A39 y A40 son de contenido; A41, de configuración de los servicios) y pendientes.
 
 Para el diseño técnico, el SDD es la referencia principal. Cuando se tome una decisión nueva,
 se registra en DECISIONS.md y se actualizan el SRS/SDD en el mismo PR.
@@ -42,7 +42,7 @@ contratos, pagos y suscripciones solo ocurren dentro de `services/`.
 
 ## Fuera de alcance (no construir)
 Dashboard de atletas, cuentas con contraseña, cuestionarios deportivos, PDFs de rutinas,
-API de WhatsApp (solo enlaces `wa.me`), reembolsos automáticos, panel admin en el MVP.
+API de WhatsApp (solo enlaces `wa.me` y la invitación al grupo de la comunidad, DECISIONS A42), reembolsos automáticos, panel admin en el MVP.
 
 ## Identidad visual
 Negro `#111111` (70%) · Off-white `#F5F3EE` (20%) · Volt Orange `#FF6A00` (10%).

@@ -122,6 +122,25 @@ describe("parseConfig en producción", () => {
     }
   });
 
+  it("WHATSAPP_COMMUNITY_URL es opcional y solo acepta invitaciones de WhatsApp (DECISIONS A42)", () => {
+    expect(parseConfig(validProductionEnv).WHATSAPP_COMMUNITY_URL).toBeUndefined();
+    const url = "https://chat.whatsapp.com/AbCdEf123456";
+    expect(
+      parseConfig({ ...validProductionEnv, WHATSAPP_COMMUNITY_URL: url }).WHATSAPP_COMMUNITY_URL,
+    ).toBe(url);
+    for (const bad of [
+      "http://chat.whatsapp.com/AbCdEf123456",
+      "https://chat.whatsapp.com/",
+      "https://wa.me/5215512345678",
+      "https://example.com/chat.whatsapp.com/AbCdEf123456",
+    ]) {
+      const issues = issuesOf(() =>
+        parseConfig({ ...validProductionEnv, WHATSAPP_COMMUNITY_URL: bad }),
+      );
+      expect(issues.join("\n")).toMatch(/WHATSAPP_COMMUNITY_URL/);
+    }
+  });
+
   it("considera faltante una variable vacía", () => {
     const issues = issuesOf(() => parseConfig({ ...validProductionEnv, OTP_SESSION_SECRET: "" }));
     expect(issues).toEqual(["OTP_SESSION_SECRET: es obligatoria"]);

@@ -38,6 +38,14 @@ const whatsappNumber = z
     "debe tener solo dígitos en formato internacional, sin + (ej. 5215512345678)",
   );
 
+/**
+ * Enlace de invitación al grupo de WhatsApp de la comunidad HM (DECISIONS A42). Solo se aceptan
+ * invitaciones de WhatsApp (`https://chat.whatsapp.com/…`): el enlace va en un correo a clientes.
+ */
+const whatsappCommunityUrl = z
+  .url({ protocol: /^https$/, hostname: /^chat\.whatsapp\.com$/ })
+  .refine((url) => new URL(url).pathname.length > 1, "debe incluir el código de invitación");
+
 /** Hash bcrypt ($2a$/$2b$/$2y$) generado con `npm run hash-pin` (DECISIONS A23). */
 const pinHash = z
   .string()
@@ -57,6 +65,7 @@ const fields = {
   RESEND_FROM_EMAIL: z.string().min(3),
   FERRO_NOTIFICATION_EMAIL: z.email(),
   FERRO_WHATSAPP_NUMBER: whatsappNumber,
+  WHATSAPP_COMMUNITY_URL: whatsappCommunityUrl,
 
   APP_URL: z.url({ protocol: /^https?$/ }).transform((url) => url.replace(/\/+$/, "")),
   FERRO_APPROVAL_PIN_HASH: pinHash,
@@ -97,6 +106,8 @@ const productionSchema = z.object({
   RESEND_FROM_EMAIL: required(fields.RESEND_FROM_EMAIL),
   FERRO_NOTIFICATION_EMAIL: required(fields.FERRO_NOTIFICATION_EMAIL),
   FERRO_WHATSAPP_NUMBER: required(fields.FERRO_WHATSAPP_NUMBER),
+  /** Opcional también en producción: sin enlace, el correo de bienvenida no muestra el botón. */
+  WHATSAPP_COMMUNITY_URL: optional(fields.WHATSAPP_COMMUNITY_URL),
   APP_URL: required(fields.APP_URL),
   FERRO_APPROVAL_PIN_HASH: required(fields.FERRO_APPROVAL_PIN_HASH),
   OTP_SESSION_SECRET: required(fields.OTP_SESSION_SECRET),
@@ -113,6 +124,7 @@ const developmentSchema = z.object({
   RESEND_FROM_EMAIL: optional(fields.RESEND_FROM_EMAIL),
   FERRO_NOTIFICATION_EMAIL: optional(fields.FERRO_NOTIFICATION_EMAIL),
   FERRO_WHATSAPP_NUMBER: optional(fields.FERRO_WHATSAPP_NUMBER),
+  WHATSAPP_COMMUNITY_URL: optional(fields.WHATSAPP_COMMUNITY_URL),
   APP_URL: z.preprocess(
     (value) => (value === "" || value === undefined ? "http://localhost:3000" : value),
     fields.APP_URL,
