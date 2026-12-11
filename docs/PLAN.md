@@ -4,8 +4,7 @@ Basado en SRS v1.11 y SDD v1.21 (ya incluyen las decisiones A1–A12 y A14–A37
 Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respondió B1–B12 (DECISIONS A17–A22).
-Para el lanzamiento (Fase 8) faltan los datos del responsable en el aviso de privacidad. El dominio ya se compró en
-GoDaddy (2026-12-04, solo el dominio): en la Fase 8 se apunta a Vercel, que sigue siendo el hosting.
+Lanzado el 2026-12-06 en `https://hybrid-method.mx` (dominio en GoDaddy, hosting en Vercel).
 
 ---
 
@@ -291,7 +290,7 @@ JSON; el cron borra los códigos de verificación un día después de vencer; `c
 vulnerabilidades); el README pide códigos de cortesía con una parte al azar y vencimiento. Pruebas de los encabezados,
 del 415 del portal y de la limpieza de códigos.
 
-## Fase 8 — Lanzamiento 🟡 (RNF-01, RNF-03, RNF-08, SDD §11)
+## Fase 8 — Lanzamiento ✅ (RNF-01, RNF-03, RNF-08, SDD §11)
 - Versión final de privacidad y condiciones (hay un borrador desde el 2026-11-24, DECISIONS A22): datos del
   responsable y revisión legal.
 - Metadatos SEO, Open Graph, favicon, sitemap y página 404.
@@ -327,3 +326,16 @@ Graph con imagen de 1200×630, `sitemap.xml`, `robots.txt` y página 404 (el fav
 Stripe live, Resend, GoDaddy, revisión de seguridad en staging, CSP, prueba de punta a punta) están en
 `docs/LANZAMIENTO.md`. Falta: la revisión legal de privacidad y condiciones (los datos del responsable ya están, DECISIONS A40), y seguir
 esa guía.
+
+**Resultado (2026-12-06).** El sitio está en producción en `https://hybrid-method.mx` (DECISIONS A37–A41). Staging en
+Vercel (rama `staging`, Preview) con su base de Neon y el sandbox de Stripe; los cuatro flujos probados ahí (pago único,
+suscripción con cupón y portal, transferencia con PIN y entrega del plan). Producción con su propia base, Stripe live
+(clave restringida, webhook, precios de `stripe:sync -- --live`, Customer Portal, reintentos, Radar Lite, Apple Pay con
+el dominio registrado), Resend con el dominio verificado y Google Workspace (SPF, DKIM y DMARC en PASS). Revisión de
+seguridad en producción: HTTPS y redirecciones (`www` y `http`), HSTS, CSP obligatoria, `X-Frame-Options`, cron `401`
+sin secreto y webhook `400` sin firma. Pago de prueba en live con un cupón del 100 % y datos de prueba borrados.
+
+Pendiente después del lanzamiento (no bloquea): Vercel Pro (el plan Hobby no permite uso comercial); revisar al día
+siguiente que el cron diario corrió con `200`; revisión legal de privacidad y condiciones; un plan de Neon con más
+historial para restaurar; verificación en dos pasos en todas las cuentas; el script `customer:erase` (B19) cuando
+llegue la primera solicitud; actualizar Node 22 antes de abril de 2027.
