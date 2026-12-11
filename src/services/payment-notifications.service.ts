@@ -6,7 +6,7 @@ import {
   type Program,
   type ServicePeriod,
 } from "@/generated/prisma/client";
-import { getWhatsAppNumber } from "@/lib/config";
+import { getConfig, getWhatsAppNumber } from "@/lib/config";
 import { getPrisma, type Db } from "@/lib/prisma";
 import { formatBusinessDate, formatPrice } from "@/utils/format";
 import { buildWhatsAppLink } from "@/utils/whatsapp";
@@ -146,6 +146,7 @@ export async function sendPaidNotifications(
                 `Hola Ferro, soy ${customer.fullName}. Ya está activo mi plan de ${program.name} (${contract.reference}).`,
               )
             : null,
+          communityUrl: getConfig().WHATSAPP_COMMUNITY_URL ?? null,
         }),
     ],
     [

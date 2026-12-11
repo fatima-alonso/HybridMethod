@@ -73,6 +73,33 @@ describe("plantillas de correo (SDD §6.2)", () => {
     expect(email.html).not.toContain("<img");
   });
 
+  it("Welcome incluye el botón de la comunidad HM solo si hay enlace (DECISIONS A42)", () => {
+    const communityUrl = "https://chat.whatsapp.com/AbCdEf123456";
+    const withCommunity = welcomeEmail({
+      customerName: "Ana",
+      programName: "HM COMPLETE",
+      ...period,
+      whatsappUrl: null,
+      communityUrl,
+    });
+    expect(withCommunity.html).toContain(communityUrl);
+    expect(withCommunity.html).toContain("Unirme a la comunidad HM");
+    expect(withCommunity.text).toContain(communityUrl);
+    expect(withCommunity.text).toContain("grupo de WhatsApp de la comunidad HM");
+    for (const communityUrl of [null, undefined]) {
+      const email = welcomeEmail({
+        customerName: "Ana",
+        programName: "HM COMPLETE",
+        ...period,
+        whatsappUrl: null,
+        communityUrl,
+      });
+      expect(email.html).not.toContain("chat.whatsapp.com");
+      expect(email.html).not.toContain("comunidad HM");
+      expect(email.text).not.toContain("comunidad HM");
+    }
+  });
+
   it("Welcome incluye el botón de WhatsApp solo si hay enlace", () => {
     const withLink = welcomeEmail({
       customerName: evil,

@@ -1,6 +1,6 @@
 # Plan de desarrollo — THE HYBRID METHOD (MVP)
 
-Basado en SRS v1.11 y SDD v1.21 (ya incluyen las decisiones A1–A12 y A14–A37). Una fase por sesión de Claude Code → un PR por fase.
+Basado en SRS v1.12 y SDD v1.22 (ya incluyen las decisiones A1–A12, A14–A37 y A42). Una fase por sesión de Claude Code → un PR por fase.
 Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-12-11 el sitio está en producción, todavía sin anunciar (Fase 8). Las Fases 9 a 13 agregan el diseño

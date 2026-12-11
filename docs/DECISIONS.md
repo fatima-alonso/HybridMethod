@@ -930,6 +930,19 @@ sandbox, para que staging se comporte igual. Todos son reversibles en el Dashboa
   `hybrid-method.mx`. Remitente `THE HYBRID METHOD <ferro@hybrid-method.mx>`. En staging los avisos para Ferro van al
   correo de quien prueba, para no llenar el buzón de Ferro.
 
+### A42. Botón de la comunidad HM en el correo de bienvenida (2026-12-11)
+Pedido de Ferro: el correo de bienvenida invita al cliente al grupo de WhatsApp de la comunidad HM.
+- Botón secundario **"Unirme a la comunidad HM"** (contorno negro, para no competir con "Escribirle a Ferro") con el
+  texto "Únete también al grupo de WhatsApp de la comunidad HM", también en la versión de texto del correo.
+- El enlace de invitación va en `WHATSAPP_COMMUNITY_URL`, **opcional también en producción**: sin enlace no se muestra
+  el botón. Solo se acepta `https://chat.whatsapp.com/<código>`, porque el enlace va en correos a clientes.
+- Es un enlace de invitación, no la API de WhatsApp: sigue fuera de alcance integrarla (SRS §11).
+- Si el enlace se filtra o Ferro lo restablece en WhatsApp, se cambia la variable en Vercel y se vuelve a desplegar
+  (Redeploy) para que tome el valor; no hace falta cambiar código.
+- **Privacidad:** en un grupo normal de WhatsApp todos los miembros ven el número de los demás. Si Ferro no quiere eso,
+  conviene una Comunidad de WhatsApp con grupo de avisos, donde los números de los miembros no se muestran a los otros
+  miembros. Lo decide Ferro al crear el grupo.
+
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 
 | # | Decisión | Bloquea | Estado |

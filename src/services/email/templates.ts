@@ -55,6 +55,11 @@ function button(href: string, label: string): string {
   return `<p style="margin:24px 0;"><a href="${escapeHtml(href)}" style="display:inline-block;background:${COLORS.volt};color:${COLORS.ink};padding:14px 24px;font-weight:800;text-decoration:none;text-transform:uppercase;letter-spacing:1px;">${escapeHtml(label)}</a></p>`;
 }
 
+/** Botón secundario (contorno negro), para no competir con la acción principal en naranja. */
+function outlineButton(href: string, label: string): string {
+  return `<p style="margin:16px 0 0;"><a href="${escapeHtml(href)}" style="display:inline-block;border:2px solid ${COLORS.ink};color:${COLORS.ink};padding:12px 22px;font-weight:800;text-decoration:none;text-transform:uppercase;letter-spacing:1px;">${escapeHtml(label)}</a></p>`;
+}
+
 // ─── Descuentos (Fase 7B, DECISIONS A34) ────────────────────────────────────
 
 /** Cupón de Stripe aplicado a un cobro, con los importes ya formateados. */
@@ -213,7 +218,12 @@ export type WelcomeEmailInput = {
   serviceEnd: string;
   /** Enlace `wa.me` con Ferro, o `null` si todavía no está configurado. */
   whatsappUrl: string | null;
+  /** Invitación al grupo de WhatsApp de la comunidad HM (DECISIONS A42), o `null` si no hay. */
+  communityUrl?: string | null;
 };
+
+const COMMUNITY_INVITE = "Únete también al grupo de WhatsApp de la comunidad HM.";
+const COMMUNITY_BUTTON = "Unirme a la comunidad HM";
 
 export function welcomeEmail(input: WelcomeEmailInput): EmailContent {
   const subject = `Bienvenido a ${input.programName} · THE HYBRID METHOD`;
@@ -225,6 +235,12 @@ export function welcomeEmail(input: WelcomeEmailInput): EmailContent {
 <p style="margin:0 0 16px;"><strong>${PLAN_DELIVERY_NOTICE}</strong></p>
 <p style="margin:0;">Ferro te va a escribir por WhatsApp para conocer tus objetivos y arrancar con tu programa.${input.whatsappUrl ? " Si quieres adelantarte, escríbele tú:" : ""}</p>
 ${input.whatsappUrl ? button(input.whatsappUrl, "Escribirle a Ferro") : ""}
+${
+  input.communityUrl
+    ? `<p style="margin:16px 0 0;">${COMMUNITY_INVITE}</p>
+${outlineButton(input.communityUrl, COMMUNITY_BUTTON)}`
+    : ""
+}
 <p style="margin:16px 0 0;color:${COLORS.muted};font-size:14px;">Run. Lift. Hybrid.</p>`,
   );
   const text = [
@@ -238,6 +254,7 @@ ${input.whatsappUrl ? button(input.whatsappUrl, "Escribirle a Ferro") : ""}
     "",
     "Ferro te va a escribir por WhatsApp para conocer tus objetivos y arrancar con tu programa.",
     ...(input.whatsappUrl ? ["Si quieres adelantarte, escríbele tú:", input.whatsappUrl] : []),
+    ...(input.communityUrl ? ["", COMMUNITY_INVITE, input.communityUrl] : []),
   ].join("\n");
   return { subject, html, text };
 }
