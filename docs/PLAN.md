@@ -361,6 +361,8 @@ llegue la primera solicitud; actualizar Node 22 antes de abril de 2027.
 ## Fase 9 — Inicio de sesión de Ferro y panel de clientes ⬜ (requisitos nuevos en el SRS)
 Ferro entra a `/panel` y ve a sus clientes sin depender del correo.
 - **De Ferro antes de empezar:** confirmar los puntos (a) a (e) de DECISIONS B20.
+- **Diseño:** el mockup de DECISIONS B20 (2026-12-17). En esta fase entran el inicio de sesión y la pantalla de Clientes
+  (escritorio y celular); Transferencias y Pruebas iniciales llegan en las Fases 12 a 14.
 - **Inicio de sesión (solo Ferro):** correo autorizado por variable de entorno (en `.env.example`), código de un solo uso
   a ese correo (reutiliza la lógica de `verification.service`: aleatorio seguro, solo el hash, expiración, un uso,
   rate limit) y su PIN actual (`FERRO_APPROVAL_PIN_HASH`). Cualquier otro correo recibe la misma respuesta y ningún código.
