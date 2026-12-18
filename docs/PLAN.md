@@ -463,3 +463,4 @@ Menos correos: el panel concentra lo pendiente.
 - Números del negocio en el panel (ingresos por mes, cupones usados, renovaciones y cancelaciones programadas).
 - Promoción de varios meses en un solo pago (DECISIONS B16).
 - Script de borrado de datos de un cliente (DECISIONS B19).
+- Aviso a Ferro de cada nuevo inicio de sesión en el panel (DECISIONS B22).
