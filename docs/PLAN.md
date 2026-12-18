@@ -369,6 +369,10 @@ Ferro entra a `/panel` y ve a sus clientes sin depender del correo.
   Sesión de 14 días en una entidad nueva (solo el hash del token), cookie `__Host-` `httpOnly`, `Secure`,
   `SameSite=Lax`; cerrar sesión y cerrar todas las sesiones. Todas las rutas del panel y su API exigen la sesión,
   `noindex` y sin caché. Bitácora `admin.login`, `admin.login_failed` y `admin.logout`.
+- **Piezas reutilizables:** el envío y la verificación del código, la sesión (crear, validar, cerrar, cerrar todas) y la
+  cookie van en piezas genéricas, separadas de lo que es solo de Ferro (correo autorizado, PIN, rutas `/panel`). Así un
+  inicio de sesión de clientes, si algún día se decide (hoy está fuera de alcance), se suma sin rehacer esto. No se
+  construye nada para clientes en esta fase.
 - **Lista de clientes con filtros:** Activos (mes pagado vigente), Inactivos (pagaron alguna vez y hoy no tienen mes
   vigente) y Pendientes de plan (mes vigente sin entrega registrada; con la Fase 10, sin bloque vigente). Búsqueda por
   nombre o correo, programa, modalidad, fin del mes pagado, días esperando plan y botón de WhatsApp (`wa.me`). Mobile-first.
