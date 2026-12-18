@@ -5,9 +5,9 @@ Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respondió B1–B12 (DECISIONS A17–A22).
 Lanzado el 2026-12-06 en `https://hybrid-method.mx` (dominio en GoDaddy, hosting en Vercel).
-Todavía sin anunciar. Las Fases 9 a 13 agregan el diseño aprobado por Ferro el 2026-12-10 (DECISIONS B21):
-entrega del plan por bloques, resumen diario, pruebas iniciales y envío del plan en PDF. Como ya hay producción, cada
-fase se prueba en staging antes de publicarse.
+Todavía sin anunciar. Las Fases 9 a 14 agregan el panel de Ferro (DECISIONS B20, adelantado el 2026-12-15) y el diseño
+aprobado por Ferro el 2026-12-10 (DECISIONS B21): entrega del plan por bloques, envío del plan en PDF, pruebas iniciales
+y resumen diario. Como ya hay producción, cada fase se prueba en staging antes de publicarse.
 
 ---
 
@@ -345,47 +345,77 @@ llegue la primera solicitud; actualizar Node 22 antes de abril de 2027.
 
 ---
 
-## Cómo trabajamos las Fases 9 a 13
+## Cómo trabajamos las Fases 9 a 14
 - **Una fase por sesión y un PR por fase.** Cada fase deja el sistema funcionando, aunque las siguientes no existan.
-- **Diseño:** DECISIONS B21 y las maquetas aprobadas. Al implementar cada fase, lo que entra pasa de B21 a una decisión en
-  A, y se actualizan el SRS y el SDD en el mismo PR.
+- **Orden (2026-12-15):** primero el panel de Ferro, porque lo pidió para dejar de trabajar con correos; después cada
+  pieza de B21 se construye directamente en el panel en lugar de en páginas sueltas abiertas desde el correo. Los
+  enlaces de correo que ya existen (confirmar transferencia, registrar entrega) siguen funcionando hasta la Fase 14.
+- **Lógica en `services/`:** el panel solo llama a los servicios que ya usan los enlaces (RNF-06).
+- **Diseño:** DECISIONS B20, B21 y las maquetas aprobadas. Al implementar cada fase, lo que entra pasa de B a una decisión
+  en A, y se actualizan el SRS y el SDD en el mismo PR.
 - **Producción:** cada migración debe correr sobre la base de producción sin perder datos. Antes de fusionar, la fase se
   prueba en staging y después se publica.
 - **Antes de terminar cada fase:** `npm run lint`, `npm run typecheck` y `npm test` sin errores; marcar el estado aquí e
   indicar en el PR qué RF/RN cubre.
 
-## Fase 9 — Bloques de plan con duración ⬜ (RF-23)
-Ferro registra la duración de cada plan y el sistema sabe cuándo termina cada bloque.
+## Fase 9 — Inicio de sesión de Ferro y panel de clientes ⬜ (requisitos nuevos en el SRS)
+Ferro entra a `/panel` y ve a sus clientes sin depender del correo.
+- **Decisiones de Ferro:** DECISIONS B20, respuestas (a) a (e) del 2026-12-18.
+- **Diseño:** el mockup de DECISIONS B20 (2026-12-17). En esta fase entran el inicio de sesión y la pantalla de Clientes
+  (escritorio y celular); Transferencias y Pruebas iniciales llegan en las Fases 12 a 14.
+- **Inicio de sesión (solo Ferro):** correo autorizado por variable de entorno (en `.env.example`), código de un solo uso
+  a ese correo (reutiliza la lógica de `verification.service`: aleatorio seguro, solo el hash, expiración, un uso,
+  rate limit) y su PIN actual (`FERRO_APPROVAL_PIN_HASH`). Cualquier otro correo recibe la misma respuesta y ningún código.
+  Sesión de 14 días en una entidad nueva (solo el hash del token), cookie `__Host-` `httpOnly`, `Secure`,
+  `SameSite=Lax`; cerrar sesión y cerrar todas las sesiones. Todas las rutas del panel y su API exigen la sesión,
+  `noindex` y sin caché. Bitácora `admin.login`, `admin.login_failed` y `admin.logout`.
+- **Piezas reutilizables:** el envío y la verificación del código, la sesión (crear, validar, cerrar, cerrar todas) y la
+  cookie van en piezas genéricas, separadas de lo que es solo de Ferro (correo autorizado, PIN, rutas `/panel`). Así un
+  inicio de sesión de clientes, si algún día se decide (hoy está fuera de alcance), se suma sin rehacer esto. No se
+  construye nada para clientes en esta fase.
+- **Lista de clientes con filtros:** Activos (mes pagado vigente), Inactivos (pagaron alguna vez y hoy no tienen mes
+  vigente) y Pendientes de plan (mes vigente sin entrega registrada; con la Fase 10, sin bloque vigente). Búsqueda por
+  nombre o correo, programa, modalidad, fin del mes pagado, días esperando plan y botón de WhatsApp (`wa.me`). Mobile-first.
+- **Ficha del cliente:** contacto, historial de meses pagados y pagos, entregas registradas, estado de la suscripción.
+- **Acción:** registrar la entrega del plan desde la ficha (reutiliza `delivery.service`).
+- **Correos a Ferro (DECISIONS B20 d):** el cron diario deja de enviar el recordatorio por cliente de "pendiente de
+  plan" (`sendPlanDeliveryReminders` y su plantilla), porque los pendientes se ven en el panel. Se cierra DECISIONS B14.
+  Siguen los avisos de transferencias; el de pruebas recibidas llega en la Fase 12 y el resumen diario en la Fase 14.
+- **Alcance:** se actualiza "Fuera de alcance" del CLAUDE.md y el SRS (hoy excluyen el panel admin).
+- **Pruebas:** código y PIN (correctos, incorrectos, vencido, reutilizado, otro correo, rate limit), sesión (vencida,
+  cerrada, cookie alterada), cada ruta del panel sin sesión responde 401/redirige, qué cliente cae en cada filtro y que
+  ninguna respuesta pública exponga datos de clientes.
+
+## Fase 10 — Bloques de plan con duración ⬜ (RF-23)
+Ferro registra la duración de cada plan, desde el panel, y el sistema sabe cuándo termina cada bloque.
 - **Datos:** entidad nueva de bloques de plan por cliente (fecha de entrega, semanas de 1 a 12, inicio, fin, programa,
   mes pagado en que se registró, corrección y retiro). El bloque empieza el día de la entrega, o al día siguiente de que
   termine el bloque vigente si se entrega antes. Se retiran `planDeliveredOn` y `lastReminderAt` de ServicePeriod.
   **Antes de migrar:** revisar si en producción hay meses pagados con fecha de entrega; si los hay, se convierten en
   bloques y Ferro completa su duración.
-- **Página `/plan/entrega/[token]`:** fecha, duración (3, 4, 5, 6 u "Otra") y cálculo del bloque y del próximo aviso.
-  Al volver a abrir un botón: lo registrado, "Corregir entrega" y "Quitar este registro" (con confirmación), solo para
-  el bloque más reciente. Los botones ya no vencen a los 7 días: sirven mientras haya algo que registrar, ver o corregir.
-- **API:** la confirmación acepta la duración; rutas nuevas para corregir y quitar. Bitácora `plan.delivered`,
-  `plan.corrected` y `plan.removed`.
-- **Mientras llega la Fase 10:** el recordatorio por cliente sigue, pero se detiene con el bloque registrado.
+- **Panel:** al registrar la entrega, fecha, duración (3, 4, 5, 6 u "Otra") y cálculo del bloque y del próximo aviso. En la
+  ficha, los bloques del cliente; "Corregir entrega" y "Quitar este registro" (con confirmación), solo para el bloque
+  más reciente. Filtro "Pendientes de plan" con el criterio de bloques (termina en 3 días hábiles o menos, o ya terminó).
+- **Enlace del correo `/plan/entrega/[token]`:** sigue funcionando con la duración, hasta la Fase 14.
+- **Bitácora:** `plan.delivered`, `plan.corrected` y `plan.removed`.
 - **Pruebas:** cálculo de fechas (fin del bloque, entrega adelantada), validaciones, corregir solo el bloque más reciente,
-  quitar, carreras entre dos botones y la página.
+  quitar, carreras entre dos registros y el filtro.
 
-## Fase 10 — Resumen diario de planes ⬜ (RF-22, RF-23)
-Un solo correo al día reemplaza al recordatorio por cliente.
-- **Cuándo:** lunes a viernes a las 8:05 (Ciudad de México), sin festivos, solo si hay pendientes. Un registro por día
-  garantiza que no se envíe dos veces.
-- **"Necesitan plan":** solo clientes con mes pagado vigente. Nuevo (sin plan; desde el día hábil siguiente al pago),
-  Siguiente bloque (termina en 3 días hábiles o menos, o ya terminó) y Regresa (volvió después de un mes o más sin mes
-  pagado). Un cambio de programa espera a que termine el bloque vigente. Cada cliente trae su botón y al final, "Otros N
-  clientes activos tienen su plan vigente".
-- **Código:** cálculo de pendientes en `services/`, plantilla del resumen, el cron envía el resumen en lugar de
-  `sendPlanDeliveryReminders`; se quitan el recordatorio individual y su plantilla. Variable nueva para los 3 días
-  hábiles de anticipación en `.env.example`. Se cierra DECISIONS B14.
-- **Pruebas:** quién aparece y quién no (inactivo, bloque vigente, cambio de programa, regreso), orden, días sin
-  pendientes, festivos y que no se duplique.
+## Fase 11 — Envío del plan en PDF desde el panel ⬜
+Ferro sube el plan en la ficha del cliente y el cliente lo recibe por correo.
+- **Panel:** al registrar la entrega, casilla "Enviar el plan por correo" (marcada por defecto), PDF de hasta 4 MB y
+  mensaje opcional. Pide el PIN de Ferro aunque haya sesión (DECISIONS B20 b). Sin la casilla, solo se registra la entrega.
+- **Correo al cliente:** fechas del bloque, mensaje de Ferro, PDF adjunto y botón "Contactar a Ferro por WhatsApp"
+  (enlace `wa.me`). El PDF no se guarda (DECISIONS B20 e): "Reenviar plan" pide subirlo otra vez; la ficha muestra
+  la fecha y el nombre del archivo enviado.
+- **Seguridad:** validar que el archivo sea PDF por su contenido y su tamaño, rate limit y límite de intentos de PIN
+  como en la confirmación de transferencias (qué pasa al agotarlos se define en la fase y se registra en DECISIONS).
+- **Alcance:** se actualiza "Fuera de alcance" del CLAUDE.md y el SRS (hoy excluye "PDFs de rutinas") y el aviso de
+  privacidad (el plan se envía por correo a través de Resend).
+- **Pruebas:** con y sin PDF, sin sesión, PIN incorrecto, archivo no válido o grande, reenvío, correo que falla y la plantilla.
 
-## Fase 11 — Formulario de pruebas iniciales ⬜ (requisitos nuevos en el SRS)
-El cliente registra sus resultados en la página; Ferro los recibe por correo.
+## Fase 12 — Formulario de pruebas iniciales ⬜ (requisitos nuevos en el SRS)
+El cliente registra sus resultados en la página; Ferro los ve en el panel y recibe un aviso por correo.
 - **Configuración de pruebas por programa:** HM RUN (5 km y fecha de la marca; el ritmo se calcula), HM STRENGTH
   (cuatro cargas en libras) y HM COMPLETE (5 km, RowErg, SkiErg y las cuatro cargas). Todos los campos obligatorios;
   la marca de 5 km con máximo 2 semanas; convertidor opcional de kilos a libras.
@@ -394,39 +424,43 @@ El cliente registra sus resultados en la página; Ferro los recibe por correo.
 - **Página del cliente:** formulario con guardar avance, validación, envío con los resultados completos, vista de lo
   enviado y corrección hasta que reciba su plan. Comentario opcional con longitud máxima y aviso de no incluir
   información médica.
-- **Correo a Ferro:** tabla de resultados, comentario, botón "Registrar entrega del plan" y WhatsApp del cliente; aviso
-  si el cliente corrige. La página de entrega muestra los resultados.
+- **Panel:** resultados en la ficha del cliente (con el historial de pruebas anteriores) y junto al registro de entrega.
+- **Correo a Ferro:** aviso con la tabla de resultados, comentario, enlace a la ficha del panel y WhatsApp del cliente;
+  aviso si el cliente corrige.
 - **Pruebas:** formatos (min:seg, libras, fecha), campos obligatorios, guardar avance, corregir solo antes del plan,
   rate limit y escape del comentario en el correo.
 - **De Ferro antes de empezar:** las guías en PDF de los tres programas en su versión final (el de HM RUN dice
   "HM RUNNING").
 
-## Fase 12 — Cuándo se piden las pruebas, recordatorio y lista de espera ⬜
+## Fase 13 — Cuándo se piden las pruebas, recordatorio y lista de espera ⬜
 Se conecta el formulario con el resto del flujo.
 - **Cuándo se piden:** cliente nuevo, cambio de programa (las del programa nuevo) y regreso después de un mes o más sin
   mes pagado. Quien paga mes con mes sin interrupción no las repite.
 - **Correo de bienvenida:** siguientes pasos, guía en PDF del programa adjunta y botón "Registrar mis pruebas".
 - **Recordatorio al cliente:** uno solo, a los 2 días naturales del pago, si no ha enviado sus pruebas.
-- **Resumen diario:** un cliente nuevo aparece en "Necesitan plan" desde que llegan sus pruebas; en un cambio de programa,
-  cuando llegan sus pruebas y termina el bloque vigente. Sección "Esperando pruebas iniciales" con WhatsApp; se resalta
-  desde 5 días hábiles y el cliente sale cuando termina su mes pagado sin enviarlas.
+- **Panel:** filtro "Esperando pruebas iniciales" con WhatsApp; se resalta desde 5 días hábiles y el cliente sale cuando
+  termina su mes pagado sin enviarlas. Un cliente nuevo pasa a "Pendientes de plan" desde que llegan sus pruebas; en un
+  cambio de programa, cuando llegan sus pruebas y termina el bloque vigente. Botón para reenviarle el enlace de pruebas.
 - **Conservación:** el cron borra los resultados 12 meses después del último mes pagado.
 - **Privacidad:** el aviso de privacidad menciona los resultados de pruebas, su uso y su plazo (revisión legal
   recomendada).
-- **Pruebas:** cada caso en que se piden o no, el recordatorio único, el resumen con y sin pruebas, y el borrado.
+- **Pruebas:** cada caso en que se piden o no, el recordatorio único, los filtros con y sin pruebas, y el borrado.
 
-## Fase 13 — Envío del plan en PDF al cliente ⬜
-Ferro adjunta el plan al registrar la entrega y el cliente lo recibe por correo.
-- **Página de entrega:** casilla "Enviar el plan por correo" (marcada por defecto), PDF de hasta 4 MB, mensaje opcional
-  y **PIN de Ferro**. Sin la casilla, solo se registra la entrega.
-- **Correo al cliente:** fechas del bloque, mensaje de Ferro, PDF adjunto y botón "Contactar a Ferro por WhatsApp"
-  (enlace `wa.me`). El PDF no se guarda; "Reenviar plan" pide subirlo otra vez.
-- **Seguridad:** validar que el archivo sea PDF por su contenido y su tamaño, rate limit e intentos de PIN.
-- **Alcance:** se actualiza "Fuera de alcance" del CLAUDE.md y el SRS (hoy excluye "PDFs de rutinas") y el aviso de
-  privacidad (el plan se envía por correo a través de Resend).
-- **Pruebas:** con y sin PDF, PIN incorrecto, archivo no válido o grande, reenvío y la plantilla.
+## Fase 14 — Resumen diario y transferencias en el panel ⬜ (RF-12, RF-22, RF-23)
+Menos correos: el panel concentra lo pendiente.
+- **Resumen diario:** lunes a viernes a las 8:05 (Ciudad de México), sin festivos, solo si hay pendientes; un registro por
+  día evita duplicados. Corto: cuántos clientes necesitan plan, cuántos esperan pruebas y cuántas transferencias hay por
+  confirmar, con un enlace al panel (sin enlaces de acción). El recordatorio por cliente ya se quitó en la Fase 9.
+  Variable de los 3 días hábiles de anticipación en `.env.example`.
+- **Transferencias por confirmar en el panel:** referencia, monto, días esperando; confirmar pide el PIN (DECISIONS
+  B20 b). No existe la acción `reject`.
+- **Correos a Ferro (DECISIONS B20 d):** se quedan los avisos de transferencias (Transfer Pending con enlace al panel en
+  lugar del token) y de pruebas recibidas, y el resumen diario.
+- **Pruebas:** quién cuenta en el resumen, días sin pendientes, festivos, que no se duplique y la confirmación con PIN
+  desde el panel.
 
 ## Para después (sin fase)
-- Panel de Ferro con inicio de sesión sin contraseña (DECISIONS B20).
+- Números del negocio en el panel (ingresos por mes, cupones usados, renovaciones y cancelaciones programadas).
 - Promoción de varios meses en un solo pago (DECISIONS B16).
 - Script de borrado de datos de un cliente (DECISIONS B19).
+- Aviso a Ferro de cada nuevo inicio de sesión en el panel (DECISIONS B22).
