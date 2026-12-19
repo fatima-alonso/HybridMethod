@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.12 |
+| **Versión** | 1.13 |
 | **Estado** | Actualizado para desarrollo |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 | **Tipo de sistema** | Landing page informativa y plataforma básica de contratación y pagos |
@@ -15,6 +15,7 @@
 | 1.4 | 2026-11-23 | Se incorporan las decisiones de `docs/DECISIONS.md` (A1–A8): verificación de correo obligatoria antes de contratar, confirmación de transferencias con enlace + PIN, eliminación de la acción de rechazo, mismo precio para el pago único y la suscripción, y expiración de enlaces definida. |
 | 1.5 | 2026-11-23 | RF-05: se define el formato permitido del número de WhatsApp (DECISIONS A11). |
 | 1.6 | 2026-11-23 | RF-04/RF-05: WhatsApp de cualquier país con selector de lada (México por defecto), validado por país y guardado en E.164 (DECISIONS A15, reemplaza a A11). |
+| 1.13 | 2026-12-19 | Fase 9 (DECISIONS B20, A43): RF-24 inicio de sesión de Ferro con código de un solo uso y PIN; RF-25 panel de clientes (pendientes de plan, activos, inactivos, búsqueda, ficha y registro de la entrega); RF-23 sin el recordatorio diario por cliente; §2 y §3.3: el panel solo para Ferro deja de estar fuera del alcance. |
 | 1.12 | 2026-12-11 | RF-14 y §11: el correo de bienvenida invita al grupo de WhatsApp de la comunidad HM cuando el enlace está configurado (DECISIONS A42). |
 | 1.11 | 2026-11-27 | Fase 7B (DECISIONS A34): RN-16 cupones de descuento de Stripe en el pago único y la suscripción, incluidas las cortesías del 100 %; RF-07 y RF-08 los mencionan; avisos de descuento terminado. |
 | 1.10 | 2026-11-27 | Fase 7 (DECISIONS A33): RF-13, RF-14 y §9.4: la cancelación se confirma al pedirla y se avisa al terminar; avisos de cambio de programa y de cancelación deshecha al cliente y al entrenador; acceso a "Administrar mi suscripción" desde el pie de página, los correos de la suscripción y el aviso de suscripción activa. |
@@ -70,8 +71,9 @@ La comunicación posterior a la contratación y la entrega de los planes de entr
 13. Notificaciones por correo electrónico.
 14. Reconocimiento de clientes recurrentes mediante verificación de correo.
 15. Cancelación de suscripciones y cambio de programa en el Stripe Customer Portal, con acceso por OTP.
-17. Registro informativo de la fecha de entrega de cada plan por parte del entrenador, con recordatorios mientras esté pendiente.
+17. Registro informativo de la fecha de entrega de cada plan por parte del entrenador; los pendientes se ven en su panel.
 16. Acceso directo a WhatsApp para contactar al entrenador.
+18. Panel solo para el entrenador, con inicio de sesión sin contraseña (código de un solo uso a su correo y su PIN), para ver a sus clientes y registrar la entrega de los planes (RF-24, RF-25).
 
 ### 2.2 Funcionalidades fuera del alcance
 El sistema no incluirá:
@@ -85,7 +87,8 @@ El sistema no incluirá:
 - Automatización de la comunicación por WhatsApp.
 - Administración de entrenadores.
 - Gestión automatizada de reembolsos.
-- Panel administrativo personalizado en la primera versión.
+- Cuentas o inicio de sesión para clientes. El único inicio de sesión es el del panel del entrenador (RF-24).
+- Administración de varios usuarios del panel: solo entra el entrenador.
 
 Ferro recopilará directamente por WhatsApp, después del pago, los cuestionarios deportivos, objetivos, experiencia, lesiones, disponibilidad y demás información necesaria para preparar el entrenamiento.
 
@@ -126,9 +129,8 @@ Recibe notificaciones sobre:
 - Renovaciones exitosas.
 - Pagos fallidos.
 - Cancelaciones de suscripciones.
-- Entregas de plan pendientes de registrar.
 
-Registra en el sistema la fecha en que entrega cada plan con el botón del correo de compra (RF-23).
+Entra a su panel (RF-24) para ver a sus clientes activos, inactivos y pendientes de plan, y registra en el sistema la fecha en que entrega cada plan con el botón del correo de compra o desde la ficha del cliente (RF-23, RF-25).
 
 En el caso de las transferencias, verifica manualmente que recibió el dinero y confirma el pago con el enlace privado que recibe por correo y su PIN personal.
 
@@ -317,7 +319,6 @@ Cuando el entrenador confirme una transferencia, el sistema deberá:
 El sistema deberá enviar un correo al entrenador cuando ocurra alguno de estos eventos:
 - Nueva contratación por transferencia (incluye el enlace privado de confirmación).
 - Cada pago confirmado (pago único, transferencia, primer pago y renovaciones de la suscripción): correo de compra con los datos del cliente y el botón para registrar la entrega del plan (RF-23).
-- Cada día hábil, mientras haya un plan sin fecha de entrega: un recordatorio por cliente (RF-23).
 - Pago fallido.
 - Cancelación de suscripción: cuando el cliente la pide y cuando termina (DECISIONS A33).
 - Cambio de programa de una suscripción y cancelación deshecha (DECISIONS A33).
@@ -397,7 +398,27 @@ El entrenador entrega el plan de 3 a 5 días hábiles después del pago. El sist
 - El botón abre una pantalla con los datos de ese plan, un campo de fecha (hoy por defecto, se puede cambiar) y un botón para confirmar. La fecha no puede ser futura ni anterior al día del pago. Al confirmar, el sistema guarda la fecha y muestra **"Fecha de entrega del plan confirmada"**. No hace nada más.
 - Se pide esa confirmación explícita porque algunos programas de correo abren los enlaces automáticamente. Si bastara con abrir el enlace, se registraría una fecha falsa en cuanto llega el correo.
 - La fecha se registra una sola vez. Si se abre un botón de ese plan después, muestra la fecha ya registrada.
-- Mientras no se registre la fecha, el sistema envía al entrenador **cada día hábil** (lunes a viernes) un recordatorio: "Está pendiente el plan de [cliente]", con su propio botón "Registrar entrega del plan". Los recordatorios se detienen en cuanto se registra la fecha con cualquiera de los botones.
+- La fecha también se puede registrar desde la ficha del cliente en el panel (RF-25), con las mismas reglas.
+- Mientras no se registre la fecha, el cliente aparece en "Pendientes de plan" del panel. Desde la Fase 9 ya no se envía un recordatorio diario por correo (DECISIONS A43).
+
+### RF-24. Inicio de sesión del entrenador
+Solo el entrenador entra al panel (`/panel`), sin contraseña (DECISIONS B20, A43).
+
+- Escribe su correo y recibe un código de 6 dígitos de un solo uso, válido 10 minutos. Lo escribe junto con su PIN personal (el mismo de las transferencias).
+- Solo un correo, definido en la configuración, puede entrar. Cualquier otro correo recibe la misma respuesta y ningún código. Si algo falla al entrar (correo, código o PIN), la respuesta es la misma y no dice qué falló.
+- Cada código admite 5 intentos entre código y PIN, y hay límites de códigos por hora y de intentos por dispositivo.
+- La sesión dura 14 días en su dispositivo. Puede cerrar la sesión de ese dispositivo o todas sus sesiones.
+- Sin una sesión válida, ninguna página ni operación del panel muestra datos de clientes. Las páginas del panel no se indexan.
+- Los inicios de sesión, los intentos fallidos y los cierres de sesión quedan registrados.
+
+### RF-25. Panel de clientes
+En el panel, el entrenador ve a sus clientes sin depender del correo (DECISIONS B20, A43).
+
+- **Filtros:** Pendientes de plan (mes pagado vigente sin entrega registrada), Activos (mes pagado vigente; incluye a los pendientes), Inactivos (pagaron alguna vez y hoy no tienen un mes vigente) y Todos. Quien nunca pagó no aparece.
+- Búsqueda por nombre o correo. Cada cliente muestra programa, modalidad, fin del mes pagado, días hábiles esperando el plan y un botón de WhatsApp.
+- **Ficha del cliente:** contacto, estado de la suscripción, meses pagados con su fecha de entrega, pagos y contratos esperando pago.
+- Desde la ficha registra la fecha de entrega del plan de un mes (RF-23).
+- Funciona en celular y en escritorio.
 
 ---
 
@@ -488,7 +509,7 @@ El sistema deberá pedir solo la información necesaria para completar la contra
 12. El sistema cambia el contrato a `active`: un mes desde la fecha de pago.
 13. Se envía el correo de bienvenida al cliente.
 14. El entrenador recibe el correo de compra con el botón para registrar la entrega del plan.
-15. Cuando entrega el plan, registra la fecha con ese botón. Mientras no lo haga, recibe un recordatorio cada día hábil.
+15. Cuando entrega el plan, registra la fecha con ese botón. Mientras no lo haga, el cliente aparece en "Pendientes de plan" de su panel, donde también puede registrarla.
 
 ### 9.2 Flujo de suscripción mensual
 1. El visitante selecciona un programa.
@@ -585,11 +606,12 @@ La primera versión se considerará funcional cuando:
 9. Las transferencias se puedan registrar como pendientes.
 10. Ferro pueda confirmar transferencias con el enlace privado, su PIN y una acción explícita.
 11. Los clientes reciban los correos de confirmación y bienvenida.
-12. Ferro pueda registrar la fecha de entrega de cada plan y reciba recordatorios mientras esté pendiente.
-13. Ferro reciba notificaciones de nuevas contrataciones y renovaciones exitosas.
-14. Los datos se guarden correctamente.
-15. La interfaz funcione en celulares y computadoras.
-16. No haga falta crear una cuenta tradicional para contratar.
+12. Ferro pueda registrar la fecha de entrega de cada plan y vea en su panel los planes pendientes.
+13. Solo Ferro pueda entrar a su panel, con un código de un solo uso a su correo y su PIN, y sin sesión no se muestre ningún dato de clientes.
+14. Ferro reciba notificaciones de nuevas contrataciones y renovaciones exitosas.
+15. Los datos se guarden correctamente.
+16. La interfaz funcione en celulares y computadoras.
+17. No haga falta crear una cuenta tradicional para contratar.
 
 ---
 
@@ -651,7 +673,8 @@ La primera versión se considerará funcional cuando:
 | Periodo de servicio | Un mes pagado, desde la fecha de pago hasta el mismo día del mes siguiente. |
 | Webhook | Notificación que un servicio externo envía a nuestro backend. |
 | OTP | Código temporal para verificar la identidad mediante el correo electrónico. |
-| PIN de aprobación | Código secreto que solo conoce Ferro y que se necesita para confirmar transferencias. |
+| PIN de aprobación | Código secreto que solo conoce Ferro y que se necesita para confirmar transferencias y para entrar a su panel. |
+| Panel | Sección privada de la página donde Ferro ve a sus clientes (RF-24, RF-25). |
 | ORM | Herramienta para interactuar con la base de datos mediante código. |
 | Idempotencia | Propiedad que evita procesar dos veces la misma operación. |
 

@@ -382,13 +382,24 @@ que no está configurada: no existe un PIN por defecto.
 Cada pago confirmado abre un mes (ServicePeriod) y el correo "Pago registrado" a Ferro trae el botón
 **Registrar entrega del plan**. La fecha es solo de referencia (DECISIONS A19, A25).
 
-`GET /api/cron/daily` vence pendientes, inicia y termina meses, envía los recordatorios de entrega (días
-hábiles, sin festivos) y purga el rate limit. En Vercel lo llama Vercel Cron (`vercel.json`). En local, con
+`GET /api/cron/daily` vence pendientes, inicia y termina meses y purga el rate limit, los códigos vencidos y
+las sesiones viejas del panel. Desde la Fase 9 ya no envía el recordatorio diario por cliente: los pendientes
+se ven en el panel (DECISIONS A43). En Vercel lo llama Vercel Cron (`vercel.json`). En local, con
 `CRON_SECRET` en `.env.local`:
 
 ```bash
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/daily
 ```
+
+## Panel de Ferro (Fase 9)
+
+`/panel` es solo para Ferro (DECISIONS B20, A43). Entra con su correo (`PANEL_LOGIN_EMAIL`), un código de un
+solo uso que le llega ahí y su PIN (`FERRO_APPROVAL_PIN_HASH`); la sesión dura 14 días en su dispositivo.
+Clientes muestra los filtros Pendientes de plan, Activos, Inactivos y Todos, con búsqueda; la ficha tiene el
+contacto, los meses pagados, los pagos y la suscripción, y desde ahí se registra la entrega del plan.
+
+En local, con `PANEL_LOGIN_EMAIL` y `FERRO_APPROVAL_PIN_HASH` en `.env.local` y sin `RESEND_API_KEY`, el código
+aparece en la consola de `npm run dev` ("Tu código: …"). Sin `PANEL_LOGIN_EMAIL` nadie puede entrar.
 
 ## Identidad visual
 

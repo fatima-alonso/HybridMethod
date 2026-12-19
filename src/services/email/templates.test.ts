@@ -5,7 +5,7 @@ import {
   extraPaymentAlertEmail,
   paymentNotCompletedEmail,
   paymentReceivedEmail,
-  planDeliveryReminderEmail,
+  panelLoginCodeEmail,
   purchaseConfirmationEmail,
   transferConfirmedEmail,
   transferPendingEmail,
@@ -180,17 +180,12 @@ describe("plantillas de correo (SDD §6.2)", () => {
     expect(email.html).toContain(sentence);
   });
 
-  it("Plan Delivery Reminder dice qué plan falta y trae su propio botón", () => {
-    const email = planDeliveryReminderEmail({
-      customerName: evil,
-      programName: "HM RUN",
-      reference: "HM-2026-000001",
-      paidAt: "24 de noviembre de 2026",
-      deliveryUrl: "https://example.com/plan/entrega/xyz",
-    });
-    expect(email.subject).toContain("Está pendiente el plan de");
-    expect(email.text).toContain("HM RUN · HM-2026-000001 · pagado el 24 de noviembre de 2026");
-    expect(email.html).toContain('href="https://example.com/plan/entrega/xyz"');
+  it("Panel Login Code trae el código, su vigencia y pide el PIN (DECISIONS A43)", () => {
+    const email = panelLoginCodeEmail({ code: "042917", expiresInMinutes: 10 });
+    expect(email.subject).toContain("panel");
+    expect(email.text).toContain("Tu código: 042917");
+    expect(email.text).toContain("PIN");
+    expect(email.html).toContain("042917");
     expect(email.html).not.toContain("<img");
   });
 

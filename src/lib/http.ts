@@ -37,6 +37,8 @@ export type ApiErrorCode =
   | "payment_in_progress"
   | "subscription_not_found"
   | "portal_unavailable"
+  | "session_required"
+  | "invalid_login"
   | "internal_error";
 
 const NO_STORE = { "Cache-Control": "no-store" };

@@ -3,9 +3,9 @@
 
 | | |
 |---|---|
-| **Versión** | 1.22 |
+| **Versión** | 1.23 |
 | **Estado** | Diseño técnico actualizado |
-| **Relacionado con** | SRS v1.12 |
+| **Relacionado con** | SRS v1.13 |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 
 ### Historial de cambios
@@ -20,6 +20,7 @@
 | 1.10 | 2026-11-25 | Fase 4, parte 2 (DECISIONS A25): §4 `contract-request`, `service-period`, `delivery` y `cron` services; §7.3 respuestas (`outcome`, 201/200, 409) y `pendingAction`; §7.8 festivos de la LFT, horario del cron y reintento de recordatorios. |
 | 1.9 | 2026-11-24 | Fase 4, confirmación de transferencias (DECISIONS A23): §4 `transfer-approval.service`; §7.6 conteo de intentos antes de comparar el PIN, respuestas y rate limits de la confirmación y la regeneración; §9.3 PIN de 6 a 12 dígitos solo con bcrypt. |
 | 1.20 | 2026-12-04 | Fase 7C, revisión de seguridad (DECISIONS A36): §4 `security-headers`; §9.5 encabezados de seguridad, CSP en Report-Only, rutas `POST` solo JSON, IP de los rate limits; §9.6 los códigos de verificación se borran un día después de vencer. |
+| 1.23 | 2026-12-19 | Fase 9, panel de Ferro (DECISIONS A43): §4 grupo `(site)`, `panel`, `api/panel`, `proxy.ts`, `one-time-code`, `session`, `panel-auth` y `panel-customers` services, `session-cookie` y `panel-cookie`; §5.3 entidad AuthSession y `OTPVerification.purpose`; §7.8 el cron ya no envía recordatorios por cliente; §7.9 API del panel; §8.7; §9.1 `PANEL_LOGIN_EMAIL` (se quita `PLAN_DELIVERY_REMINDER_BUSINESS_DAYS`); §9.7 sesión del panel; §12.3. |
 | 1.22 | 2026-12-11 | Comunidad HM (DECISIONS A42): §6.2 Welcome Email con el botón del grupo de WhatsApp; §6.4 y §9.1 `WHATSAPP_COMMUNITY_URL`, opcional en cualquier entorno. |
 | 1.21 | 2026-12-04 | Fase 8 (DECISIONS A37): §4 `sitemap`, `robots`, `not-found`, `opengraph-image` y `scripts/og-image.sh`; §9.1 `CSP_MODE`, `DIRECT_DATABASE_URL` y clave restringida de Stripe; §9.5 CSP configurable; §11 migraciones en el deploy (`vercel-build`), cron solo en producción y guía `docs/LANZAMIENTO.md`. |
 | 1.19 | 2026-11-27 | Fase 7B, cupones (DECISIONS A34): §4 `discount.service`; §5.3 Payment con `discountAmount` y `promotionCode` (pago de $0 solo con descuento), Subscription con `hasDiscount` y `promotionCode`; §6.1 `allow_promotion_codes` y `payment_method_collection: always`; §6.2 correos con descuento y Subscription Discount Ended; §7.4; §7.5 `no_payment_required` y facturas de $0 por descuento. Script `customer:change-email` (DECISIONS A35). |
@@ -139,24 +140,30 @@ the-hybrid-method/
 │   ├── change-email.ts       # cambia el correo de un cliente en la BD y en Stripe (DECISIONS A35)
 │   └── og-image.sh           # genera la imagen para redes sociales (Fase 8)
 ├── src/
+│   ├── proxy.ts                  # 307 a "Entrar" si una página del panel llega sin cookie (Fase 9)
 │   ├── app/
-│   │   ├── page.tsx
-│   │   ├── not-found.tsx         # página 404 (Fase 8)
+│   │   ├── not-found.tsx         # página 404 (Fase 8), con el marco público
 │   │   ├── sitemap.ts            # sitemap.xml y robots.txt desde APP_URL (Fase 8)
 │   │   ├── robots.ts
 │   │   ├── opengraph-image.png   # imagen para redes sociales, 1200×630 (Fase 8)
-│   │   ├── programs/
-│   │   ├── checkout/
-│   │   ├── verify/
-│   │   ├── payment/
-│   │   ├── transfer/
-│   │   │   └── confirm/[token]/
-│   │   ├── plan/
-│   │   │   └── entrega/[token]/
-│   │   ├── confirmation/
-│   │   ├── pago/
-│   │   │   └── exito/            # regreso de Stripe Checkout (solo informa)
-│   │   ├── suscripcion/          # "Administrar mi suscripción" → Customer Portal (Fase 7)
+│   │   ├── panel/                # panel de Ferro (Fase 9): su propio marco, sin header ni footer públicos
+│   │   │   ├── entrar/           # correo → código + PIN
+│   │   │   └── (app)/clientes/   # lista con filtros y ficha [id]
+│   │   ├── (site)/               # páginas públicas con header y footer (el grupo no cambia las URLs)
+│   │   │   ├── page.tsx
+│   │   │   ├── programs/
+│   │   │   ├── checkout/
+│   │   │   ├── verify/
+│   │   │   ├── payment/
+│   │   │   ├── transfer/
+│   │   │   │   └── confirm/[token]/
+│   │   │   ├── plan/
+│   │   │   │   └── entrega/[token]/
+│   │   │   ├── confirmation/
+│   │   │   ├── pago/
+│   │   │   │   └── exito/            # regreso de Stripe Checkout (solo informa)
+│   │   │   ├── suscripcion/          # "Administrar mi suscripción" → Customer Portal (Fase 7)
+│   │   │   └── layout.tsx    # header, footer y botón de WhatsApp (SiteChrome)
 │   │   └── api/
 │   │       ├── customers/
 │   │       ├── contracts/
@@ -164,6 +171,7 @@ the-hybrid-method/
 │   │       ├── transfers/
 │   │       ├── portal/
 │   │       ├── plan-delivery/
+│   │       ├── panel/            # login/request, login/confirm, logout, logout-all, deliveries (Fase 9)
 │   │       ├── cron/
 │   │       ├── verification/
 │   │       └── webhooks/
@@ -174,6 +182,7 @@ the-hybrid-method/
 │   │   ├── forms/
 │   │   ├── checkout/
 │   │   ├── subscription/      # flujo de "Administrar mi suscripción"
+│   │   ├── panel/             # navegación, inicio de sesión y entrega del panel (Fase 9)
 │   │   └── shared/
 │   ├── lib/
 │   │   ├── prisma.ts
@@ -184,6 +193,8 @@ the-hybrid-method/
 │   │   ├── crypto.ts
 │   │   ├── rate-limit.ts
 │   │   ├── security-headers.ts   # encabezados de seguridad y CSP (Fase 7C)
+│   │   ├── session-cookie.ts     # cookie de sesión genérica (Fase 9)
+│   │   ├── panel-cookie.ts       # cookie del panel: __Host-hm_panel, 14 días (Fase 9)
 │   │   └── config.ts
 │   ├── services/
 │   │   ├── customer.service.ts
@@ -205,7 +216,10 @@ the-hybrid-method/
 │   │   ├── service-period.service.ts
 │   │   ├── delivery.service.ts
 │   │   ├── cron.service.ts
-│   │   ├── delivery.service.ts       # periodos de servicio, entrega del plan y recordatorios
+│   │   ├── one-time-code.service.ts  # códigos de un solo uso por propósito (Fase 9)
+│   │   ├── session.service.ts        # sesiones genéricas: crear, validar, cerrar (Fase 9)
+│   │   ├── panel-auth.service.ts     # inicio de sesión de Ferro: correo autorizado + PIN (Fase 9)
+│   │   ├── panel-customers.service.ts # lista y ficha de clientes del panel (Fase 9)
 │   │   ├── verification.service.ts
 │   │   ├── program.service.ts
 │   │   ├── audit.service.ts
@@ -235,6 +249,7 @@ Entidades principales:
 - TransferApproval
 - PlanDeliveryLink
 - OTPVerification
+- AuthSession
 - WebhookEvent
 - AuditLog
 
@@ -254,12 +269,13 @@ Contract ──1:N──> TransferApproval  (un enlace vigente a la vez; los ant
 
 Payment  ──1:0..1──> ServicePeriod  (cada pago exitoso abre un mes)
 Program  ──1:N──> ServicePeriod     (programa de ese mes; en suscripciones puede cambiar)
-ServicePeriod ──1:N──> PlanDeliveryLink (el botón del correo de compra y uno por recordatorio)
+ServicePeriod ──1:N──> PlanDeliveryLink (el botón del correo de compra; antes de la Fase 9, uno por recordatorio)
 
 Subscription ──1:N──> Payment       (un Payment por cada factura pagada)
 
 WebhookEvent                        registro independiente de eventos
 AuditLog                            registro independiente de operaciones sensibles
+AuthSession                         sesiones del panel, independientes (subject = "panel:ferro")
 ```
 
 ### 5.3 Modelo de entidades
@@ -388,7 +404,7 @@ Un mes pagado (DECISIONS A19). Guarda las tres fechas que pide Ferro.
 | startDate | DateTime | Inicio del mes: la fecha de pago, o el fin del periodo vigente del cliente si el pago tardío llegó con un mes vigente (en suscripciones, el inicio del periodo de la factura) |
 | endDate | DateTime | Mismo día del mes siguiente (último día del mes si no existe) |
 | deliveryRecordedAt | DateTime? | Cuándo se registró la entrega |
-| lastReminderAt | DateTime? | Último recordatorio enviado a Ferro |
+| lastReminderAt | DateTime? | Último recordatorio enviado a Ferro. Sin uso desde la Fase 9 (A43); se conserva el histórico |
 | createdAt | DateTime | Creación |
 | updatedAt | DateTime | Última actualización |
 
@@ -435,7 +451,7 @@ Controla los enlaces privados para confirmar transferencias.
 Un token es válido solo si `usedAt`, `invalidatedAt` son nulos, `expiresAt > now` y `pinAttempts < 5`. Al generar un enlace nuevo para un contrato, los anteriores se invalidan.
 
 #### PlanDeliveryLink
-Los botones "Registrar entrega del plan" (DECISIONS A19): uno en el correo de compra y uno en cada recordatorio.
+Los botones "Registrar entrega del plan" (DECISIONS A19): uno en el correo de compra (hasta la Fase 9, también uno en cada recordatorio). Desde la Fase 9 la entrega también se registra desde el panel (§7.9).
 
 | Campo | Tipo | Descripción |
 |---|---|---|
@@ -449,18 +465,36 @@ Los botones "Registrar entrega del plan" (DECISIONS A19): uno en el correo de co
 Un botón es válido si `expiresAt > now` y su ServicePeriod no tiene `planDeliveredOn`. Varios botones del mismo mes pueden estar vigentes a la vez; registrar la entrega con uno deja sin efecto a todos. No pide PIN: solo registra un dato de referencia.
 
 #### OTPVerification
-Permite verificar el correo electrónico.
+Códigos de un solo uso enviados a un correo: la verificación de los clientes y el inicio de sesión del panel (A43).
 
 | Campo | Tipo | Descripción |
 |---|---|---|
 | id | String / UUID | Identificador |
 | customerId | String? (FK) | Cliente asociado, si ya existe |
+| purpose | Enum | `customer_verification` (por defecto) o `panel_login`. Un código solo vale para su propósito; solo vale el más reciente de cada correo y propósito |
 | email | String | Correo normalizado |
 | codeHash | String | HMAC-SHA256 del correo y el código, con una clave derivada de `OTP_SESSION_SECRET` (DECISIONS A16) |
 | expiresAt | DateTime | Expiración (10 minutos) |
 | attempts | Integer | Intentos (máximo 5) |
 | verifiedAt | DateTime? | Fecha de verificación |
 | createdAt | DateTime | Creación |
+
+#### AuthSession
+Sesiones iniciadas (Fase 9, DECISIONS A43). Genérica: hoy solo las del panel de Ferro (`subject = "panel:ferro"`).
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| id | String / UUID | Identificador |
+| subject | String | De quién es la sesión (`panel:ferro`) |
+| tokenHash | String (UNIQUE) | SHA-256 del token de 32 bytes; el token solo vive en la cookie |
+| expiresAt | DateTime | Vencimiento (14 días desde que se entra; no se alarga con el uso) |
+| revokedAt | DateTime? | Cuándo se cerró (cerrar sesión o cerrar todas) |
+| lastSeenAt | DateTime? | Último uso (se actualiza cada 5 minutos como mucho) |
+| ip | String? | IP al entrar |
+| userAgent | String? | User-agent al entrar (máximo 512 caracteres) |
+| createdAt | DateTime | Creación |
+
+Una sesión vale si `revokedAt` es nulo y `expiresAt > now`. CHECK: `expiresAt > createdAt`. El cron diario borra las vencidas o cerradas hace más de 30 días.
 
 #### WebhookEvent
 Registra los eventos recibidos de Stripe.
@@ -483,7 +517,7 @@ Registra las operaciones sensibles (confirmación de transferencias, intentos fa
 | Campo | Tipo | Descripción |
 |---|---|---|
 | id | String / UUID | Identificador |
-| action | String | Acción (`transfer.approved`, `transfer.pin_failed`, `transfer.link_regenerated`, …) |
+| action | String | Acción (`transfer.approved`, `transfer.pin_failed`, `transfer.link_regenerated`, `plan.delivered`, `admin.login`, `admin.login_failed`, `admin.logout`, …) |
 | actor | String | Quién la hizo (`ferro`, `customer:<id>`, `system`, `stripe`) |
 | entityType | String | Entidad afectada |
 | entityId | String | ID de la entidad |
@@ -826,7 +860,7 @@ Solo registra un dato de referencia (DECISIONS A19). Cada ServicePeriod crea su 
 **`GET /plan/entrega/[token]`**: página de **solo lectura**, con los mismos encabezados que `/transfer/confirm/[token]`.
 - Muestra el cliente, el programa, la referencia, la fecha de pago y el periodo, un campo de fecha (hoy por defecto) y un botón "Confirmar entrega".
 - Si la entrega ya se registró, muestra la fecha registrada.
-- Si el token no existe o venció, muestra "Enlace no válido o vencido" y que el siguiente recordatorio traerá un botón nuevo.
+- Si el token no existe o venció, muestra "Enlace no válido o vencido" y que la entrega se puede registrar desde la ficha del cliente en el panel (§7.9).
 
 **`POST /api/plan-delivery/confirm`**
 ```json
@@ -842,10 +876,28 @@ No cambia estados, periodos ni cobros, y no envía correos. Si la entrega ya est
 **`GET /api/cron/daily`**: lo llama Vercel Cron una vez al día. Exige `Authorization: Bearer ${CRON_SECRET}`. Ejecuta tareas idempotentes:
 - Vencer los pendientes (`pending_payment → expired`).
 - Persistir `scheduled → active` y `active → completed`.
-- De lunes a viernes: por cada ServicePeriod sin `planDeliveredOn` que tenga `PLAN_DELIVERY_REMINDER_BUSINESS_DAYS` días hábiles o más desde `paidAt` (1 por defecto) y no tenga recordatorio hoy, crear un PlanDeliveryLink nuevo, enviar Plan Delivery Reminder con su botón y actualizar `lastReminderAt`.
+- Purgar los códigos de un solo uso vencidos hace más de un día y las sesiones del panel vencidas o cerradas hace más de 30 días.
+- Desde la Fase 9 **no** envía el recordatorio por cliente de entrega pendiente (DECISIONS B20 d, A43): los pendientes se ven en el panel.
 - Purgar `rate_limit_buckets`.
 
-Los días hábiles excluyen sábados, domingos y los días de descanso obligatorio de la LFT (art. 74), en `src/utils/business-calendar.ts`. `lastReminderAt` se marca con compare-and-set antes de enviar; si el correo falla, se audita `plan.reminder_failed` y se reintenta el siguiente día hábil. `vercel.json` lo programa a las 14:05 UTC (8:05 en Ciudad de México) (DECISIONS A25).
+Los días hábiles (sin sábados, domingos ni los días de descanso obligatorio de la LFT, art. 74) están en `src/utils/business-calendar.ts`; el panel los usa para contar los días que un cliente lleva esperando su plan. `vercel.json` programa el cron a las 14:05 UTC (8:05 en Ciudad de México) (DECISIONS A25).
+
+### 7.9 Panel de Ferro (Fase 9, DECISIONS B20, A43)
+Solo Ferro. Todas las respuestas llevan `Cache-Control: no-store`; `/panel` y `/api/panel` además `X-Robots-Tag: noindex, nofollow` y `Referrer-Policy: no-referrer` (`next.config.ts`). Todas las rutas `POST` exigen `application/json`.
+
+**`POST /api/panel/login/request`** `{ "email": "…" }` → `200 { message }` para cualquier correo, también si el correo no se pudo enviar (queda en el log). Solo `PANEL_LOGIN_EMAIL` recibe un código (`OTPVerification.purpose = panel_login`, 10 minutos, 5 intentos). Rate limit: 10 por hora por IP; por correo, 1 cada 60 s y 5 por hora, contados igual para cualquier correo (`429`).
+
+**`POST /api/panel/login/confirm`** `{ "email", "code", "pin" }`. El PIN se compara (bcrypt, `FERRO_APPROVAL_PIN_HASH`) dentro del mismo intento del código: un PIN incorrecto cuenta como intento y no gasta el código. Si los tres son correctos: crea la AuthSession, escribe `admin.login` y pone la cookie (§9.7) → `200 { expiresAt }`. Cualquier fallo → `400 invalid_login` con el mismo mensaje, y `admin.login_failed` con el motivo (`invalid`, `expired`, `too_many_attempts`, `unauthorized_email`), sin el correo. Sin hash del PIN → `503`. Rate limit: 20 por IP y 10 por correo cada 15 minutos.
+
+**`POST /api/panel/logout`** → cierra la sesión de la cookie (si existe; `admin.logout`, `this_device`) y borra la cookie. Siempre `200`.
+
+**`POST /api/panel/logout-all`** (exige sesión) → cierra todas las sesiones del panel (`admin.logout`, `all_devices`, cuántas) y borra la cookie → `200 { closed }`.
+
+**`POST /api/panel/deliveries`** (exige sesión) `{ "servicePeriodId": "uuid", "deliveredOn": "2026-12-18" }` → registra la entrega con las reglas de §7.8 (no futura ni antes del pago, compare-and-set, una sola vez) y `plan.delivered` con `source: "panel"`. Sin PIN: solo es un dato de referencia. `200 { deliveredOn, alreadyRecorded }`, `404` si el mes no existe, `422 invalid_date`. Rate limit: 120 por IP cada 15 minutos.
+
+Sin una sesión válida (sin cookie, alterada, vencida o cerrada), toda ruta que la exige responde `401 session_required`, sin datos, y borra la cookie.
+
+**Páginas.** `GET /panel/entrar` (si ya hay sesión, lleva a Clientes); `GET /panel` → `/panel/clientes`; `GET /panel/clientes?filtro=pendientes|activos|inactivos|todos&q=…` y `GET /panel/clientes/[id]`. Cada página valida la sesión contra la BD antes de leer datos (`requirePanelPageSession`) y si no hay una válida redirige a `/panel/entrar`; `src/proxy.ts` además responde `307` a esas páginas cuando llegan sin cookie. Definiciones de los filtros y orden en DECISIONS A43 (`panel-customers.service`).
 
 ---
 
@@ -988,8 +1040,24 @@ Botón del correo -> GET /plan/entrega/[token] (solo lectura) -> fecha (hoy por 
   v
 POST /api/plan-delivery/confirm { token, deliveredOn } -> "Fecha de entrega del plan confirmada"
 
-Mientras no se registre: cron de días hábiles -> Plan Delivery Reminder (uno por cliente, con botón nuevo).
-Se detiene al registrar la fecha. Nada de esto cambia periodos ni cobros.
+También desde el panel: ficha del cliente -> "Registrar entrega" -> POST /api/panel/deliveries (§7.9).
+Mientras no se registre, el cliente aparece en "Pendientes de plan" del panel (sin recordatorio por correo
+desde la Fase 9). Nada de esto cambia periodos ni cobros.
+```
+
+### 8.7 Inicio de sesión del panel (Fase 9)
+```
+/panel/entrar -> correo -> POST /api/panel/login/request (misma respuesta para cualquier correo)
+  |--> solo PANEL_LOGIN_EMAIL: código de 6 dígitos por correo (10 min)
+  v
+código + PIN -> POST /api/panel/login/confirm
+  |-- fallo: 400 invalid_login (mismo mensaje), admin.login_failed
+  v
+AuthSession (hash del token, 14 días) + cookie __Host-hm_panel -> /panel/clientes
+  |
+  v
+Cada página y cada /api/panel/* valida la sesión contra la BD -> sin sesión: /panel/entrar o 401
+Cerrar sesión / cerrar todas -> revokedAt -> la cookie deja de servir al momento
 ```
 
 ---
@@ -1016,17 +1084,17 @@ FERRO_APPROVAL_PIN_HASH=
 OTP_SESSION_SECRET=
 TRANSFER_LINK_TTL_DAYS=7
 PENDING_CONTRACT_TTL_DAYS=7
-PLAN_DELIVERY_REMINDER_BUSINESS_DAYS=1
 CRON_SECRET=
+PANEL_LOGIN_EMAIL=
 CSP_MODE=
 DIRECT_DATABASE_URL=
 ```
-`WHATSAPP_COMMUNITY_URL` (invitación al grupo de la comunidad HM, §6.4) es opcional en cualquier entorno; si está definida, se valida. `CSP_MODE` (`report-only` por defecto o `enforce`, §9.5) y `DIRECT_DATABASE_URL` (conexión directa de Neon para
+`WHATSAPP_COMMUNITY_URL` (invitación al grupo de la comunidad HM, §6.4) y `PANEL_LOGIN_EMAIL` (único correo que entra al panel, §9.7; sin ella nadie entra) son opcionales en cualquier entorno; si están definidas, se validan. `CSP_MODE` (`report-only` por defecto o `enforce`, §9.5) y `DIRECT_DATABASE_URL` (conexión directa de Neon para
 `prisma migrate deploy`, §11.3) son opcionales en cualquier entorno y no los lee `config.ts` (DECISIONS A37).
 `STRIPE_SECRET_KEY` acepta una clave secreta (`sk_…`) o restringida (`rk_…`); en producción, Vercel usa una
 restringida (PLAN, Fase 8).
 Los valores reales nunca se suben al repositorio. `src/lib/config.ts` valida al iniciar que existan las variables obligatorias.
-En producción todas las variables son obligatorias salvo `TRANSFER_LINK_TTL_DAYS` (7 por defecto), `PENDING_CONTRACT_TTL_DAYS` (7 por defecto) y `PLAN_DELIVERY_REMINDER_BUSINESS_DAYS` (1 por defecto); en desarrollo y pruebas son opcionales para poder trabajar sin claves reales (modo desarrollo de cada servicio). Una variable definida siempre se valida en formato. La validación se ejecuta al arrancar el servidor (`src/instrumentation.ts`), no durante `next build` (DECISIONS A9). En producción y pruebas la configuración validada se guarda en memoria; en desarrollo se vuelve a leer en cada llamada para tomar los cambios de `.env.local` sin reiniciar (DECISIONS A30).
+En producción todas las variables son obligatorias salvo `TRANSFER_LINK_TTL_DAYS` (7 por defecto), `PENDING_CONTRACT_TTL_DAYS` (7 por defecto) y las opcionales de arriba (`PLAN_DELIVERY_REMINDER_BUSINESS_DAYS` se quitó en la Fase 9); en desarrollo y pruebas son opcionales para poder trabajar sin claves reales (modo desarrollo de cada servicio). Una variable definida siempre se valida en formato. La validación se ejecuta al arrancar el servidor (`src/instrumentation.ts`), no durante `next build` (DECISIONS A9). En producción y pruebas la configuración validada se guarda en memoria; en desarrollo se vuelve a leer en cada llamada para tomar los cambios de `.env.local` sin reiniciar (DECISIONS A30).
 
 ### 9.2 Stripe
 - Verificar la firma de todos los webhooks.
@@ -1075,6 +1143,15 @@ Además (Fase 7C, DECISIONS A36):
 
 ### 9.6 Protección de datos
 Se pide y guarda solo la información necesaria para prestar el servicio y procesar la contratación. La política de privacidad y las condiciones de contratación deben estar accesibles desde el formulario y desde el footer. Los registros de auditoría y de errores no deben incluir códigos, tokens ni PIN. Los códigos de verificación (OTP) se borran en el cron diario un día después de vencer (A36): guardan el correo de personas que quizá nunca se inscribieron.
+
+### 9.7 Sesión del panel (Fase 9, DECISIONS B20 a, A43)
+- Dos factores para entrar: el código de un solo uso al correo autorizado (lo que Ferro *tiene*) y su PIN (lo que *sabe*). Los 5 intentos de cada código cuentan código y PIN juntos.
+- Ninguna respuesta revela cuál es el correo autorizado ni qué factor falló.
+- Token de sesión de 32 bytes aleatorios; en la BD solo su SHA-256 (AuthSession). Cookie `__Host-hm_panel` (`hm_panel` en desarrollo, donde no hay HTTPS), `httpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, 14 días.
+- Cerrar sesión o cerrar todas las sesiones marca `revokedAt`: la cookie robada deja de servir al momento.
+- La autorización la hace cada página y cada ruta contra la BD; el `proxy.ts` solo redirige sin cookie (optimista). El layout del panel no lee la sesión (no se vuelve a ejecutar en cada navegación).
+- Las piezas genéricas (`one-time-code`, `session`, `session-cookie`) no saben nada de Ferro; un inicio de sesión de clientes (fuera de alcance) las reutilizaría con otro propósito y otro `subject`.
+- Confirmar una transferencia sigue pidiendo el PIN aunque haya sesión (B20 b); enviar un plan también lo pedirá (Fase 11).
 
 ---
 
@@ -1183,6 +1260,7 @@ Interacciones con:
 - Enumeración de correos (respuesta idéntica).
 - Acceso a información de clientes sin verificación.
 - Manipulación de precios desde el frontend.
+- Panel (Fase 9): código y PIN correctos, incorrectos, vencido, reutilizado, de otro propósito y de otro correo; rate limit; respuestas idénticas para el correo autorizado y cualquier otro; sesión vencida, cerrada y cookie alterada; cada ruta de `/api/panel` sin sesión responde `401` sin datos y cada página redirige a `/panel/entrar`.
 
 ### 12.4 Pruebas de interfaz
 - Diseño responsive.
@@ -1230,7 +1308,7 @@ Interacciones con:
 - Estados del contrato sin `paid`.
 - `invoice.paid` como única fuente de pagos de suscripción.
 - Comunicación deportiva por WhatsApp.
-- Sin cuentas tradicionales ni dashboard de atletas.
+- Sin cuentas tradicionales ni dashboard de atletas. El único inicio de sesión es el del panel de Ferro, sin contraseña (A43).
 - Sin aprobación de clientes.
 - Sin entrega de planes de entrenamiento desde la web.
 - Sin módulo automatizado de reembolsos en el MVP.

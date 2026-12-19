@@ -1,6 +1,6 @@
 # Plan de desarrollo — THE HYBRID METHOD (MVP)
 
-Basado en SRS v1.12 y SDD v1.22 (ya incluyen las decisiones A1–A12, A14–A37 y A42). Una fase por sesión de Claude Code → un PR por fase.
+Basado en SRS v1.13 y SDD v1.23 (ya incluyen las decisiones A1–A12, A14–A37, A42 y A43). Una fase por sesión de Claude Code → un PR por fase.
 Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respondió B1–B12 (DECISIONS A17–A22).
@@ -358,7 +358,7 @@ llegue la primera solicitud; actualizar Node 22 antes de abril de 2027.
 - **Antes de terminar cada fase:** `npm run lint`, `npm run typecheck` y `npm test` sin errores; marcar el estado aquí e
   indicar en el PR qué RF/RN cubre.
 
-## Fase 9 — Inicio de sesión de Ferro y panel de clientes ⬜ (requisitos nuevos en el SRS)
+## Fase 9 — Inicio de sesión de Ferro y panel de clientes ✅ (RF-23, RF-24, RF-25)
 Ferro entra a `/panel` y ve a sus clientes sin depender del correo.
 - **Decisiones de Ferro:** DECISIONS B20, respuestas (a) a (e) del 2026-12-18.
 - **Diseño:** el mockup de DECISIONS B20 (2026-12-17). En esta fase entran el inicio de sesión y la pantalla de Clientes
@@ -385,6 +385,11 @@ Ferro entra a `/panel` y ve a sus clientes sin depender del correo.
 - **Pruebas:** código y PIN (correctos, incorrectos, vencido, reutilizado, otro correo, rate limit), sesión (vencida,
   cerrada, cookie alterada), cada ruta del panel sin sesión responde 401/redirige, qué cliente cae en cada filtro y que
   ninguna respuesta pública exponga datos de clientes.
+- **Hecho (2026-12-19, DECISIONS A43):** todo lo anterior. Además: `PANEL_LOGIN_EMAIL` opcional (sin ella el panel
+  queda apagado), mismas respuestas para cualquier correo y cualquier fallo al entrar, PIN dentro del mismo intento
+  del código, `src/proxy.ts` (307 sin cookie), páginas públicas en el grupo `app/(site)` y purga de sesiones en el
+  cron. Se quitó `PLAN_DELIVERY_REMINDER_BUSINESS_DAYS`. **Antes de publicar:** cargar `PANEL_LOGIN_EMAIL` en Vercel
+  (staging y producción) y recorrer el panel en staging (checklist en `docs/LANZAMIENTO.md`).
 
 ## Fase 10 — Bloques de plan con duración ⬜ (RF-23)
 Ferro registra la duración de cada plan, desde el panel, y el sistema sabe cuándo termina cada bloque.

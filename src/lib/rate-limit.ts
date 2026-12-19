@@ -69,7 +69,7 @@ export async function purgeRateLimitBuckets(
   return count;
 }
 
-/** Límites de las Fases 3 a 5 (DECISIONS A16, A23, A26). */
+/** Límites de las Fases 3 a 9 (DECISIONS A16, A23, A26, A43). */
 export const RATE_LIMITS = {
   /** Pedir código: por IP. */
   otpRequestIp: { scope: "otp-request:ip", limit: 20, windowMs: 60 * 60 * 1000 },
@@ -97,4 +97,24 @@ export const RATE_LIMITS = {
     limit: 30,
     windowMs: 60 * 60 * 1000,
   },
+  /**
+   * Inicio de sesión del panel (Fase 9, DECISIONS A43). Pedir el código: por IP y por correo (se
+   * cuentan igual para cualquier correo, así la respuesta no revela cuál está autorizado).
+   */
+  panelCodeRequestIp: { scope: "panel-code-request:ip", limit: 10, windowMs: 60 * 60 * 1000 },
+  panelCodeRequestEmailCooldown: {
+    scope: "panel-code-request:email-60s",
+    limit: 1,
+    windowMs: 60 * 1000,
+  },
+  panelCodeRequestEmailHourly: {
+    scope: "panel-code-request:email-1h",
+    limit: 5,
+    windowMs: 60 * 60 * 1000,
+  },
+  /** Entrar con código y PIN: por IP y por correo (además de los 5 intentos por código). */
+  panelLoginIp: { scope: "panel-login:ip", limit: 20, windowMs: 15 * 60 * 1000 },
+  panelLoginEmail: { scope: "panel-login:email", limit: 10, windowMs: 15 * 60 * 1000 },
+  /** Acciones dentro del panel con la sesión iniciada (p. ej. registrar una entrega): por IP. */
+  panelActionIp: { scope: "panel-action:ip", limit: 120, windowMs: 15 * 60 * 1000 },
 } as const satisfies Record<string, RateLimitRule>;

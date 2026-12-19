@@ -2,6 +2,13 @@ import type { NextConfig } from "next";
 
 import { securityHeaders } from "./src/lib/security-headers";
 
+/** Encabezados de las páginas privadas: sin Referer, sin indexar y sin caché. */
+const PRIVATE_HEADERS = [
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+  { key: "Cache-Control", value: "no-store" },
+];
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   // No anunciar el framework (`X-Powered-By: Next.js`).
@@ -32,6 +39,20 @@ const nextConfig: NextConfig = {
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
           { key: "Cache-Control", value: "no-store" },
         ],
+      },
+      {
+        // Panel de Ferro y su API (Fase 9, DECISIONS A43): exigen sesión, nunca se indexan ni se
+        // guardan en caché, y no envían la URL como Referer.
+        source: "/panel/:path*",
+        headers: PRIVATE_HEADERS,
+      },
+      {
+        source: "/panel",
+        headers: PRIVATE_HEADERS,
+      },
+      {
+        source: "/api/panel/:path*",
+        headers: PRIVATE_HEADERS,
       },
     ];
   },
