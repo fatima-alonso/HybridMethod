@@ -59,7 +59,9 @@ describe("CustomerList", () => {
     expect(names()).toEqual([]);
     expect(screen.getByText("Ningún cliente coincide con «zz».")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Borrar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Borrar búsqueda" }));
+    expect(document.activeElement).toBe(search);
+    expect((search as HTMLInputElement).value).toBe("");
     expect(names()).toHaveLength(4);
     expect(window.location.search).toBe("?filtro=todos");
   });

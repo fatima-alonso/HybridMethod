@@ -130,15 +130,30 @@ export function CustomerList({ customers, initialFilter, initialQuery }: Props) 
             autoComplete="off"
             spellCheck={false}
             enterKeyHint="search"
-            className="block w-full border-2 border-bone/25 bg-ink py-3 pr-28 pl-4 text-lg text-bone focus:border-volt focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            className="block w-full border-2 border-bone/25 bg-ink py-3 pr-12 pl-4 text-lg text-bone focus:border-volt focus:outline-none [&::-webkit-search-cancel-button]:hidden"
           />
           {query ? (
             <button
               type="button"
-              onClick={() => setQuery("")}
-              className="absolute inset-y-0 right-0 px-4 text-sm underline underline-offset-4 hover:text-volt"
+              onClick={() => {
+                setQuery("");
+                document.getElementById("panel-search")?.focus();
+              }}
+              aria-label={PANEL_CUSTOMERS.clearSearch}
+              className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-bone/50 hover:text-volt focus-visible:text-volt"
             >
-              {PANEL_CUSTOMERS.clearSearch}
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
+                className="size-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+              >
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
             </button>
           ) : null}
         </div>

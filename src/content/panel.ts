@@ -68,7 +68,7 @@ export const PANEL_CUSTOMERS = {
   title: "Clientes",
   searchLabel: "Buscar por nombre o correo",
   searchPlaceholder: "Nombre o correo",
-  clearSearch: "Borrar",
+  clearSearch: "Borrar búsqueda",
   resultCount: (count: number) =>
     count === 1 ? "1 cliente encontrado." : `${count} clientes encontrados.`,
   empty: {
