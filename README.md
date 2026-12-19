@@ -52,6 +52,12 @@ alguna trae una migración, corre `npm run db:migrate` y reinicia `npm run dev`;
 los programas de `src/content/programs.ts` a la BD y se puede repetir sin duplicar nada. En staging y
 producción se usa `npm run db:deploy` (solo aplica migraciones). Detalle en DECISIONS A14.
 
+Si `DATABASE_URL` apunta al pooler de Neon (host con `-pooler`), pon también `DIRECT_DATABASE_URL` con la conexión
+directa (el mismo host sin `-pooler`). Las migraciones toman un bloqueo de sesión de PostgreSQL que el pooler no
+libera: sin la directa, `db:migrate` puede dejarlo tomado y los deploys de Vercel fallan después con `P1002` ("Timed
+out trying to acquire a postgres advisory lock"). Mejor aún, trabaja en local con una base propia (una rama de Neon
+para desarrollo o PostgreSQL local), no con la de staging o producción.
+
 ### Pruebas de base de datos
 
 Las pruebas `*.db.test.ts` usan una BD real de PostgreSQL **que se borra en cada ejecución**. Se
