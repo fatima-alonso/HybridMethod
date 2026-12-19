@@ -13,6 +13,15 @@ import {
   type DateString,
 } from "@/utils/business-calendar";
 
+import {
+  countCustomers,
+  DEFAULT_CUSTOMER_FILTER,
+  normalizeCustomerQuery,
+  selectCustomers,
+  type CustomerFilter,
+  type CustomerListItem,
+} from "@/utils/panel-customer-list";
+
 import { deliveryDateRange } from "./delivery.service";
 
 /**
@@ -28,17 +37,14 @@ import { deliveryDateRange } from "./delivery.service";
  *   transferencia pendiente) no aparece.
  */
 
-export const CUSTOMER_FILTERS = ["pendientes", "activos", "inactivos", "todos"] as const;
-export type CustomerFilter = (typeof CUSTOMER_FILTERS)[number];
-export const DEFAULT_CUSTOMER_FILTER: CustomerFilter = "pendientes";
+export {
+  CUSTOMER_FILTERS,
+  DEFAULT_CUSTOMER_FILTER,
+  parseCustomerFilter,
+  type CustomerFilter,
+} from "@/utils/panel-customer-list";
 
-export function parseCustomerFilter(value: unknown): CustomerFilter {
-  return CUSTOMER_FILTERS.includes(value as CustomerFilter)
-    ? (value as CustomerFilter)
-    : DEFAULT_CUSTOMER_FILTER;
-}
-
-export type PanelCustomerRow = {
+export type PanelCustomerRow = CustomerListItem & {
   id: string;
   fullName: string;
   email: string;
@@ -51,6 +57,8 @@ export type PanelCustomerRow = {
   paymentType: PaymentType;
   /** Fin del mes pagado vigente o del último. */
   coverageEnd: Date;
+  /** `coverageEnd` en milisegundos (para ordenar también en el navegador). */
+  coverageEndTime: number;
   /** Días hábiles desde el pago del mes vigente sin entrega; `null` si no está pendiente. */
   businessDaysWaiting: number | null;
 };
@@ -86,23 +94,13 @@ function latestPeriodOf<T extends PeriodRow>(periods: T[]): T | null {
   return [...periods].sort((a, b) => b.endDate.getTime() - a.endDate.getTime())[0] ?? null;
 }
 
-/** Minúsculas y sin acentos, para buscar "jose" y encontrar "José". */
-function searchable(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
-}
-
-const MAX_QUERY_LENGTH = 100;
-
 export async function listPanelCustomers(
   input: { filter?: CustomerFilter; query?: string } = {},
   db: Db = getPrisma(),
   now: Date = new Date(),
 ): Promise<PanelCustomerList> {
   const filter = input.filter ?? DEFAULT_CUSTOMER_FILTER;
-  const query = (input.query ?? "").trim().slice(0, MAX_QUERY_LENGTH);
+  const query = normalizeCustomerQuery(input.query);
   const customers = await db.customer.findMany({
     where: { contracts: { some: { servicePeriods: { some: {} } } } },
     select: {
@@ -112,6 +110,7 @@ export async function listPanelCustomers(
       whatsapp: true,
       contracts: {
         select: {
+          paymentType: true,
           servicePeriods: {
             select: {
               id: true,
@@ -120,7 +119,6 @@ export async function listPanelCustomers(
               paidAt: true,
               planDeliveredOn: true,
               program: { select: { name: true } },
-              contract: { select: { paymentType: true } },
             },
           },
         },
@@ -131,7 +129,9 @@ export async function listPanelCustomers(
   const today = businessDate(now);
   const all: PanelCustomerRow[] = [];
   for (const customer of customers) {
-    const periods = customer.contracts.flatMap((c) => c.servicePeriods);
+    const periods = customer.contracts.flatMap((c) =>
+      c.servicePeriods.map((period) => ({ ...period, contract: { paymentType: c.paymentType } })),
+    );
     const current = currentPeriodOf(periods, now);
     const shown = current ?? latestPeriodOf(periods);
     if (!shown) continue;
@@ -146,52 +146,18 @@ export async function listPanelCustomers(
       programName: shown.program.name,
       paymentType: shown.contract.paymentType,
       coverageEnd: shown.endDate,
+      coverageEndTime: shown.endDate.getTime(),
       businessDaysWaiting:
         pendingPlan && current ? businessDaysBetween(businessDate(current.paidAt), today) : null,
     });
   }
 
-  const inFilter: Record<CustomerFilter, (row: PanelCustomerRow) => boolean> = {
-    pendientes: (row) => row.pendingPlan,
-    activos: (row) => row.active,
-    inactivos: (row) => !row.active,
-    todos: () => true,
+  return {
+    filter,
+    query,
+    counts: countCustomers(all),
+    rows: selectCustomers(all, filter, query),
   };
-  const counts = Object.fromEntries(
-    CUSTOMER_FILTERS.map((f) => [f, all.filter(inFilter[f]).length]),
-  ) as Record<CustomerFilter, number>;
-
-  const needle = searchable(query);
-  const rows = all
-    .filter(inFilter[filter])
-    .filter(
-      (row) =>
-        !needle ||
-        searchable(row.fullName).includes(needle) ||
-        searchable(row.email).includes(needle),
-    )
-    .sort(compareFor(filter));
-
-  return { filter, query, counts, rows };
-}
-
-/** Orden de cada filtro: lo más urgente primero. */
-function compareFor(filter: CustomerFilter) {
-  const byName = (a: PanelCustomerRow, b: PanelCustomerRow) =>
-    a.fullName.localeCompare(b.fullName, "es");
-  switch (filter) {
-    case "pendientes":
-      return (a: PanelCustomerRow, b: PanelCustomerRow) =>
-        (b.businessDaysWaiting ?? 0) - (a.businessDaysWaiting ?? 0) || byName(a, b);
-    case "activos":
-      return (a: PanelCustomerRow, b: PanelCustomerRow) =>
-        a.coverageEnd.getTime() - b.coverageEnd.getTime() || byName(a, b);
-    case "inactivos":
-      return (a: PanelCustomerRow, b: PanelCustomerRow) =>
-        b.coverageEnd.getTime() - a.coverageEnd.getTime() || byName(a, b);
-    case "todos":
-      return byName;
-  }
 }
 
 // ─── Ficha del cliente ──────────────────────────────────────────────────────

@@ -897,7 +897,7 @@ Solo Ferro. Todas las respuestas llevan `Cache-Control: no-store`; `/panel` y `/
 
 Sin una sesión válida (sin cookie, alterada, vencida o cerrada), toda ruta que la exige responde `401 session_required`, sin datos, y borra la cookie.
 
-**Páginas.** `GET /panel/entrar` (si ya hay sesión, lleva a Clientes); `GET /panel` → `/panel/clientes`; `GET /panel/clientes?filtro=pendientes|activos|inactivos|todos&q=…` y `GET /panel/clientes/[id]`. Cada página valida la sesión contra la BD antes de leer datos (`requirePanelPageSession`) y si no hay una válida redirige a `/panel/entrar`; `src/proxy.ts` además responde `307` a esas páginas cuando llegan sin cookie. Definiciones de los filtros y orden en DECISIONS A43 (`panel-customers.service`).
+**Páginas.** `GET /panel/entrar` (si ya hay sesión, lleva a Clientes); `GET /panel` → `/panel/clientes`; `GET /panel/clientes?filtro=pendientes|activos|inactivos|todos&q=…` y `GET /panel/clientes/[id]`. Cada página valida la sesión contra la BD antes de leer datos (`requirePanelPageSession`) y si no hay una válida redirige a `/panel/entrar`; `src/proxy.ts` además responde `307` a esas páginas cuando llegan sin cookie. Definiciones de los filtros y orden en DECISIONS A43 (`panel-customers.service`, con la lógica pura en `utils/panel-customer-list.ts`). Clientes manda a todos los clientes que pagaron y `components/panel/CustomerList` filtra y busca en el navegador mientras Ferro escribe, actualizando la URL con `history.replaceState`; `filtro` y `q` solo fijan la vista inicial.
 
 ---
 

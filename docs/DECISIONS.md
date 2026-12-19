@@ -987,8 +987,13 @@ entrega registrada (también cuenta como activo; en la Fase 10, sin bloque vigen
 inactivos; quien nunca pagó no aparece. Filtro por defecto: Pendientes de plan. Columnas: nombre y correo,
 programa y modalidad del mes vigente (o del último), fin del mes pagado, **días hábiles** desde el pago sin plan
 (los mismos días hábiles de A19 y A25) y botón de WhatsApp (`wa.me`). Búsqueda por nombre o correo sin importar
-mayúsculas ni acentos. Orden: pendientes por días esperando; activos por fin de mes más próximo; inactivos por el
-más reciente; todos por nombre. Se calcula en memoria: suficiente para cientos de clientes; si crece, se pasa a SQL.
+mayúsculas ni acentos, **mientras se escribe** (2026-12-19, a petición de Ferro): cada palabra puede ir a medias y en
+cualquier orden ("ana gar" encuentra a "Ana María García"). La página manda a todos los clientes que pagaron una vez
+y el navegador aplica los filtros y la búsqueda al momento, sin volver al servidor; los conteos de las pestañas
+siguen la búsqueda y la URL (`?filtro=…&q=…`) se actualiza. Sin JavaScript, las pestañas son enlaces y la búsqueda
+un formulario GET. Orden: pendientes por días esperando; activos por fin de mes más próximo; inactivos por el
+más reciente; todos por nombre. Se calcula en memoria: suficiente para cientos de clientes; si crece, se pasa a SQL
+y a una búsqueda en el servidor.
 
 **Ficha y entrega.** Contacto, suscripción (estado, fin del periodo, cancelación programada, cupón), meses pagados
 con su entrega, pagos (también fallidos) y contratos esperando pago. "Registrar entrega" en cualquier mes sin

@@ -415,7 +415,7 @@ Solo el entrenador entra al panel (`/panel`), sin contraseña (DECISIONS B20, A4
 En el panel, el entrenador ve a sus clientes sin depender del correo (DECISIONS B20, A43).
 
 - **Filtros:** Pendientes de plan (mes pagado vigente sin entrega registrada), Activos (mes pagado vigente; incluye a los pendientes), Inactivos (pagaron alguna vez y hoy no tienen un mes vigente) y Todos. Quien nunca pagó no aparece.
-- Búsqueda por nombre o correo. Cada cliente muestra programa, modalidad, fin del mes pagado, días hábiles esperando el plan y un botón de WhatsApp.
+- Búsqueda por nombre o correo mientras se escribe, sin botón de buscar (palabras a medias, sin importar acentos). Cada cliente muestra programa, modalidad, fin del mes pagado, días hábiles esperando el plan y un botón de WhatsApp.
 - **Ficha del cliente:** contacto, estado de la suscripción, meses pagados con su fecha de entrega, pagos y contratos esperando pago.
 - Desde la ficha registra la fecha de entrega del plan de un mes (RF-23).
 - Funciona en celular y en escritorio.
