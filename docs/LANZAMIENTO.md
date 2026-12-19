@@ -40,6 +40,7 @@ Marca cada casilla al terminar. Ningún valor secreto se escribe en este archivo
 | `OTP_SESSION_SECRET` | `openssl rand -base64 48` | **otro** valor distinto |
 | `CRON_SECRET` | `openssl rand -base64 32` | **otro** valor distinto |
 | `CSP_MODE` | `enforce` (ver 6) | vacío hasta el paso 8 |
+| `PANEL_LOGIN_EMAIL` (Fase 9) | el correo de Ferro (o de prueba) | el correo de Ferro; sin ella nadie entra al panel |
 
 - [ ] Las claves **live** de Stripe solo en el entorno *Production*, nunca en *Preview* ni *Development*.
 - [ ] Marcar como *Sensitive* las variables secretas (todas menos `APP_URL`, `CSP_MODE`, `FERRO_WHATSAPP_NUMBER`,
@@ -121,8 +122,10 @@ Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155`
 - [ ] **Pago único**: formulario → código por correo → tarjeta → correo de confirmación al cliente y aviso a Ferro.
 - [ ] **Suscripción**: igual, con un cupón; luego "Administrar mi suscripción" → portal → cancelar.
 - [ ] **Transferencia**: formulario → referencia → Ferro abre el enlace del correo → PIN → correo de bienvenida.
-- [ ] **Entrega del plan**: el botón del correo de Ferro registra la entrega; el recordatorio del cron (llamado a
-      mano) deja de enviarse.
+- [ ] **Entrega del plan**: el botón del correo de Ferro registra la entrega.
+- [ ] **Panel (Fase 9)**: con `PANEL_LOGIN_EMAIL` en Vercel, entrar a `/panel` con el código del correo y el PIN;
+      ver Pendientes de plan, Activos, Inactivos y Todos; registrar una entrega desde la ficha; cerrar sesión y
+      cerrar todas las sesiones. En celular y en escritorio.
 - [ ] Página 404 (`/no-existe`), privacidad y condiciones se ven bien en el celular.
 - [ ] Vista previa del enlace en WhatsApp (pegar `https://staging.<dominio>` en un chat): sale la imagen y el título.
 

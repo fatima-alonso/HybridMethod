@@ -87,6 +87,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: "Cookies",
       items: [
         "Sesión de verificación (nuestra): se guarda cuando verificas tu correo con el código y dura 30 minutos. Sirve para recordar que ya lo verificaste mientras contratas o administras tu suscripción. Solo contiene tu correo, firmado para que no se pueda alterar.",
+        "Sesión del panel (nuestra): solo la recibe el entrenador cuando entra a su panel privado; los clientes y visitantes no la reciben.",
         "Cookies de Stripe: se guardan solo en el paso de pago con tarjeta y sirven para prevenir fraudes. Las administra Stripe según su propia política de privacidad.",
       ],
       paragraphs: [

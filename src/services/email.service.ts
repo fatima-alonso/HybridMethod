@@ -7,7 +7,7 @@ import {
   paymentFailedEmail,
   paymentNotCompletedEmail,
   paymentReceivedEmail,
-  planDeliveryReminderEmail,
+  panelLoginCodeEmail,
   purchaseConfirmationEmail,
   renewalSuccessfulEmail,
   subscriptionCancellationRevertedEmail,
@@ -27,7 +27,6 @@ import {
   type PaymentFailedEmailInput,
   type PaymentNotCompletedEmailInput,
   type PaymentReceivedEmailInput,
-  type PlanDeliveryReminderEmailInput,
   type PurchaseConfirmationEmailInput,
   type RenewalSuccessfulEmailInput,
   type SubscriptionCancellationRevertedEmailInput,
@@ -107,6 +106,15 @@ export function sendVerificationCodeEmail(input: {
   return sendEmail({ to: input.to, ...verificationCodeEmail(input) });
 }
 
+/** Panel Login Code (Ferro): código para entrar al panel, solo al correo autorizado (A43). */
+export function sendPanelLoginCodeEmail(input: {
+  to: string;
+  code: string;
+  expiresInMinutes: number;
+}): Promise<EmailResult> {
+  return sendEmail({ to: input.to, ...panelLoginCodeEmail(input) });
+}
+
 /** Transfer Pending (Ferro), con el enlace privado de confirmación (RF-09, RF-13). */
 export function sendTransferPendingEmail(input: TransferPendingEmailInput): Promise<EmailResult> {
   return sendEmail({ to: ferroEmail(), ...transferPendingEmail(input) });
@@ -127,13 +135,6 @@ export function sendWelcomeEmail(input: WelcomeEmailInput & { to: string }): Pro
 /** Payment Received (Ferro): pago registrado, incluida una transferencia confirmada (RF-13). */
 export function sendPaymentReceivedEmail(input: PaymentReceivedEmailInput): Promise<EmailResult> {
   return sendEmail({ to: ferroEmail(), ...paymentReceivedEmail(input) });
-}
-
-/** Plan Delivery Reminder (Ferro): un correo por cliente con entrega pendiente (DECISIONS A19). */
-export function sendPlanDeliveryReminderEmail(
-  input: PlanDeliveryReminderEmailInput,
-): Promise<EmailResult> {
-  return sendEmail({ to: ferroEmail(), ...planDeliveryReminderEmail(input) });
 }
 
 /** Purchase Confirmation (cliente): pago con Stripe confirmado por el webhook (RF-07). */

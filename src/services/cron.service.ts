@@ -1,38 +1,32 @@
-import { getConfig } from "@/lib/config";
-import { getPrisma, type Db } from "@/lib/prisma";
+import { getPrisma } from "@/lib/prisma";
 import { purgeRateLimitBuckets } from "@/lib/rate-limit";
-import {
-  businessDate,
-  businessDaysBetween,
-  dateStringToDbDate,
-  isBusinessDay,
-  type DateString,
-} from "@/utils/business-calendar";
-import { formatBusinessDate } from "@/utils/format";
+import { businessDate, dateStringToDbDate, type DateString } from "@/utils/business-calendar";
 
-import { recordAudit } from "./audit.service";
 import {
   activateDueScheduledContracts,
   completeExpiredContracts,
   expireStalePendingContracts,
 } from "./contract.service";
-import { createPlanDeliveryLink } from "./delivery-link";
-import { sendPlanDeliveryReminderEmail } from "./email.service";
+import { purgeOldSessions } from "./session.service";
 import { purgeOldVerificationCodes } from "./verification.service";
 
 /**
  * Tareas diarias (SDD §7.8). Las ejecuta `GET /api/cron/daily` (Vercel Cron, una vez al día).
  * Todas son idempotentes: ejecutarlas dos veces el mismo día no duplica nada.
+ *
+ * Desde la Fase 9 (DECISIONS A43) ya no envía el recordatorio por cliente de "pendiente de plan":
+ * los pendientes se ven en el panel (`/panel/clientes?filtro=pendientes`).
  */
 
 export type DailyJobsResult = {
   expiredPending: number;
   scheduledActivated: number;
   completed: number;
-  reminders: { sent: number; failed: number; skippedNotBusinessDay: boolean };
   rateLimitBucketsPurged: number;
-  /** Códigos de verificación vencidos hace más de un día que se borraron (A36). */
+  /** Códigos de un solo uso vencidos hace más de un día que se borraron (A36). */
   otpCodesPurged: number;
+  /** Sesiones del panel vencidas o cerradas hace más de 30 días que se borraron (A43). */
+  sessionsPurged: number;
 };
 
 export async function runDailyJobs(
@@ -43,91 +37,17 @@ export async function runDailyJobs(
   // Primero los meses que empiezan y después los que terminan (un mes puede hacer las dos cosas).
   const scheduledActivated = await activateDueScheduledContracts(db, now);
   const completed = await completeExpiredContracts(db, now);
-  const reminders = await sendPlanDeliveryReminders(db, now);
   const rateLimitBucketsPurged = await purgeRateLimitBuckets(undefined, db, now);
   const otpCodesPurged = await purgeOldVerificationCodes(db, now);
+  const sessionsPurged = await purgeOldSessions(db, now);
   return {
     expiredPending,
     scheduledActivated,
     completed,
-    reminders,
     rateLimitBucketsPurged,
     otpCodesPurged,
+    sessionsPurged,
   };
-}
-
-/**
- * Recordatorios de entrega (DECISIONS A19): de lunes a viernes, sin festivos, un correo por cada
- * mes sin fecha de entrega que lleve `PLAN_DELIVERY_REMINDER_BUSINESS_DAYS` días hábiles o más
- * desde el pago y no tenga recordatorio hoy. Cada correo trae un botón nuevo.
- *
- * `lastReminderAt` se marca con un compare-and-set antes de enviar: dos ejecuciones simultáneas
- * no mandan dos recordatorios. Si el correo falla, se registra y se reintenta el siguiente día hábil.
- */
-export async function sendPlanDeliveryReminders(
-  db: Db = getPrisma(),
-  now: Date = new Date(),
-  minBusinessDays: number = getConfig().PLAN_DELIVERY_REMINDER_BUSINESS_DAYS,
-): Promise<DailyJobsResult["reminders"]> {
-  const today = businessDate(now);
-  if (!isBusinessDay(today)) return { sent: 0, failed: 0, skippedNotBusinessDay: true };
-
-  // Medianoche de hoy en la zona del negocio, como instante: un recordatorio anterior a eso fue
-  // de otro día.
-  const todayStart = startOfBusinessDay(today);
-  const candidates = await db.servicePeriod.findMany({
-    where: {
-      planDeliveredOn: null,
-      OR: [{ lastReminderAt: null }, { lastReminderAt: { lt: todayStart } }],
-    },
-    include: { program: true, contract: { include: { customer: true } } },
-    orderBy: { paidAt: "asc" },
-  });
-
-  let sent = 0;
-  let failed = 0;
-  for (const period of candidates) {
-    if (businessDaysBetween(businessDate(period.paidAt), today) < minBusinessDays) continue;
-
-    const { count } = await db.servicePeriod.updateMany({
-      where: {
-        id: period.id,
-        planDeliveredOn: null,
-        OR: [{ lastReminderAt: null }, { lastReminderAt: { lt: todayStart } }],
-      },
-      data: { lastReminderAt: now },
-    });
-    if (count === 0) continue;
-
-    try {
-      const link = await createPlanDeliveryLink(period.id, db, now);
-      await sendPlanDeliveryReminderEmail({
-        customerName: period.contract.customer.fullName,
-        programName: period.program.name,
-        reference: period.contract.reference,
-        paidAt: formatBusinessDate(period.paidAt),
-        deliveryUrl: link.url,
-      });
-      sent += 1;
-    } catch (error) {
-      failed += 1;
-      console.error(
-        `[cron] No se pudo enviar el recordatorio de ${period.contract.reference}:`,
-        error instanceof Error ? error.name : "error desconocido",
-      );
-      await recordAudit(
-        {
-          action: "plan.reminder_failed",
-          actor: "system",
-          entityType: "ServicePeriod",
-          entityId: period.id,
-          metadata: { reference: period.contract.reference, sequence: period.sequence },
-        },
-        db,
-      ).catch(() => undefined);
-    }
-  }
-  return { sent, failed, skippedNotBusinessDay: false };
 }
 
 /** Instante en que empieza un día del negocio (00:00 en America/Mexico_City). */

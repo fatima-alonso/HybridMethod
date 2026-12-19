@@ -25,7 +25,7 @@ export const DELIVERY_PAGE = {
   alreadyTitle: "Entrega ya registrada",
   invalidTitle: "Enlace no válido o vencido",
   invalid:
-    "Este botón ya no funciona. Si la entrega sigue pendiente, el siguiente recordatorio traerá un botón nuevo.",
+    "Este botón ya no funciona. Si la entrega sigue pendiente, regístrala desde tu panel, en la ficha del cliente.",
   unavailable: "No se pudo cargar la información. Intenta de nuevo en unos minutos.",
   networkError: "No hubo conexión con el servidor. Revisa tu internet e intenta de nuevo.",
   genericError: "Ocurrió un error. Intenta de nuevo en unos minutos.",

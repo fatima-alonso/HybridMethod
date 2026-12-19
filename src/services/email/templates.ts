@@ -116,6 +116,32 @@ export function verificationCodeEmail(input: {
   return { subject, html, text };
 }
 
+// ─── Panel Login Code (Ferro, Fase 9) ───────────────────────────────────────
+
+export function panelLoginCodeEmail(input: {
+  code: string;
+  expiresInMinutes: number;
+}): EmailContent {
+  const subject = "Tu código para entrar al panel · THE HYBRID METHOD";
+  const html = layout(
+    subject,
+    `<h1 style="margin:0 0 12px;font-size:22px;">Entrar al panel</h1>
+<p style="margin:0 0 16px;">Escribe este código junto con tu PIN:</p>
+<p style="margin:0 0 16px;font-size:36px;font-weight:800;letter-spacing:10px;font-family:'Courier New',monospace;">${escapeHtml(input.code)}</p>
+<p style="margin:0 0 8px;">Vence en ${input.expiresInMinutes} minutos y solo se puede usar una vez.</p>
+<p style="margin:0;color:${COLORS.muted};font-size:14px;">Si no fuiste tú, no hagas nada: sin tu PIN nadie puede entrar. Si te llegan códigos que no pediste, cambia tu PIN y cierra todas las sesiones desde el panel.</p>`,
+  );
+  const text = [
+    "Entrar al panel",
+    "",
+    `Tu código: ${input.code}`,
+    "",
+    `Vence en ${input.expiresInMinutes} minutos y solo se puede usar una vez. Escríbelo junto con tu PIN.`,
+    "Si no fuiste tú, no hagas nada: sin tu PIN nadie puede entrar.",
+  ].join("\n");
+  return { subject, html, text };
+}
+
 // ─── Transfer Pending (Ferro) ───────────────────────────────────────────────
 
 export type TransferPendingEmailInput = {
@@ -310,7 +336,7 @@ function paidWithDeliveryButton(
 ${rows(details)}
 <p style="margin:0;">Cuando le entregues el plan, regístralo aquí (puedes cambiar la fecha si lo registras después):</p>
 ${button(input.deliveryUrl, DELIVERY_BUTTON)}
-<p style="margin:0;color:${COLORS.muted};font-size:14px;">Mientras no registres la entrega, te llegará un recordatorio cada día hábil con un botón nuevo.</p>`,
+<p style="margin:0;color:${COLORS.muted};font-size:14px;">Mientras no registres la entrega, el cliente aparece en «Pendientes de plan» de tu panel; ahí también puedes registrarla si este botón vence.</p>`,
   );
   const text = [
     copy.title,
@@ -482,38 +508,6 @@ ${rows(details)}`,
     lead,
     "",
     ...details.map(([label, value]) => `${label}: ${value}`),
-  ].join("\n");
-  return { subject, html, text };
-}
-
-// ─── Plan Delivery Reminder (Ferro) ─────────────────────────────────────────
-
-export type PlanDeliveryReminderEmailInput = {
-  customerName: string;
-  programName: string;
-  reference: string;
-  /** Fecha de pago ya formateada. */
-  paidAt: string;
-  deliveryUrl: string;
-};
-
-export function planDeliveryReminderEmail(input: PlanDeliveryReminderEmailInput): EmailContent {
-  const summary = `${input.customerName} · ${input.programName} · ${input.reference} · pagado el ${input.paidAt}`;
-  const subject = `Está pendiente el plan de ${input.customerName}`;
-  const html = layout(
-    subject,
-    `<h1 style="margin:0 0 12px;font-size:22px;">Está pendiente el plan de ${escapeHtml(input.customerName)}</h1>
-<p style="margin:0;">${escapeHtml(summary)}</p>
-${button(input.deliveryUrl, DELIVERY_BUTTON)}
-<p style="margin:0;color:${COLORS.muted};font-size:14px;">Este recordatorio llega cada día hábil hasta que registres la entrega. La fecha de entrega es solo de referencia: no cambia el periodo ni los cobros.</p>`,
-  );
-  const text = [
-    `Está pendiente el plan de ${input.customerName}`,
-    "",
-    summary,
-    "",
-    `${DELIVERY_BUTTON}:`,
-    input.deliveryUrl,
   ].join("\n");
   return { subject, html, text };
 }

@@ -54,6 +54,13 @@ enum SubscriptionStatus {
   unpaid
 }
 
+/// Para qué sirve un código de un solo uso (Fase 9, DECISIONS A43). Un código solo vale para su
+/// propósito: el de un cliente nunca abre el panel y el del panel nunca crea contratos.
+enum OneTimeCodePurpose {
+  customer_verification
+  panel_login
+}
+
 enum WebhookEventStatus {
   received
   processed
@@ -191,6 +198,8 @@ model ServicePeriod {
   /// Día de entrega del plan, registrado por Ferro (solo referencia).
   planDeliveredOn    DateTime? @db.Date
   deliveryRecordedAt DateTime?
+  /// Último recordatorio por cliente a Ferro. Sin uso desde la Fase 9 (DECISIONS A43): el
+  /// recordatorio se quitó porque los pendientes se ven en el panel. Se conserva el histórico.
   lastReminderAt     DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
@@ -271,10 +280,12 @@ model PlanDeliveryLink {
   @@map("plan_delivery_links")
 }
 
-/// Código OTP de verificación de correo (DECISIONS A4). Solo se guarda el hash.
+/// Código de un solo uso enviado a un correo (DECISIONS A4, A43). Solo se guarda el hash.
+/// `purpose` separa la verificación de clientes del inicio de sesión del panel.
 model OTPVerification {
-  id         String    @id @default(uuid()) @db.Uuid
-  customerId String?   @db.Uuid
+  id         String             @id @default(uuid()) @db.Uuid
+  customerId String?            @db.Uuid
+  purpose    OneTimeCodePurpose @default(customer_verification)
   email      String
   codeHash   String
   expiresAt  DateTime
@@ -284,8 +295,27 @@ model OTPVerification {
 
   customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
 
-  @@index([email, createdAt])
+  @@index([purpose, email, createdAt])
   @@map("otp_verifications")
+}
+
+/// Sesión iniciada (Fase 9, DECISIONS A43). Genérica: `subject` dice de quién es (hoy solo
+/// `panel:ferro`). Solo se guarda el SHA-256 del token. Válida si `revokedAt` es nulo y
+/// `expiresAt > now`.
+model AuthSession {
+  id         String    @id @default(uuid()) @db.Uuid
+  subject    String
+  /// SHA-256 del token; el token en claro solo vive en la cookie.
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  lastSeenAt DateTime?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+
+  @@index([subject, expiresAt])
+  @@map("auth_sessions")
 }
 
 /// Eventos de Stripe recibidos. `stripeEventId` UNIQUE garantiza la idempotencia (RN-11).

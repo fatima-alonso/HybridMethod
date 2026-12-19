@@ -34,7 +34,7 @@ describe("SEO del sitio", () => {
     const result = robots();
     expect(result.sitemap).toBe("https://thehybridmethod.mx/sitemap.xml");
     expect(result.rules).toMatchObject({ userAgent: "*", allow: "/" });
-    for (const path of ["/api/", "/transfer/", "/plan/", "/pago/", "/suscripcion"]) {
+    for (const path of ["/api/", "/transfer/", "/plan/", "/pago/", "/suscripcion", "/panel"]) {
       expect(DISALLOWED_PATHS).toContain(path);
     }
   });
