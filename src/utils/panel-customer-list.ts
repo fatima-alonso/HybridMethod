@@ -27,7 +27,8 @@ export type CustomerListItem = {
   email: string;
   active: boolean;
   pendingPlan: boolean;
-  businessDaysWaiting: number | null;
+  /** Qué tan urgente es su plan (mayor = primero), de `planUrgency`; solo ordena los pendientes. */
+  planUrgency: number;
   /** Fin del mes pagado vigente o del último, en milisegundos. */
   coverageEndTime: number;
 };
@@ -86,7 +87,7 @@ function compareFor(filter: CustomerFilter) {
   switch (filter) {
     case "pendientes":
       return (a: CustomerListItem, b: CustomerListItem) =>
-        (b.businessDaysWaiting ?? 0) - (a.businessDaysWaiting ?? 0) || byName(a, b);
+        b.planUrgency - a.planUrgency || byName(a, b);
     case "activos":
       return (a: CustomerListItem, b: CustomerListItem) =>
         a.coverageEndTime - b.coverageEndTime || byName(a, b);

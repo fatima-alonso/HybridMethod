@@ -1,6 +1,6 @@
 # Plan de desarrollo — THE HYBRID METHOD (MVP)
 
-Basado en SRS v1.13 y SDD v1.23 (ya incluyen las decisiones A1–A12, A14–A37, A42 y A43). Una fase por sesión de Claude Code → un PR por fase.
+Basado en SRS v1.14 y SDD v1.24 (ya incluyen las decisiones A1–A12, A14–A37 y A42–A44). Una fase por sesión de Claude Code → un PR por fase.
 Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respondió B1–B12 (DECISIONS A17–A22).
@@ -391,7 +391,7 @@ Ferro entra a `/panel` y ve a sus clientes sin depender del correo.
   cron. Se quitó `PLAN_DELIVERY_REMINDER_BUSINESS_DAYS`. **Antes de publicar:** cargar `PANEL_LOGIN_EMAIL` en Vercel
   (staging y producción) y recorrer el panel en staging (checklist en `docs/LANZAMIENTO.md`).
 
-## Fase 10 — Bloques de plan con duración ⬜ (RF-23)
+## Fase 10 — Bloques de plan con duración ✅ (RF-23, RF-25, RN-07)
 Ferro registra la duración de cada plan, desde el panel, y el sistema sabe cuándo termina cada bloque.
 - **Datos:** entidad nueva de bloques de plan por cliente (fecha de entrega, semanas de 1 a 12, inicio, fin, programa,
   mes pagado en que se registró, corrección y retiro). El bloque empieza el día de la entrega, o al día siguiente de que
@@ -405,6 +405,12 @@ Ferro registra la duración de cada plan, desde el panel, y el sistema sabe cuá
 - **Bitácora:** `plan.delivered`, `plan.corrected` y `plan.removed`.
 - **Pruebas:** cálculo de fechas (fin del bloque, entrega adelantada), validaciones, corregir solo el bloque más reciente,
   quitar, carreras entre dos registros y el filtro.
+- **Hecho (2026-12-21, DECISIONS A44):** todo lo anterior. La migración `20261221120000_plan_blocks` convierte sola las
+  entregas que ya existan en bloques sin duración; esos clientes salen en "Pendientes de plan" con "Falta la duración del
+  plan" hasta que Ferro la complete con "Corregir entrega". Los 3 días hábiles son una constante
+  (`PLAN_NOTICE_BUSINESS_DAYS`); la variable de entorno llega en la Fase 14. **Antes de publicar:** probar en staging
+  (checklist en `docs/LANZAMIENTO.md` §7) y publicar en un momento tranquilo, porque la migración quita columnas que usa
+  la versión anterior.
 
 ## Fase 11 — Envío del plan en PDF desde el panel ⬜
 Ferro sube el plan en la ficha del cliente y el cliente lo recibe por correo.

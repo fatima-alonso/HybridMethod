@@ -347,7 +347,6 @@ describe.skipIf(!testDatabaseUrl)(
           paidAt: now,
           startDate: now,
           endDate: new Date("2026-12-25T16:30:00Z"),
-          planDeliveredOn: null,
         });
         expect(period.deliveryLinks).toHaveLength(1);
         const email = sendPaymentReceivedEmail.mock.calls[0]?.[0] as {

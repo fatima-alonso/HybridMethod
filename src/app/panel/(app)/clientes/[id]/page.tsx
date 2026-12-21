@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 
-import { DeliveryAction } from "@/components/panel/DeliveryAction";
+import { LatestBlockActions, RegisterDelivery } from "@/components/panel/PlanBlockActions";
 import { buttonSecondary } from "@/components/shared/styles";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import {
@@ -13,6 +13,7 @@ import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
   PAYMENT_TYPE_LABELS,
+  planStatusLabel,
   SUBSCRIPTION_STATUS_LABELS,
 } from "@/content/panel";
 import { formatDateString } from "@/content/plan-delivery";
@@ -20,6 +21,7 @@ import {
   getPanelCustomer,
   type PanelCustomerDetail,
   type PanelPeriod,
+  type PanelPlanBlock,
 } from "@/services/panel-customers.service";
 import { formatBusinessDate, formatPrice } from "@/utils/format";
 import { buildWhatsAppLink } from "@/utils/whatsapp";
@@ -29,8 +31,9 @@ import { requirePanelPageSession } from "../../../_lib/session";
 export const metadata: Metadata = { title: PANEL_META.customerTitle };
 
 /**
- * `GET /panel/clientes/[id]` (SDD §7.9): contacto, meses pagados con sus entregas, pagos y estado
- * de la suscripción. Desde aquí se registra la entrega del plan. Exige la sesión del panel.
+ * `GET /panel/clientes/[id]` (SDD §7.9): contacto, planes entregados, estado de la suscripción,
+ * meses pagados y pagos. Desde aquí se registran, corrigen y quitan las entregas del plan. Exige la
+ * sesión del panel.
  */
 export default function PanelCustomerPage({ params }: PageProps<"/panel/clientes/[id]">) {
   return (
@@ -89,6 +92,24 @@ async function Customer({ params }: { params: Promise<{ id: string }> }) {
           <WhatsAppIcon className="size-5" />
           {PANEL_CUSTOMER.whatsappButton}
         </a>
+      </Section>
+
+      <Section title={PANEL_CUSTOMER.blocksTitle}>
+        <RegisterDelivery
+          customerId={customer.id}
+          latestBlockId={customer.blocks[0]?.id ?? null}
+          highlighted={customer.pendingPlan}
+          {...customer.newDelivery}
+        />
+        {customer.blocks.length === 0 ? (
+          <p className="text-bone/75">{PANEL_CUSTOMER.noBlocks}</p>
+        ) : (
+          <ul className="space-y-4">
+            {customer.blocks.map((block) => (
+              <BlockCard key={block.id} block={block} />
+            ))}
+          </ul>
+        )}
       </Section>
 
       {customer.subscriptions.length > 0 ? (
@@ -199,7 +220,63 @@ function StatusBadges({ customer }: { customer: PanelCustomerDetail }) {
             {badge}
           </li>
         ))}
+      {customer.plan ? (
+        <li className="self-center px-1 text-bone/85">{planStatusLabel(customer.plan)}</li>
+      ) : null}
     </ul>
+  );
+}
+
+function BlockCard({ block }: { block: PanelPlanBlock }) {
+  return (
+    <li
+      className={`space-y-3 border-2 p-5 ${block.phase === "current" ? "border-volt" : "border-bone/15"}`}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-2xl">
+          {block.programName}
+          {block.phase ? (
+            <span
+              className={`ml-3 text-base ${block.phase === "ended" ? "text-bone/60" : "text-volt"}`}
+            >
+              {PANEL_CUSTOMER.blockPhase[block.phase]}
+            </span>
+          ) : null}
+        </h3>
+        <span className="text-sm text-bone/70">
+          {PANEL_CUSTOMER.periodLabel(block.sequence, block.reference)}
+        </span>
+      </div>
+      {block.endsOn && block.weeks ? (
+        <p className="text-bone/85">
+          {PANEL_CUSTOMER.period(formatDateString(block.startsOn), formatDateString(block.endsOn))}
+        </p>
+      ) : (
+        <p className="font-semibold text-volt">{PANEL_CUSTOMER.blockNoDuration}</p>
+      )}
+      <p className="text-sm text-bone/75">
+        {[
+          PANEL_CUSTOMER.blockDeliveredOn(formatDateString(block.deliveredOn)),
+          block.weeks ? PANEL_CUSTOMER.blockWeeks(block.weeks) : null,
+          block.correction && block.noticeOn
+            ? PANEL_CUSTOMER.blockNotice(formatDateString(block.noticeOn))
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {block.correction && !block.weeks ? (
+        <p className="text-sm text-bone/75">{PANEL_CUSTOMER.blockCompleteDuration}</p>
+      ) : null}
+      {block.correction ? (
+        <LatestBlockActions
+          blockId={block.id}
+          deliveredOn={block.deliveredOn}
+          weeks={block.weeks}
+          {...block.correction}
+        />
+      ) : null}
+    </li>
   );
 }
 
@@ -233,22 +310,6 @@ function PeriodCard({ period }: { period: PanelPeriod }) {
           formatPrice(period.amount as `${number}`, period.currency),
         ].join(" · ")}
       </p>
-      {period.deliveredOn ? (
-        <p className="font-semibold">
-          {PANEL_CUSTOMER.deliveredOn(formatDateString(period.deliveredOn))}
-        </p>
-      ) : (
-        <div className="space-y-3">
-          <p className="font-semibold text-volt">{PANEL_CUSTOMER.deliveryPending}</p>
-          {period.deliveryRange ? (
-            <DeliveryAction
-              servicePeriodId={period.id}
-              minDate={period.deliveryRange.minDate}
-              maxDate={period.deliveryRange.maxDate}
-            />
-          ) : null}
-        </div>
-      )}
     </li>
   );
 }

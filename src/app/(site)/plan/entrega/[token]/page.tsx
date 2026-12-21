@@ -4,7 +4,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { DeliveryForm } from "@/components/delivery/DeliveryForm";
 import { Container } from "@/components/shared/Container";
-import { DELIVERY_PAGE, formatDateString } from "@/content/plan-delivery";
+import { DELIVERY_FIELDS, DELIVERY_PAGE, formatDateString } from "@/content/plan-delivery";
 import {
   getDeliveryView,
   type DeliveryDetails,
@@ -57,20 +57,23 @@ async function PlanDelivery({ params }: { params: Promise<{ token: string }> }) 
         <Section title={DELIVERY_PAGE.title}>
           <p className="text-bone/85">{DELIVERY_PAGE.readOnlyNote}</p>
           <Details details={view.details} />
-          <DeliveryForm
-            token={token}
-            defaultDate={view.defaultDate}
-            minDate={view.details.minDate}
-            maxDate={view.details.maxDate}
-          />
+          <DeliveryForm token={token} range={view.range} previousEndsOn={view.previousEndsOn} />
         </Section>
       );
     case "delivered":
       return (
         <Section title={DELIVERY_PAGE.alreadyTitle}>
           <p className="text-lg font-semibold">
-            {DELIVERY_PAGE.confirmed(formatDateString(view.deliveredOn))}
+            {DELIVERY_PAGE.confirmed(formatDateString(view.block.deliveredOn))}
           </p>
+          {view.block.endsOn ? (
+            <p>
+              {DELIVERY_FIELDS.preview(
+                formatDateString(view.block.startsOn),
+                formatDateString(view.block.endsOn),
+              )}
+            </p>
+          ) : null}
           <Details details={view.details} />
         </Section>
       );

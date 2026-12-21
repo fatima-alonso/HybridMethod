@@ -31,6 +31,7 @@ export type ApiErrorCode =
   | "subscription_active"
   | "active_period"
   | "invalid_date"
+  | "stale_block"
   | "service_unavailable"
   | "payments_unavailable"
   | "invalid_signature"

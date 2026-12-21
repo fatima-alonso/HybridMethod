@@ -30,6 +30,8 @@ export type CustomerListEntry = CustomerListItem & {
   programName: string;
   paymentType: PaymentType;
   coverageEndLabel: string;
+  /** Cómo va su plan; `null` si está inactivo. */
+  planLabel: string | null;
   whatsappHref: string;
 };
 
@@ -185,11 +187,11 @@ function PlanBadge({ row }: { row: CustomerListEntry }) {
   if (row.pendingPlan) {
     return (
       <span className="inline-block bg-volt px-2 py-1 text-sm font-semibold text-ink">
-        {PANEL_CUSTOMERS.waiting(row.businessDaysWaiting ?? 0)}
+        {row.planLabel}
       </span>
     );
   }
-  return <span className="text-sm text-bone/70">{PANEL_CUSTOMERS.delivered}</span>;
+  return <span className="text-sm text-bone/70">{row.planLabel}</span>;
 }
 
 function CustomerRow({ row }: { row: CustomerListEntry }) {

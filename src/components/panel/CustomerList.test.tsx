@@ -11,7 +11,8 @@ function entry(
     email: `${overrides.id}@example.com`,
     active: true,
     pendingPlan: false,
-    businessDaysWaiting: null,
+    planUrgency: 0,
+    planLabel: null,
     coverageEndTime: 0,
     coverageEndLabel: "31 de diciembre de 2026",
     programName: "Hybrid Athlete",
@@ -22,8 +23,14 @@ function entry(
 }
 
 const customers = [
-  entry({ id: "ana", fullName: "Ana María García", pendingPlan: true, businessDaysWaiting: 2 }),
-  entry({ id: "jose", fullName: "José Pérez", pendingPlan: true, businessDaysWaiting: 4 }),
+  entry({ id: "ana", fullName: "Ana María García", pendingPlan: true, planUrgency: 2 }),
+  entry({
+    id: "jose",
+    fullName: "José Pérez",
+    pendingPlan: true,
+    planUrgency: 4,
+    planLabel: "Sin plan · 4 días hábiles",
+  }),
   entry({ id: "luis", fullName: "Luis Torres" }),
   entry({ id: "marta", fullName: "Marta Ruiz", active: false }),
 ];
@@ -78,6 +85,7 @@ describe("CustomerList", () => {
   it("cambia de filtro al momento y los conteos siguen la búsqueda", () => {
     render(<CustomerList customers={customers} initialFilter="pendientes" initialQuery="" />);
     expect(names()).toEqual(["José Pérez", "Ana María García"]);
+    expect(screen.getByText("Sin plan · 4 días hábiles")).toBeTruthy();
     expect(tab(/Pendientes de plan/).getAttribute("aria-current")).toBe("page");
 
     fireEvent.click(tab(/Inactivos/));

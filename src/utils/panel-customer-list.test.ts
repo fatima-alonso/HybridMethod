@@ -15,7 +15,7 @@ function item(overrides: Partial<CustomerListItem> & { fullName: string }): Cust
     email: `${overrides.fullName.split(" ")[0]!.toLowerCase()}@example.com`,
     active: true,
     pendingPlan: false,
-    businessDaysWaiting: null,
+    planUrgency: 0,
     coverageEndTime: 0,
     ...overrides,
   };
@@ -24,14 +24,14 @@ function item(overrides: Partial<CustomerListItem> & { fullName: string }): Cust
 const ana = item({
   fullName: "Ana María García",
   pendingPlan: true,
-  businessDaysWaiting: 2,
+  planUrgency: 2,
   coverageEndTime: 30,
 });
 const jose = item({
   fullName: "José Pérez",
   email: "jperez@correo.mx",
   pendingPlan: true,
-  businessDaysWaiting: 5,
+  planUrgency: 5,
   coverageEndTime: 20,
 });
 const luis = item({ fullName: "Luis Torres", coverageEndTime: 10 });

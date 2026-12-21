@@ -2,6 +2,8 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { PaymentType } from "@/generated/prisma/client";
 import { createTestPrisma, testDatabaseUrl, truncateAll } from "@/test/db";
+import { dateStringToDbDate, type DateString } from "@/utils/business-calendar";
+import { planBlockDates } from "@/utils/plan-block";
 import { addOneBusinessMonth } from "@/utils/service-period";
 
 import {
@@ -25,10 +27,10 @@ describe.skipIf(!testDatabaseUrl)("clientes del panel (Fase 9, DECISIONS B20 c)"
   });
   afterAll(() => prisma.$disconnect());
 
-  /** Cliente con meses pagados (`paidAt` de cada mes) en un solo contrato. */
+  /** Cliente con meses pagados (`paidAt` de cada mes) y, si acaso, su plan (4 semanas). */
   async function customerWith(
     name: string,
-    months: Array<{ paidAt: Date; deliveredOn?: string }>,
+    months: Array<{ paidAt: Date; deliveredOn?: DateString; weeks?: number | null }>,
     options: { paymentType?: PaymentType; program?: string; pendingOnly?: boolean } = {},
   ) {
     const program = await prisma.program.findUniqueOrThrow({
@@ -71,7 +73,7 @@ describe.skipIf(!testDatabaseUrl)("clientes del panel (Fase 9, DECISIONS B20 c)"
           paidAt: month.paidAt,
         },
       });
-      await prisma.servicePeriod.create({
+      const period = await prisma.servicePeriod.create({
         data: {
           contractId: contract.id,
           paymentId: payment.id,
@@ -80,7 +82,20 @@ describe.skipIf(!testDatabaseUrl)("clientes del panel (Fase 9, DECISIONS B20 c)"
           paidAt: month.paidAt,
           startDate: month.paidAt,
           endDate: addOneBusinessMonth(month.paidAt),
-          planDeliveredOn: month.deliveredOn ? new Date(`${month.deliveredOn}T00:00:00Z`) : null,
+        },
+      });
+      if (!month.deliveredOn) continue;
+      const weeks = month.weeks === undefined ? 4 : month.weeks;
+      const dates = weeks ? planBlockDates(month.deliveredOn, weeks, null) : null;
+      await prisma.planBlock.create({
+        data: {
+          customerId: customer.id,
+          programId: program.id,
+          servicePeriodId: period.id,
+          deliveredOn: dateStringToDbDate(month.deliveredOn),
+          weeks,
+          startsOn: dateStringToDbDate(month.deliveredOn),
+          endsOn: dates && dateStringToDbDate(dates.endsOn),
         },
       });
     }
@@ -107,7 +122,7 @@ describe.skipIf(!testDatabaseUrl)("clientes del panel (Fase 9, DECISIONS B20 c)"
     expect(pending.rows[0]).toMatchObject({
       active: true,
       pendingPlan: true,
-      businessDaysWaiting: 3,
+      plan: { kind: "none", daysWaiting: 3 },
       programName: "HM RUN",
       paymentType: "one_time",
       whatsapp: expect.stringMatching(/^\+52/),
@@ -116,26 +131,66 @@ describe.skipIf(!testDatabaseUrl)("clientes del panel (Fase 9, DECISIONS B20 c)"
     const active = await listPanelCustomers({ filter: "activos" }, prisma, now);
     // Primero el que termina antes.
     expect(active.rows.map((r) => r.id)).toEqual([beto.id, ana.id]);
-    expect(active.rows[0]).toMatchObject({ pendingPlan: false, businessDaysWaiting: null });
+    expect(active.rows[0]).toMatchObject({
+      pendingPlan: false,
+      plan: { kind: "covered", endsOn: "2026-12-30" },
+    });
 
     const inactive = await listPanelCustomers({ filter: "inactivos" }, prisma, now);
     expect(inactive.rows.map((r) => r.id)).toEqual([carla.id]);
-    expect(inactive.rows[0]).toMatchObject({ active: false, pendingPlan: false });
+    expect(inactive.rows[0]).toMatchObject({ active: false, pendingPlan: false, plan: null });
 
     const all = await listPanelCustomers({ filter: "todos" }, prisma, now);
     expect(all.rows.map((r) => r.fullName)).toEqual(["Ana López", "Beto Ruiz", "Carla Díaz"]);
   });
 
-  it("un cliente con varios meses se clasifica por el vigente, no por los anteriores", async () => {
-    const renewed = await customerWith("Elena Mora", [
-      { paidAt: new Date("2026-11-10T16:00:00Z"), deliveredOn: "2026-11-12" },
-      { paidAt: new Date("2026-12-10T16:00:00Z") },
+  it("Pendientes de plan sigue los bloques, no los meses pagados (Fase 10, DECISIONS A44)", async () => {
+    const at = (day: string) => new Date(`${day}T16:00:00Z`);
+    // Renovó el 10 de diciembre, pero su plan de 8 semanas sigue: no está pendiente.
+    await customerWith("Cubierta", [
+      { paidAt: at("2026-11-10"), deliveredOn: "2026-11-12", weeks: 8 },
+      { paidAt: at("2026-12-10") },
     ]);
+    // Su plan terminó el 9 de diciembre y siguió pagando: 7 días hábiles (10, 11, 14 a 18).
+    await customerWith("Terminado", [
+      { paidAt: at("2026-11-10"), deliveredOn: "2026-11-12", weeks: 4 },
+      { paidAt: at("2026-12-10") },
+    ]);
+    // Termina el miércoles 23: faltan 3 días hábiles. El que termina el jueves 24, todavía no.
+    await customerWith("Por Terminar", [
+      { paidAt: at("2026-12-01"), deliveredOn: "2026-12-03", weeks: 3 },
+    ]);
+    await customerWith("Falta Poco", [
+      { paidAt: at("2026-12-01"), deliveredOn: "2026-12-04", weeks: 3 },
+    ]);
+    // Regresó después de dos meses: espera desde que volvió a pagar.
+    await customerWith("Regreso", [
+      { paidAt: at("2026-09-01"), deliveredOn: "2026-09-02", weeks: 4 },
+      { paidAt: at("2026-12-16") },
+    ]);
+    // Entrega anterior a la Fase 10, sin duración.
+    await customerWith("Sin Duracion", [
+      { paidAt: at("2026-12-01"), deliveredOn: "2026-12-03", weeks: null },
+    ]);
+
     const list = await listPanelCustomers({ filter: "pendientes" }, prisma, now);
-    expect(list.rows.map((r) => r.id)).toEqual([renewed.id]);
-    expect(list.rows[0]?.coverageEnd).toEqual(
-      addOneBusinessMonth(new Date("2026-12-10T16:00:00Z")),
-    );
+    expect(list.rows.map((r) => [r.fullName, r.plan])).toEqual([
+      ["Terminado", { kind: "ended", endsOn: "2026-12-09", daysWaiting: 7 }],
+      ["Regreso", { kind: "ended", endsOn: "2026-09-29", daysWaiting: 2 }],
+      ["Por Terminar", { kind: "ending", endsOn: "2026-12-23", daysLeft: 3 }],
+      ["Sin Duracion", { kind: "no_duration", deliveredOn: "2026-12-03" }],
+    ]);
+    expect(list.counts.activos).toBe(6);
+  });
+
+  it("un bloque quitado no cuenta", async () => {
+    const ana = await customerWith("Ana López", [
+      { paidAt: new Date("2026-12-15T16:00:00Z"), deliveredOn: "2026-12-16" },
+    ]);
+    await prisma.planBlock.updateMany({ data: { removedAt: now } });
+    const list = await listPanelCustomers({ filter: "pendientes" }, prisma, now);
+    expect(list.rows.map((r) => r.id)).toEqual([ana.id]);
+    expect((await getPanelCustomer(ana.id, prisma, now))!.blocks).toEqual([]);
   });
 
   it("busca por nombre o correo sin importar mayúsculas ni acentos", async () => {
@@ -159,7 +214,7 @@ describe.skipIf(!testDatabaseUrl)("clientes del panel (Fase 9, DECISIONS B20 c)"
     expect(parseCustomerFilter(undefined)).toBe("pendientes");
   });
 
-  it("la ficha trae contacto, meses con su entrega, pagos y el rango para registrar", async () => {
+  it("la ficha trae contacto, bloques, meses, pagos y los datos para registrar o corregir", async () => {
     const elena = await customerWith("Elena Mora", [
       { paidAt: new Date("2026-11-10T16:00:00Z"), deliveredOn: "2026-11-12" },
       { paidAt: new Date("2026-12-10T16:00:00Z") },
@@ -171,15 +226,26 @@ describe.skipIf(!testDatabaseUrl)("clientes del panel (Fase 9, DECISIONS B20 c)"
       active: true,
       pendingPlan: true,
     });
-    expect(detail!.periods.map((p) => [p.sequence, p.current, p.deliveredOn])).toEqual([
-      [2, true, null],
-      [1, false, "2026-11-12"],
+    expect(detail!.periods.map((p) => [p.sequence, p.current])).toEqual([
+      [2, true],
+      [1, false],
     ]);
-    expect(detail!.periods[0]!.deliveryRange).toEqual({
-      minDate: "2026-12-10",
-      maxDate: "2026-12-18",
+    expect(detail!.blocks).toHaveLength(1);
+    expect(detail!.blocks[0]).toMatchObject({
+      sequence: 1,
+      weeks: 4,
+      startsOn: "2026-11-12",
+      endsOn: "2026-12-09",
+      phase: "ended",
+      correction: {
+        range: { minDate: "2026-11-10", maxDate: "2026-12-18" },
+        previousEndsOn: null,
+      },
     });
-    expect(detail!.periods[1]!.deliveryRange).toBeNull();
+    expect(detail!.newDelivery).toEqual({
+      range: { minDate: "2026-11-12", maxDate: "2026-12-18" },
+      previousEndsOn: "2026-12-09",
+    });
     expect(detail!.payments).toHaveLength(2);
     expect(detail!.payments[0]).toMatchObject({ status: "succeeded", amount: "1200.00" });
   });
