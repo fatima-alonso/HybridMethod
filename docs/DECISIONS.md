@@ -1038,6 +1038,9 @@ no hace nada, así que no hizo falta consultar producción antes) y retira `plan
 con "Falta la duración del plan", y se completa con "Corregir entrega". Los más antiguos se quedan sin ella: no afecta.
 El histórico de `lastReminderAt` se pierde a propósito (PLAN, Fase 10).
 
+**Suscripción cancelada en la ficha.** Ya no muestra "Periodo actual hasta…" ni "Se cancela al terminar el periodo": si se
+canceló por falta de pago, esa fecha es la de un mes que no se cobró. Hasta cuándo hay servicio se ve en "Meses pagados".
+
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 
 | # | Decisión | Bloquea | Estado |

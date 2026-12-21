@@ -250,6 +250,31 @@ describe.skipIf(!testDatabaseUrl)("clientes del panel (Fase 9, DECISIONS B20 c)"
     expect(detail!.payments[0]).toMatchObject({ status: "succeeded", amount: "1200.00" });
   });
 
+  it("una suscripción cancelada no muestra el fin del periodo ni la cancelación programada", async () => {
+    const ana = await customerWith("Ana López", [{ paidAt: new Date("2026-12-10T16:00:00Z") }], {
+      paymentType: "subscription",
+    });
+    const contract = await prisma.contract.findFirstOrThrow({ where: { customerId: ana.id } });
+    const currentPeriodEnd = new Date("2027-02-10T16:00:00Z");
+    await prisma.subscription.create({
+      data: {
+        customerId: ana.id,
+        programId: contract.programId,
+        contractId: contract.id,
+        stripeSubscriptionId: "sub_test",
+        status: "active",
+        currentPeriodEnd,
+        cancelAtPeriodEnd: true,
+      },
+    });
+    const shown = async () => (await getPanelCustomer(ana.id, prisma, now))!.subscriptions;
+    expect(await shown()).toMatchObject([{ currentPeriodEnd, cancelAtPeriodEnd: true }]);
+    await prisma.subscription.updateMany({ data: { status: "canceled" } });
+    expect(await shown()).toMatchObject([
+      { status: "canceled", currentPeriodEnd: null, cancelAtPeriodEnd: false },
+    ]);
+  });
+
   it("la ficha no existe para un id inválido, desconocido o de alguien que nunca pagó", async () => {
     const neverPaid = await customerWith("Diego Sin Pago", [], { pendingOnly: true });
     expect(await getPanelCustomer("no-es-un-uuid", prisma, now)).toBeNull();

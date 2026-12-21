@@ -231,7 +231,9 @@ export type PanelSubscription = {
   reference: string;
   programName: string;
   status: SubscriptionStatus;
+  /** Cancelación programada; nunca en una suscripción ya cancelada. */
   cancelAtPeriodEnd: boolean;
+  /** `null` en una cancelada: ese periodo pudo no pagarse (el servicio se ve en `periods`). */
   currentPeriodEnd: Date | null;
   hasDiscount: boolean;
 };
@@ -360,17 +362,22 @@ export async function getPanelCustomer(
     .sort((a, b) => b.date.getTime() - a.date.getTime());
 
   const subscriptions: PanelSubscription[] = customer.contracts
-    .filter((contract) => contract.subscription)
-    .map((contract) => ({
-      id: contract.subscription!.id,
-      reference: contract.reference,
-      programName: contract.program.name,
-      status: contract.subscription!.status,
-      cancelAtPeriodEnd: contract.subscription!.cancelAtPeriodEnd,
-      currentPeriodEnd: contract.subscription!.currentPeriodEnd,
-      hasDiscount: contract.subscription!.hasDiscount,
-    }))
-    .sort((a, b) => (b.currentPeriodEnd?.getTime() ?? 0) - (a.currentPeriodEnd?.getTime() ?? 0));
+    .flatMap(({ subscription, reference, program }) =>
+      subscription ? [{ ...subscription, reference, programName: program.name }] : [],
+    )
+    .sort((a, b) => (b.currentPeriodEnd?.getTime() ?? 0) - (a.currentPeriodEnd?.getTime() ?? 0))
+    .map((subscription) => {
+      const canceled = subscription.status === "canceled";
+      return {
+        id: subscription.id,
+        reference: subscription.reference,
+        programName: subscription.programName,
+        status: subscription.status,
+        cancelAtPeriodEnd: !canceled && subscription.cancelAtPeriodEnd,
+        currentPeriodEnd: canceled ? null : subscription.currentPeriodEnd,
+        hasDiscount: subscription.hasDiscount,
+      };
+    });
 
   return {
     id: customer.id,
