@@ -33,7 +33,6 @@ vi.mock("@/services/email.service", async (importOriginal) => ({
     deliveryLinks.push(input.deliveryUrl);
     return { mode: "console" };
   },
-  sendPlanDeliveryReminderEmail: async () => ({ mode: "console" }),
 }));
 
 const transfersRoute = await import("../transfers/route");

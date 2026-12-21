@@ -4,10 +4,10 @@ Landing page + plataforma básica de contratación y pagos para THE HYBRID METHO
 servicio de entrenamiento personalizado de fuerza, running y rendimiento híbrido.
 
 ## Documentos de referencia (fuente de verdad)
-- `docs/SRS.md` — requisitos (RF-xx), reglas de negocio (RN-xx), no funcionales (RNF-xx). SRS v1.12.
-- `docs/SDD.md` — arquitectura, modelo de datos, API, flujos, seguridad. SDD v1.22.
+- `docs/SRS.md` — requisitos (RF-xx), reglas de negocio (RN-xx), no funcionales (RNF-xx). SRS v1.13.
+- `docs/SDD.md` — arquitectura, modelo de datos, API, flujos, seguridad. SDD v1.23.
 - `docs/PLAN.md` — fases de desarrollo y su estado.
-- `docs/DECISIONS.md` — registro de decisiones (A1–A12, A14–A37 y A42 ya están integradas en el SRS/SDD; A13, A38, A39 y A40 son de contenido; A41, de configuración de los servicios) y pendientes.
+- `docs/DECISIONS.md` — registro de decisiones (A1–A12, A14–A37, A42 y A43 ya están integradas en el SRS/SDD; A13, A38, A39 y A40 son de contenido; A41, de configuración de los servicios) y pendientes.
 
 Para el diseño técnico, el SDD es la referencia principal. Cuando se tome una decisión nueva,
 se registra en DECISIONS.md y se actualizan el SRS/SDD en el mismo PR.
@@ -36,13 +36,16 @@ contratos, pagos y suscripciones solo ocurren dentro de `services/`.
 - Abrir el enlace de confirmación de transferencia es solo lectura; confirmar requiere un POST
   explícito con el PIN de Ferro. No existe la acción `reject`.
 - No se crea ningún contrato sin una verificación OTP del correo en la sesión.
+- Panel de Ferro (`/panel`, DECISIONS A43): solo entra `PANEL_LOGIN_EMAIL` con código de un solo uso + PIN. Cada
+  página y cada ruta de `/api/panel` valida la sesión contra la BD (no basta el layout ni el `proxy.ts`).
 - Nunca exponer datos de un cliente solo por conocer su correo.
 - No guardar datos de tarjeta. No subir secretos: usar variables de entorno y mantener
   `.env.example` actualizado.
 
 ## Fuera de alcance (no construir)
-Dashboard de atletas, cuentas con contraseña, cuestionarios deportivos, PDFs de rutinas,
-API de WhatsApp (solo enlaces `wa.me` y la invitación al grupo de la comunidad, DECISIONS A42), reembolsos automáticos, panel admin en el MVP.
+Dashboard de atletas, cuentas con contraseña, cuentas o inicio de sesión de clientes, cuestionarios deportivos,
+PDFs de rutinas (hasta la Fase 11), API de WhatsApp (solo enlaces `wa.me` y la invitación al grupo de la comunidad,
+DECISIONS A42), reembolsos automáticos. El único panel es el de Ferro (Fases 9 a 14, DECISIONS B20, A43).
 
 ## Identidad visual
 Negro `#111111` (70%) · Off-white `#F5F3EE` (20%) · Volt Orange `#FF6A00` (10%).

@@ -46,10 +46,20 @@ describe("parseConfig en desarrollo", () => {
     expect(config.APP_URL).toBe("http://localhost:3000");
     expect(config.TRANSFER_LINK_TTL_DAYS).toBe(7);
     expect(config.PENDING_CONTRACT_TTL_DAYS).toBe(7);
-    expect(config.PLAN_DELIVERY_REMINDER_BUSINESS_DAYS).toBe(1);
+    expect(config.PANEL_LOGIN_EMAIL).toBeUndefined();
     expect(config.CRON_SECRET).toBeUndefined();
     expect(config.RESEND_API_KEY).toBeUndefined();
     expect(config.STRIPE_SECRET_KEY).toBeUndefined();
+  });
+
+  it("normaliza el correo del panel y rechaza uno inválido (DECISIONS A43)", () => {
+    expect(
+      parseConfig({ NODE_ENV: "development", PANEL_LOGIN_EMAIL: "Ferro@Example.COM" })
+        .PANEL_LOGIN_EMAIL,
+    ).toBe("ferro@example.com");
+    expect(() =>
+      parseConfig({ NODE_ENV: "development", PANEL_LOGIN_EMAIL: "no-es-correo" }),
+    ).toThrow(/PANEL_LOGIN_EMAIL/);
   });
 
   it("trata las variables vacías como no definidas (como en .env.example)", () => {

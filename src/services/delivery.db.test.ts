@@ -3,27 +3,25 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { hashApprovalPin } from "@/lib/approval-pin";
 import { createTestPrisma, testDatabaseUrl, truncateAll } from "@/test/db";
 
-import { DeliveryLinkUnavailableError, InvalidDeliveryDateError } from "./errors";
+import { DeliveryLinkUnavailableError, InvalidDeliveryDateError, NotFoundError } from "./errors";
 import { syncProgramCatalog } from "./program.service";
 
 const sendTransferPendingEmail = vi.fn();
 const sendPaymentReceivedEmail = vi.fn();
-const sendPlanDeliveryReminderEmail = vi.fn();
 vi.mock("./email.service", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./email.service")>()),
   sendTransferPendingEmail: (...args: unknown[]) => sendTransferPendingEmail(...args),
   sendTransferConfirmedEmail: async () => ({ mode: "console" }),
   sendWelcomeEmail: async () => ({ mode: "console" }),
   sendPaymentReceivedEmail: (...args: unknown[]) => sendPaymentReceivedEmail(...args),
-  sendPlanDeliveryReminderEmail: (...args: unknown[]) => sendPlanDeliveryReminderEmail(...args),
 }));
 
 const { createTransferApproval, requestTransfer } = await import("./transfer.service");
 const { createContract } = await import("./contract.service");
 const { confirmTransfer } = await import("./transfer-approval.service");
-const { confirmDelivery, getDeliveryView } = await import("./delivery.service");
-const { runDailyJobs, sendPlanDeliveryReminders, startOfBusinessDay } =
-  await import("./cron.service");
+const { confirmDelivery, getDeliveryView, recordDeliveryFromPanel } =
+  await import("./delivery.service");
+const { runDailyJobs, startOfBusinessDay } = await import("./cron.service");
 
 const PIN = "482917";
 const HOUR = 3600_000;
@@ -41,11 +39,7 @@ describe.skipIf(!testDatabaseUrl)("entrega del plan y cron diario (DECISIONS A19
   beforeEach(async () => {
     await truncateAll(prisma);
     await syncProgramCatalog(prisma);
-    for (const mock of [
-      sendTransferPendingEmail,
-      sendPaymentReceivedEmail,
-      sendPlanDeliveryReminderEmail,
-    ]) {
+    for (const mock of [sendTransferPendingEmail, sendPaymentReceivedEmail]) {
       mock.mockReset().mockResolvedValue({ mode: "console" });
     }
   });
@@ -181,65 +175,63 @@ describe.skipIf(!testDatabaseUrl)("entrega del plan y cron diario (DECISIONS A19
     });
   });
 
-  describe("recordatorios", () => {
-    const reminded = () => sendPlanDeliveryReminderEmail.mock.calls.length;
-
-    it("empiezan el siguiente día hábil, uno por día, cada uno con su botón", async () => {
-      await paidMonth();
-      // Mismo día del pago: todavía no.
-      await sendPlanDeliveryReminders(prisma, new Date("2026-11-24T23:00:00Z"), 1);
-      expect(reminded()).toBe(0);
-      // Miércoles 25: primer recordatorio; una segunda ejecución ese día no repite.
-      const wednesday = new Date("2026-11-25T15:00:00Z");
-      await sendPlanDeliveryReminders(prisma, wednesday, 1);
-      await sendPlanDeliveryReminders(prisma, new Date("2026-11-25T20:00:00Z"), 1);
-      expect(reminded()).toBe(1);
-      const input = sendPlanDeliveryReminderEmail.mock.calls[0]?.[0] as {
-        customerName: string;
-        reference: string;
-        deliveryUrl: string;
-      };
-      expect(input.customerName).toBe("Ana López");
-      // El botón del recordatorio es nuevo y funciona.
-      const token = tokenFrom(input.deliveryUrl, "/plan/entrega/");
-      expect(await prisma.planDeliveryLink.count()).toBe(2);
-      expect((await getDeliveryView(token, prisma, wednesday)).state).toBe("valid");
-      // Jueves 26: otro.
-      await sendPlanDeliveryReminders(prisma, new Date("2026-11-26T15:00:00Z"), 1);
-      expect(reminded()).toBe(2);
-    });
-
-    it("no se envían en fin de semana ni en festivo", async () => {
-      await paidMonth();
-      const saturday = new Date("2026-11-28T15:00:00Z");
-      expect(await sendPlanDeliveryReminders(prisma, saturday, 1)).toMatchObject({
-        skippedNotBusinessDay: true,
-      });
-      expect(reminded()).toBe(0);
-    });
-
-    it("se detienen al registrar la entrega", async () => {
-      const { deliveryToken } = await paidMonth();
-      await confirmDelivery(
-        { token: deliveryToken, deliveredOn: "2026-11-24" },
-        {},
+  describe("desde el panel (Fase 9, DECISIONS A43)", () => {
+    it("registra la fecha del mes, sin botón, y audita el origen", async () => {
+      const { servicePeriod } = await paidMonth();
+      const at = new Date("2026-11-27T18:00:00Z");
+      const result = await recordDeliveryFromPanel(
+        { servicePeriodId: servicePeriod.id, deliveredOn: "2026-11-26" },
+        { ip: "203.0.113.7", userAgent: "vitest" },
         prisma,
-        new Date("2026-11-24T20:00:00Z"),
+        at,
       );
-      await sendPlanDeliveryReminders(prisma, new Date("2026-11-25T15:00:00Z"), 1);
-      expect(reminded()).toBe(0);
+      expect(result).toEqual({ deliveredOn: "2026-11-26", alreadyRecorded: false });
+      const period = await prisma.servicePeriod.findUniqueOrThrow({
+        where: { id: servicePeriod.id },
+        include: { deliveryLinks: true },
+      });
+      expect(period.planDeliveredOn?.toISOString().slice(0, 10)).toBe("2026-11-26");
+      expect(period.deliveryLinks.every((link) => link.usedAt === null)).toBe(true);
+      const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "plan.delivered" } });
+      expect(audit).toMatchObject({ actor: "ferro", ip: "203.0.113.7" });
+      expect(audit.metadata).toMatchObject({ source: "panel", deliveredOn: "2026-11-26" });
     });
 
-    it("si el correo falla, lo registra y lo reintenta el siguiente día hábil", async () => {
-      await paidMonth();
-      sendPlanDeliveryReminderEmail.mockRejectedValueOnce(new Error("resend caído"));
-      vi.spyOn(console, "error").mockImplementation(() => {});
-      const result = await sendPlanDeliveryReminders(prisma, new Date("2026-11-25T15:00:00Z"), 1);
-      expect(result).toMatchObject({ sent: 0, failed: 1 });
-      expect(await prisma.auditLog.count({ where: { action: "plan.reminder_failed" } })).toBe(1);
-      await sendPlanDeliveryReminders(prisma, new Date("2026-11-26T15:00:00Z"), 1);
-      expect(reminded()).toBe(2);
+    it("valida la fecha, respeta una entrega ya registrada y rechaza un mes inexistente", async () => {
+      const { servicePeriod, deliveryToken } = await paidMonth();
+      const at = new Date("2026-11-27T18:00:00Z");
+      const input = (deliveredOn: string) => ({
+        servicePeriodId: servicePeriod.id,
+        deliveredOn: deliveredOn as `${number}-${number}-${number}`,
+      });
+      await expect(
+        recordDeliveryFromPanel(input("2026-11-28"), {}, prisma, at),
+      ).rejects.toMatchObject({ constructor: InvalidDeliveryDateError, reason: "future" });
+      await expect(
+        recordDeliveryFromPanel(input("2026-11-23"), {}, prisma, at),
+      ).rejects.toMatchObject({ reason: "before_payment" });
+      await confirmDelivery({ token: deliveryToken, deliveredOn: "2026-11-25" }, {}, prisma, at);
+      expect(await recordDeliveryFromPanel(input("2026-11-27"), {}, prisma, at)).toEqual({
+        deliveredOn: "2026-11-25",
+        alreadyRecorded: true,
+      });
+      await expect(
+        recordDeliveryFromPanel(
+          { servicePeriodId: "00000000-0000-4000-8000-000000000000", deliveredOn: "2026-11-25" },
+          {},
+          prisma,
+          at,
+        ),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
+  });
+
+  it("el cron ya no manda recordatorios por cliente ni crea botones (DECISIONS B20 d)", async () => {
+    await paidMonth();
+    // Jueves 26 de noviembre, día hábil, con la entrega pendiente.
+    await runDailyJobs(prisma, new Date("2026-11-26T15:00:00Z"));
+    expect(await prisma.planDeliveryLink.count()).toBe(1);
+    expect((await prisma.servicePeriod.findFirstOrThrow()).lastReminderAt).toBeNull();
   });
 
   it("startOfBusinessDay es la medianoche de Ciudad de México", () => {

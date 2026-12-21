@@ -167,3 +167,24 @@ export const planDeliveryConfirmSchema = z.object({
     .refine(isValidDateString, "Elige una fecha válida.")
     .transform((value) => value as DateString),
 });
+
+// ─── Panel de Ferro (Fase 9, DECISIONS A43) ─────────────────────────────────
+
+/** `POST /api/panel/login/request`. */
+export const panelCodeRequestSchema = z.object({ email: emailSchema });
+
+/** `POST /api/panel/login/confirm`: correo + código de un solo uso + PIN. */
+export const panelLoginSchema = z.object({
+  email: emailSchema,
+  code: otpCodeSchema,
+  pin: approvalPinSchema,
+});
+
+/** `POST /api/panel/deliveries`: registrar la entrega de un mes desde la ficha del cliente. */
+export const panelDeliverySchema = z.object({
+  servicePeriodId: z.uuid({ error: "Falta el mes." }),
+  deliveredOn: z
+    .string({ error: "Elige la fecha de entrega." })
+    .refine(isValidDateString, "Elige una fecha válida.")
+    .transform((value) => value as DateString),
+});

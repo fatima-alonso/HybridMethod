@@ -1,11 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Inter } from "next/font/google";
 
-import { SiteFooter } from "@/components/layout/SiteFooter";
-import { SiteHeader } from "@/components/layout/SiteHeader";
-import { WhatsAppFloatingButton } from "@/components/shared/WhatsAppFloatingButton";
-import { FAQ } from "@/content/landing";
-import { getAppUrl, getWhatsAppNumber } from "@/lib/config";
+import { getAppUrl } from "@/lib/config";
 
 import "./globals.css";
 
@@ -52,7 +48,6 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  const whatsappNumber = getWhatsAppNumber();
   return (
     <html
       lang="es"
@@ -65,14 +60,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Saltar al contenido
         </a>
-        <SiteHeader />
-        <main id="main" className="flex-1">
-          {children}
-        </main>
-        <SiteFooter />
-        {whatsappNumber ? (
-          <WhatsAppFloatingButton number={whatsappNumber} message={FAQ.whatsappMessage} />
-        ) : null}
+        {children}
       </body>
     </html>
   );
