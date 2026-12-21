@@ -440,8 +440,8 @@ El cliente registra sus resultados en la página; Ferro los ve en el panel y rec
   aviso si el cliente corrige.
 - **Pruebas:** formatos (min:seg, libras, fecha), campos obligatorios, guardar avance, corregir solo antes del plan,
   rate limit y escape del comentario en el correo.
-- **De Ferro antes de empezar:** las guías en PDF de los tres programas en su versión final (el de HM RUN dice
-  "HM RUNNING").
+- **Guías en PDF:** las que ya mandó Ferro son las definitivas (2026-12-21); "HM RUNNING" en la de HM RUN es el mismo
+  programa y se queda así. Falta agregar los tres archivos al repositorio antes de la Fase 13, que los adjunta.
 
 ## Fase 13 — Cuándo se piden las pruebas, recordatorio y lista de espera ⬜
 Se conecta el formulario con el resto del flujo.
