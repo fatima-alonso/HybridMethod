@@ -16,6 +16,7 @@ import {
   type CustomerListItem,
 } from "@/utils/panel-customer-list";
 import { needsPlan, planStatus, planUrgency, type PlanStatus } from "@/utils/plan-block";
+import { numberCustomerMonths } from "@/utils/service-period";
 
 import {
   deliveryDateRange,
@@ -300,17 +301,7 @@ export async function getPanelCustomer(
   const t = now.getTime();
   const today = businessDate(now);
 
-  // Cada pago único o transferencia es un contrato nuevo, cuyo `sequence` siempre es 1: aquí los
-  // meses se numeran seguidos por cliente.
-  const monthNumbers = new Map(
-    [...periods]
-      .sort(
-        (a, b) =>
-          a.startDate.getTime() - b.startDate.getTime() || a.paidAt.getTime() - b.paidAt.getTime(),
-      )
-      .map((period, index) => [period.id, index + 1]),
-  );
-
+  const monthNumbers = numberCustomerMonths(periods);
   const summaries = customer.planBlocks.map(summarizePlanBlock);
   const plan = current
     ? planStatus(summaries[0] ?? null, coveredSince(periods, current), today)

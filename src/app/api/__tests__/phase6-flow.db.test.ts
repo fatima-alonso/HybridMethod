@@ -386,6 +386,51 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 6 (suscripciones) con PostgreS
       expect(String(sent[1]!.input.deliveryUrl)).toMatch(/\/plan\/entrega\//);
     });
 
+    it("el correo de renovación a Ferro cuenta también los meses pagados antes de suscribirse (A44)", async () => {
+      const { contract, subscriptionId } = await subscribe();
+      const paidAt = new Date("2026-01-10T16:00:00Z");
+      const earlier = await prisma.contract.create({
+        data: {
+          reference: "HM-2026-900001",
+          customerId: contract.customerId,
+          programId: contract.programId,
+          paymentType: "one_time",
+          status: "completed",
+          amount: "1200.00",
+          currency: "MXN",
+          serviceStartDate: paidAt,
+          serviceEndDate: new Date("2026-02-10T16:00:00Z"),
+        },
+      });
+      const payment = await prisma.payment.create({
+        data: {
+          contractId: earlier.id,
+          method: "stripe_one_time",
+          amount: "1200.00",
+          currency: "MXN",
+          status: "succeeded",
+          paidAt,
+        },
+      });
+      await prisma.servicePeriod.create({
+        data: {
+          contractId: earlier.id,
+          paymentId: payment.id,
+          programId: contract.programId,
+          sequence: 1,
+          paidAt,
+          startDate: paidAt,
+          endDate: new Date("2026-02-10T16:00:00Z"),
+        },
+      });
+      sent.length = 0;
+      const invoice = fake.nextInvoice(subscriptionId);
+      await webhook(stripeEvent("invoice.paid", fake.payInvoice(invoice.id)));
+      expect(sent.find((s) => s.kind === "renewal_successful")?.input).toMatchObject({
+        monthNumber: 3,
+      });
+    });
+
     it("una factura de importe 0 no abre un mes", async () => {
       const { subscriptionId } = await subscribe();
       const invoice = fake.nextInvoice(subscriptionId);

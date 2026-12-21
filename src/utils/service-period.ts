@@ -83,3 +83,18 @@ export type ServicePeriod = { serviceStartDate: Date; serviceEndDate: Date };
 export function oneMonthServicePeriod(confirmedAt: Date): ServicePeriod {
   return { serviceStartDate: confirmedAt, serviceEndDate: addOneBusinessMonth(confirmedAt) };
 }
+
+/**
+ * Número de cada mes pagado de un cliente (1, 2, …) por fecha de inicio, contando todas sus
+ * contrataciones: cada pago único o transferencia es un contrato nuevo cuyo `sequence` siempre es 1
+ * (DECISIONS A44). Es el número que ve Ferro en el panel y en el correo de renovación.
+ */
+export function numberCustomerMonths(
+  periods: ReadonlyArray<{ id: string; startDate: Date; paidAt: Date }>,
+): Map<string, number> {
+  const sorted = [...periods].sort(
+    (a, b) =>
+      a.startDate.getTime() - b.startDate.getTime() || a.paidAt.getTime() - b.paidAt.getTime(),
+  );
+  return new Map(sorted.map((period, index) => [period.id, index + 1]));
+}
