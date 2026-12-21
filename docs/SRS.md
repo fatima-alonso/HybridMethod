@@ -419,7 +419,7 @@ En el panel, el entrenador ve a sus clientes sin depender del correo (DECISIONS 
 
 - **Filtros:** Pendientes de plan (con un mes pagado vigente y sin ningún plan, o cuyo último plan ya terminó o termina en 3 días hábiles o menos), Activos (mes pagado vigente; incluye a los pendientes), Inactivos (pagaron alguna vez y hoy no tienen un mes vigente) y Todos. Quien nunca pagó no aparece.
 - Búsqueda por nombre o correo mientras se escribe, sin botón de buscar (palabras a medias, sin importar acentos). Cada cliente muestra programa, modalidad, fin del mes pagado, cómo va su plan (días hábiles esperándolo o cuándo termina) y un botón de WhatsApp.
-- **Ficha del cliente:** contacto, planes entregados (fecha, duración y días que cubre cada uno), estado de la suscripción, meses pagados (numerados seguidos por cliente, aunque cada pago único o transferencia sea otra contratación), pagos y contratos esperando pago.
+- **Ficha del cliente:** contacto, planes entregados (fecha, duración y días que cubre cada uno), estado de la suscripción, meses pagados (numerados seguidos aunque cada pago único o transferencia sea otra contratación; la cuenta vuelve a 1 si el cliente cambia de programa o regresa después de un mes o más sin mes pagado), pagos y contratos esperando pago.
 - Desde la ficha registra las entregas del plan, y corrige o quita la más reciente (RF-23).
 - Funciona en celular y en escritorio.
 

@@ -388,7 +388,8 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 6 (suscripciones) con PostgreS
 
     it("el correo de renovación a Ferro cuenta también los meses pagados antes de suscribirse (A44)", async () => {
       const { contract, subscriptionId } = await subscribe();
-      const paidAt = new Date("2026-01-10T16:00:00Z");
+      const { startDate: subscribedAt } = await prisma.servicePeriod.findFirstOrThrow();
+      const paidAt = new Date(subscribedAt.getTime() - 31 * 24 * 3600_000);
       const earlier = await prisma.contract.create({
         data: {
           reference: "HM-2026-900001",
@@ -399,7 +400,7 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 6 (suscripciones) con PostgreS
           amount: "1200.00",
           currency: "MXN",
           serviceStartDate: paidAt,
-          serviceEndDate: new Date("2026-02-10T16:00:00Z"),
+          serviceEndDate: subscribedAt,
         },
       });
       const payment = await prisma.payment.create({
@@ -420,7 +421,7 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 6 (suscripciones) con PostgreS
           sequence: 1,
           paidAt,
           startDate: paidAt,
-          endDate: new Date("2026-02-10T16:00:00Z"),
+          endDate: subscribedAt,
         },
       });
       sent.length = 0;
@@ -459,6 +460,8 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 6 (suscripciones) con PostgreS
       expect(period.payment.amount.toFixed(2)).toBe("1620.00");
       expect(sent.find((s) => s.kind === "renewal_successful")?.input).toMatchObject({
         programName: "HM COMPLETE",
+        // Otro programa: la cuenta vuelve a empezar (A44).
+        monthNumber: 1,
       });
       expect(await prisma.auditLog.count({ where: { action: "stripe.amount_mismatch" } })).toBe(0);
     });

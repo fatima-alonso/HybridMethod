@@ -46,7 +46,7 @@ export async function nextOneMonthPeriod(
   return { serviceStartDate, serviceEndDate: addOneBusinessMonth(serviceStartDate) };
 }
 
-/** Número de un mes pagado entre todos los del cliente, igual que en su ficha del panel (A44). */
+/** Número de un mes pagado del cliente, igual que en su ficha del panel (A44). */
 export async function customerMonthNumber(
   period: Pick<ServicePeriod, "id" | "sequence">,
   customerId: string,
@@ -54,7 +54,7 @@ export async function customerMonthNumber(
 ): Promise<number> {
   const periods = await db.servicePeriod.findMany({
     where: { contract: { customerId } },
-    select: { id: true, startDate: true, paidAt: true },
+    select: { id: true, programId: true, startDate: true, endDate: true, paidAt: true },
   });
   return numberCustomerMonths(periods).get(period.id) ?? period.sequence;
 }

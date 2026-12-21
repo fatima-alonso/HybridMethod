@@ -374,7 +374,7 @@ export function renewalSuccessfulEmail(input: RenewalSuccessfulEmailInput): Emai
   return paidWithDeliveryButton(input, {
     subject: `Renovación registrada · ${input.reference} · ${input.customerName}`,
     title: "Renovación registrada",
-    lead: `La suscripción se renovó: es el mes ${input.monthNumber} de este cliente. Su servicio sigue activo y ya recibió la confirmación de su renovación.`,
+    lead: `La suscripción se renovó: es el mes ${input.monthNumber} de este cliente en ${input.programName}. Su servicio sigue activo y ya recibió la confirmación de su renovación.`,
   });
 }
 

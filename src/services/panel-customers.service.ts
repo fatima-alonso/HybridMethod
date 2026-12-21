@@ -180,7 +180,7 @@ export async function listPanelCustomers(
 export type PanelPeriod = {
   id: string;
   reference: string;
-  /** Número de mes del cliente (1, 2, …), contando todas sus contrataciones. */
+  /** Número de mes del cliente (1, 2, …), según `numberCustomerMonths`. */
   monthNumber: number;
   programName: string;
   paymentType: PaymentType;

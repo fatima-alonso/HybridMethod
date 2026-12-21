@@ -1041,10 +1041,11 @@ El histórico de `lastReminderAt` se pierde a propósito (PLAN, Fase 10).
 **Suscripción cancelada en la ficha.** Ya no muestra "Periodo actual hasta…" ni "Se cancela al terminar el periodo": si se
 canceló por falta de pago, esa fecha es la de un mes que no se cobró. Hasta cuándo hay servicio se ve en "Meses pagados".
 
-**Número de mes en la ficha.** "Mes 1, Mes 2…" cuenta todos los meses pagados del cliente por fecha de inicio, con
-cualquier modalidad y también después de una pausa. Antes contaba dentro de cada contrato, y con pago único o
-transferencia siempre decía "Mes 1". El correo de renovación a Ferro usa la misma cuenta. Se
-calcula al momento; `ServicePeriod.sequence` y las referencias no cambian.
+**Número de mes.** "Mes 1, Mes 2…" cuenta los meses pagados del cliente por fecha de inicio, con cualquier modalidad.
+**Vuelve a Mes 1** cuando cambia de programa o regresa después de **un mes o más** sin mes pagado: los mismos casos en que
+se le vuelven a pedir las pruebas (B21 d). Una pausa más corta no reinicia. Antes contaba dentro de cada contrato, y con
+pago único o transferencia siempre decía "Mes 1". Lo usan la ficha y el correo de renovación a Ferro. Se calcula al
+momento (`numberCustomerMonths`); `ServicePeriod.sequence` y las referencias no cambian.
 
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 

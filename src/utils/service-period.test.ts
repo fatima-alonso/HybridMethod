@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addOneBusinessMonth, oneMonthServicePeriod } from "./service-period";
+import { addOneBusinessMonth, oneMonthServicePeriod, numberCustomerMonths } from "./service-period";
 
 /** México centro es UTC-6 todo el año desde 2022 (sin horario de verano). */
 describe("periodo de un mes (DECISIONS A19, A23)", () => {
@@ -30,5 +30,46 @@ describe("periodo de un mes (DECISIONS A19, A23)", () => {
       serviceStartDate: confirmedAt,
       serviceEndDate: new Date("2026-12-24T16:30:12.345Z"),
     });
+  });
+});
+
+describe("número de mes del cliente (DECISIONS A44)", () => {
+  const month = (day: string, programId = "run") => {
+    const startDate = new Date(`${day}T16:00:00Z`);
+    return {
+      id: day,
+      programId,
+      startDate,
+      endDate: addOneBusinessMonth(startDate),
+      paidAt: startDate,
+    };
+  };
+  const numbers = (...months: ReturnType<typeof month>[]) => {
+    const result = numberCustomerMonths(months);
+    return months.map(({ id }) => result.get(id));
+  };
+
+  it("cuenta seguido por fecha, sin importar el orden en que llegan", () => {
+    expect(numbers(month("2026-03-10"), month("2026-01-10"), month("2026-02-10"))).toEqual([
+      3, 1, 2,
+    ]);
+  });
+
+  it("vuelve a 1 al cambiar de programa, también si regresa a uno anterior", () => {
+    expect(
+      numbers(
+        month("2026-01-10"),
+        month("2026-02-10"),
+        month("2026-03-10", "strength"),
+        month("2026-04-10", "strength"),
+        month("2026-05-10"),
+      ),
+    ).toEqual([1, 2, 1, 2, 1]);
+  });
+
+  it("una pausa de menos de un mes sigue la cuenta; de un mes o más, la reinicia", () => {
+    // El mes del 10 de enero termina el 10 de febrero: el límite es el 10 de marzo.
+    expect(numbers(month("2026-01-10"), month("2026-03-09"))).toEqual([1, 2]);
+    expect(numbers(month("2026-01-10"), month("2026-03-10"))).toEqual([1, 1]);
   });
 });
