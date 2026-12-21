@@ -244,7 +244,7 @@ function BlockCard({ block }: { block: PanelPlanBlock }) {
           ) : null}
         </h3>
         <span className="text-sm text-bone/70">
-          {PANEL_CUSTOMER.periodLabel(block.sequence, block.reference)}
+          {PANEL_CUSTOMER.periodLabel(block.monthNumber, block.reference)}
         </span>
       </div>
       {block.endsOn && block.weeks ? (
@@ -294,7 +294,7 @@ function PeriodCard({ period }: { period: PanelPeriod }) {
           {tag ? <span className="ml-3 text-base text-volt">{tag}</span> : null}
         </h3>
         <span className="text-sm text-bone/70">
-          {PANEL_CUSTOMER.periodLabel(period.sequence, period.reference)}
+          {PANEL_CUSTOMER.periodLabel(period.monthNumber, period.reference)}
         </span>
       </div>
       <p className="text-bone/85">

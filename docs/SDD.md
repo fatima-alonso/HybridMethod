@@ -403,7 +403,7 @@ Un mes pagado (DECISIONS A19). Las entregas del plan están en PlanBlock.
 | contractId | String (FK) | Contrato |
 | paymentId | String (FK, UNIQUE) | Pago que abrió el mes |
 | programId | String (FK) | Programa de ese mes (en suscripciones puede cambiar desde el portal) |
-| sequence | Integer | Número de mes dentro del contrato (1, 2, …); UNIQUE con `contractId` |
+| sequence | Integer | Número de mes dentro del contrato (1, 2, …); UNIQUE con `contractId`. La ficha del panel no lo usa: numera los meses por cliente (DECISIONS A44) |
 | paidAt | DateTime | Fecha de pago |
 | startDate | DateTime | Inicio del mes: la fecha de pago, o el fin del periodo vigente del cliente si el pago tardío llegó con un mes vigente (en suscripciones, el inicio del periodo de la factura) |
 | endDate | DateTime | Mismo día del mes siguiente (último día del mes si no existe) |

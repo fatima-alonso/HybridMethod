@@ -179,7 +179,8 @@ export async function listPanelCustomers(
 export type PanelPeriod = {
   id: string;
   reference: string;
-  sequence: number;
+  /** Número de mes del cliente (1, 2, …), contando todas sus contrataciones. */
+  monthNumber: number;
   programName: string;
   paymentType: PaymentType;
   paidAt: Date;
@@ -205,8 +206,8 @@ export type PanelPlanBlock = PlanBlockSummary & {
   id: string;
   programName: string;
   reference: string;
-  /** Número del mes pagado en que se entregó. */
-  sequence: number;
+  /** Número del mes pagado en que se entregó, como en `PanelPeriod`. */
+  monthNumber: number;
   /** En curso, por empezar (entrega adelantada) o terminado; `null` si falta la duración. */
   phase: "current" | "upcoming" | "ended" | null;
   /** Solo en el más reciente, el único que se corrige o se quita. */
@@ -275,7 +276,7 @@ export async function getPanelCustomer(
         include: {
           program: { select: { name: true } },
           servicePeriod: {
-            select: { sequence: true, contract: { select: { reference: true } } },
+            select: { contract: { select: { reference: true } } },
           },
         },
       },
@@ -299,6 +300,17 @@ export async function getPanelCustomer(
   const t = now.getTime();
   const today = businessDate(now);
 
+  // Cada pago único o transferencia es un contrato nuevo, cuyo `sequence` siempre es 1: aquí los
+  // meses se numeran seguidos por cliente.
+  const monthNumbers = new Map(
+    [...periods]
+      .sort(
+        (a, b) =>
+          a.startDate.getTime() - b.startDate.getTime() || a.paidAt.getTime() - b.paidAt.getTime(),
+      )
+      .map((period, index) => [period.id, index + 1]),
+  );
+
   const summaries = customer.planBlocks.map(summarizePlanBlock);
   const plan = current
     ? planStatus(summaries[0] ?? null, coveredSince(periods, current), today)
@@ -315,7 +327,7 @@ export async function getPanelCustomer(
       id: block.id,
       programName: block.program.name,
       reference: block.servicePeriod.contract.reference,
-      sequence: block.servicePeriod.sequence,
+      monthNumber: monthNumbers.get(block.servicePeriodId)!,
       phase: !summary.endsOn
         ? null
         : summary.endsOn < today
@@ -332,7 +344,7 @@ export async function getPanelCustomer(
     .map((period) => ({
       id: period.id,
       reference: period.contract.reference,
-      sequence: period.sequence,
+      monthNumber: monthNumbers.get(period.id)!,
       programName: period.program.name,
       paymentType: period.contract.paymentType,
       paidAt: period.paidAt,

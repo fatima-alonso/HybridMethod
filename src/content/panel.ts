@@ -132,7 +132,7 @@ export const PANEL_CUSTOMER = {
   },
   whatsappButton: "Escribir por WhatsApp",
   periodsTitle: "Meses pagados",
-  periodLabel: (sequence: number, reference: string) => `Mes ${sequence} · ${reference}`,
+  periodLabel: (month: number, reference: string) => `Mes ${month} · ${reference}`,
   current: "Vigente",
   upcoming: "Por empezar",
   period: (start: string, end: string) => `Del ${start} al ${end}`,

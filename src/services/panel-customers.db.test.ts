@@ -226,13 +226,13 @@ describe.skipIf(!testDatabaseUrl)("clientes del panel (Fase 9, DECISIONS B20 c)"
       active: true,
       pendingPlan: true,
     });
-    expect(detail!.periods.map((p) => [p.sequence, p.current])).toEqual([
+    expect(detail!.periods.map((p) => [p.monthNumber, p.current])).toEqual([
       [2, true],
       [1, false],
     ]);
     expect(detail!.blocks).toHaveLength(1);
     expect(detail!.blocks[0]).toMatchObject({
-      sequence: 1,
+      monthNumber: 1,
       weeks: 4,
       startsOn: "2026-11-12",
       endsOn: "2026-12-09",
@@ -248,6 +248,34 @@ describe.skipIf(!testDatabaseUrl)("clientes del panel (Fase 9, DECISIONS B20 c)"
     });
     expect(detail!.payments).toHaveLength(2);
     expect(detail!.payments[0]).toMatchObject({ status: "succeeded", amount: "1200.00" });
+  });
+
+  it("numera los meses seguidos por cliente, aunque cada pago único sea otro contrato", async () => {
+    const ana = await customerWith("Ana López", [{ paidAt: new Date("2026-10-10T16:00:00Z") }]);
+    // Otras dos contrataciones, creadas en desorden, que pasan a ser de Ana.
+    for (const [name, day] of [
+      ["Ana Tres", "2026-12-10"],
+      ["Ana Dos", "2026-11-10"],
+    ] as const) {
+      const other = await customerWith(name, [
+        { paidAt: new Date(`${day}T16:00:00Z`), deliveredOn: day },
+      ]);
+      await prisma.contract.updateMany({
+        where: { customerId: other.id },
+        data: { customerId: ana.id },
+      });
+      await prisma.planBlock.updateMany({
+        where: { customerId: other.id },
+        data: { customerId: ana.id },
+      });
+    }
+    const detail = (await getPanelCustomer(ana.id, prisma, now))!;
+    expect(new Set(detail.periods.map((p) => p.reference)).size).toBe(3);
+    expect(detail.periods.map((p) => p.monthNumber)).toEqual([3, 2, 1]);
+    expect(detail.blocks.map((b) => [b.deliveredOn, b.monthNumber])).toEqual([
+      ["2026-12-10", 3],
+      ["2026-11-10", 2],
+    ]);
   });
 
   it("una suscripción cancelada no muestra el fin del periodo ni la cancelación programada", async () => {
