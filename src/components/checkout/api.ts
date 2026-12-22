@@ -17,15 +17,21 @@ export type ApiFailure = {
 };
 export type ApiResult<T> = ApiSuccess<T> | ApiFailure;
 
-export async function postJson<T>(url: string, body: unknown): Promise<ApiResult<T>> {
+export function postJson<T>(url: string, body: unknown): Promise<ApiResult<T>> {
+  return post<T>(url, {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/** `POST` con cualquier cuerpo (p. ej. un `FormData` con un archivo) y la respuesta ya leída. */
+export async function post<T>(
+  url: string,
+  init: Pick<RequestInit, "headers" | "body">,
+): Promise<ApiResult<T>> {
   let response: Response;
   try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify(body),
-    });
+    response = await fetch(url, { method: "POST", credentials: "same-origin", ...init });
   } catch {
     return { ok: false, status: 0, error: "network", message: "" };
   }

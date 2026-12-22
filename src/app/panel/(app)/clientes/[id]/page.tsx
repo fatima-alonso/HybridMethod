@@ -32,8 +32,8 @@ export const metadata: Metadata = { title: PANEL_META.customerTitle };
 
 /**
  * `GET /panel/clientes/[id]` (SDD §7.9): contacto, planes entregados, estado de la suscripción,
- * meses pagados y pagos. Desde aquí se registran, corrigen y quitan las entregas del plan. Exige la
- * sesión del panel.
+ * meses pagados y pagos. Desde aquí se registran, corrigen y quitan las entregas del plan, y se
+ * envía el plan en PDF. Exige la sesión del panel.
  */
 export default function PanelCustomerPage({ params }: PageProps<"/panel/clientes/[id]">) {
   return (
@@ -53,8 +53,8 @@ export default function PanelCustomerPage({ params }: PageProps<"/panel/clientes
 
 async function Customer({ params }: { params: Promise<{ id: string }> }) {
   await connection();
-  await requirePanelPageSession();
   const { id } = await params;
+  await requirePanelPageSession(id);
 
   let customer: PanelCustomerDetail | null;
   try {
@@ -97,7 +97,9 @@ async function Customer({ params }: { params: Promise<{ id: string }> }) {
       <Section title={PANEL_CUSTOMER.blocksTitle}>
         <RegisterDelivery
           customerId={customer.id}
+          customerEmail={customer.email}
           latestBlockId={customer.blocks[0]?.id ?? null}
+          planNotSent={Boolean(customer.blocks[0]?.email.problem)}
           highlighted={customer.pendingPlan}
           {...customer.newDelivery}
         />
@@ -106,7 +108,7 @@ async function Customer({ params }: { params: Promise<{ id: string }> }) {
         ) : (
           <ul className="space-y-4">
             {customer.blocks.map((block) => (
-              <BlockCard key={block.id} block={block} />
+              <BlockCard key={block.id} block={block} customerEmail={customer.email} />
             ))}
           </ul>
         )}
@@ -227,7 +229,8 @@ function StatusBadges({ customer }: { customer: PanelCustomerDetail }) {
   );
 }
 
-function BlockCard({ block }: { block: PanelPlanBlock }) {
+function BlockCard({ block, customerEmail }: { block: PanelPlanBlock; customerEmail: string }) {
+  const { sent, problem } = block.email;
   return (
     <li
       className={`space-y-3 border-2 p-5 ${block.phase === "current" ? "border-volt" : "border-bone/15"}`}
@@ -265,6 +268,18 @@ function BlockCard({ block }: { block: PanelPlanBlock }) {
           .filter(Boolean)
           .join(" · ")}
       </p>
+      {sent ? (
+        <p className="text-sm break-words text-bone/75">
+          {PANEL_CUSTOMER.planSent(formatBusinessDate(sent.at), sent.fileName)}
+        </p>
+      ) : null}
+      {block.correction && problem ? (
+        <p className="border-l-4 border-volt pl-4 font-semibold text-volt">
+          {sent && problem === "failed"
+            ? PANEL_CUSTOMER.planResendFailed
+            : PANEL_CUSTOMER.planEmailProblem[problem]}
+        </p>
+      ) : null}
       {block.correction && !block.weeks ? (
         <p className="text-sm text-bone/75">{PANEL_CUSTOMER.blockCompleteDuration}</p>
       ) : null}
@@ -273,6 +288,9 @@ function BlockCard({ block }: { block: PanelPlanBlock }) {
           blockId={block.id}
           deliveredOn={block.deliveredOn}
           weeks={block.weeks}
+          customerEmail={customerEmail}
+          planSent={Boolean(sent)}
+          planNotSent={Boolean(problem)}
           {...block.correction}
         />
       ) : null}

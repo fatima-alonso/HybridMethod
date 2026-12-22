@@ -17,7 +17,17 @@ function respond(status: number, body: Record<string, unknown>) {
 const sent = () => JSON.parse(fetchMock.mock.calls[0]![1].body as string) as unknown;
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
+const pdf = () => new File(["%PDF-1.7 %%EOF"], "plan.pdf", { type: "application/pdf" });
+function fillPlan(file: File = pdf()) {
+  fireEvent.change(screen.getByLabelText("PDF del plan"), { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText("Mensaje para el cliente (opcional)"), {
+    target: { value: "Con todo" },
+  });
+  fireEvent.change(screen.getByLabelText("Tu PIN"), { target: { value: "482917" } });
+}
+
 beforeEach(() => {
+  refresh.mockReset();
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -31,7 +41,9 @@ describe("RegisterDelivery", () => {
     render(
       <RegisterDelivery
         customerId="c1"
+        customerEmail="ana@example.com"
         latestBlockId="b1"
+        planNotSent={false}
         highlighted
         range={range}
         previousEndsOn="2026-12-16"
@@ -39,10 +51,16 @@ describe("RegisterDelivery", () => {
     );
     click("Registrar entrega");
   }
-
-  it("pide la duración, calcula los días y registra", async () => {
-    respond(200, { success: true });
+  /** Sin la casilla solo se registra la entrega. */
+  const openWithoutEmail = () => {
     open();
+    fireEvent.click(screen.getByLabelText("Enviar el plan por correo"));
+  };
+
+  it("sin enviar el plan: pide la duración, calcula los días y registra", async () => {
+    respond(200, { success: true });
+    openWithoutEmail();
+    expect(screen.queryByLabelText("Tu PIN")).toBeNull();
     click("Guardar entrega");
     expect(screen.getByText("Elige cuántas semanas dura el plan.")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -66,7 +84,7 @@ describe("RegisterDelivery", () => {
 
   it("«Otra» acepta de 1 a 12 semanas", async () => {
     respond(409, { success: false, error: "stale_block", message: "Las entregas cambiaron." });
-    open();
+    openWithoutEmail();
     fireEvent.click(screen.getByLabelText("Otra"));
     const other = screen.getByLabelText("¿Cuántas semanas?");
     for (const value of ["", "0", "13"]) {
@@ -82,7 +100,7 @@ describe("RegisterDelivery", () => {
   });
 
   it("no envía una fecha fuera del rango", () => {
-    open();
+    openWithoutEmail();
     fireEvent.click(screen.getByLabelText("3 semanas"));
     fireEvent.change(screen.getByLabelText("Fecha de entrega"), {
       target: { value: "2026-12-15" },
@@ -93,6 +111,145 @@ describe("RegisterDelivery", () => {
   });
 });
 
+describe("RegisterDelivery con el plan por correo (Fase 11)", () => {
+  const form = (planNotSent = false) => (
+    <RegisterDelivery
+      customerId="c1"
+      customerEmail="ana@example.com"
+      latestBlockId={null}
+      planNotSent={planNotSent}
+      highlighted
+      range={range}
+      previousEndsOn={null}
+    />
+  );
+  function open() {
+    const view = render(form());
+    click("Registrar entrega");
+    fireEvent.click(screen.getByLabelText("4 semanas"));
+    return view;
+  }
+
+  it("la casilla viene marcada: exige el PDF y el PIN antes de enviar", () => {
+    open();
+    expect(screen.getByLabelText<HTMLInputElement>("Enviar el plan por correo").checked).toBe(true);
+    expect(screen.getByText("Se enviará a ana@example.com.")).toBeTruthy();
+    click("Guardar y enviar plan");
+    expect(screen.getByText("Elige el PDF del plan.")).toBeTruthy();
+    expect(screen.getByText("Escribe tu PIN.")).toBeTruthy();
+
+    const big = pdf();
+    Object.defineProperty(big, "size", { value: 4 * 1024 * 1024 + 1 });
+    fillPlan(big);
+    click("Guardar y enviar plan");
+    expect(screen.getByText(/pesa más de 4 MB/)).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("manda los datos y el PDF, y confirma a qué correo salió", async () => {
+    respond(200, { success: true, emailed: true });
+    open();
+    fillPlan();
+    click("Guardar y enviar plan");
+    await screen.findByText("Entrega registrada. El plan se envió a ana@example.com.");
+    const [url, init] = fetchMock.mock.calls[0]! as [string, RequestInit];
+    expect(url).toBe("/api/panel/deliveries/email");
+    expect(init.headers).toEqual({ "X-HM-Panel": "1" });
+    const form = init.body as FormData;
+    expect((form.get("file") as File).name).toBe("plan.pdf");
+    expect(JSON.parse(form.get("data") as string)).toEqual({
+      customerId: "c1",
+      latestBlockId: null,
+      deliveredOn: "2026-12-14",
+      weeks: 4,
+      message: "Con todo",
+      pin: "482917",
+    });
+  });
+
+  it("si el correo falla avisa que se registró pero no se envió, hasta que un reenvío salga", async () => {
+    respond(200, { success: true, emailed: false });
+    const { rerender } = open();
+    fillPlan();
+    click("Guardar y enviar plan");
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    // La ficha se vuelve a cargar con el envío fallido y, después, con el que sí salió.
+    rerender(form(true));
+    await screen.findByText(/Entrega registrada, pero el correo no salió/);
+    rerender(form(false));
+    expect(screen.queryByText(/el correo no salió/)).toBeNull();
+  });
+
+  it("con el PIN incorrecto borra el PIN y conserva el PDF y el mensaje", async () => {
+    respond(403, { success: false, error: "invalid_pin", message: "PIN incorrecto." });
+    open();
+    fillPlan();
+    click("Guardar y enviar plan");
+    await screen.findByText("PIN incorrecto.");
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Tu PIN").value).toBe(""));
+    expect(
+      screen.getByLabelText<HTMLTextAreaElement>("Mensaje para el cliente (opcional)").value,
+    ).toBe("Con todo");
+    fireEvent.change(screen.getByLabelText("Tu PIN"), { target: { value: "482917" } });
+    click("Guardar y enviar plan");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("enviar el plan de la última entrega (Fase 11)", () => {
+  const block = (props: { planSent: boolean; planNotSent: boolean; weeks?: number | null }) =>
+    render(
+      <LatestBlockActions
+        blockId="b1"
+        deliveredOn="2026-12-07"
+        weeks={4}
+        customerEmail="ana@example.com"
+        range={range}
+        previousEndsOn={null}
+        {...props}
+      />,
+    );
+
+  it("el botón depende de si ya se envió, falló o falta la duración", () => {
+    block({ planSent: false, planNotSent: false });
+    expect(screen.getByRole("button", { name: "Enviar plan por correo" })).toBeTruthy();
+    cleanup();
+    block({ planSent: true, planNotSent: false });
+    expect(screen.getByRole("button", { name: "Reenviar plan" })).toBeTruthy();
+    cleanup();
+    block({ planSent: false, planNotSent: true });
+    expect(screen.getByRole("button", { name: "Intentar de nuevo" })).toBeTruthy();
+    cleanup();
+    block({ planSent: false, planNotSent: false, weeks: null });
+    expect(screen.queryByRole("button", { name: /plan por correo/ })).toBeNull();
+  });
+
+  it("si vuelve a fallar deja el formulario listo; cuando sale, lo confirma", async () => {
+    respond(502, { success: false, error: "email_failed", message: "El correo no salió." });
+    block({ planSent: false, planNotSent: true });
+    click("Intentar de nuevo");
+    fillPlan();
+    click("Enviar plan");
+    await screen.findByText("El correo no salió.");
+    expect(refresh).toHaveBeenCalled();
+
+    respond(200, { success: true, emailed: true });
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Tu PIN").value).toBe(""));
+    fireEvent.change(screen.getByLabelText("Tu PIN"), { target: { value: "482917" } });
+    click("Enviar plan");
+    await screen.findByText("El plan se envió a ana@example.com.");
+    expect(fetchMock.mock.calls[1]![0]).toBe("/api/panel/deliveries/resend");
+  });
+
+  it("al corregir una entrega ya enviada recuerda que el correo tiene los datos anteriores", async () => {
+    respond(200, { success: true });
+    block({ planSent: true, planNotSent: false });
+    click("Corregir entrega");
+    click("Guardar corrección");
+    await screen.findByText(/reenvía el plan si hace falta/);
+  });
+});
+
 describe("LatestBlockActions", () => {
   beforeEach(() => {
     render(
@@ -100,6 +257,9 @@ describe("LatestBlockActions", () => {
         blockId="b1"
         deliveredOn="2026-12-07"
         weeks={8}
+        customerEmail="ana@example.com"
+        planSent={false}
+        planNotSent={false}
         range={range}
         previousEndsOn={null}
       />,

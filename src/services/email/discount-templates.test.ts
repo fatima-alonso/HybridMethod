@@ -24,7 +24,7 @@ describe("correos con descuento", () => {
     paidAt: "27 nov 2026, 10:00",
     serviceStart: "27 nov 2026, 10:00",
     serviceEnd: "27 dic 2026, 10:00",
-    deliveryUrl: "https://hm.test/plan/entrega/tok",
+    deliveryUrl: "https://hm.test/panel/clientes/tok",
     startsLater: false,
     manageUrl: "https://hm.test/suscripcion",
   };

@@ -26,8 +26,8 @@ export const LEGAL_CONTACT = {
   email: "ferro@hybrid-method.mx",
 } as const;
 
-/** Se completaron los datos del responsable y de contacto (DECISIONS A40). */
-const UPDATED_AT = "6 de diciembre de 2026";
+/** El plan también se puede enviar en PDF por correo, a través de Resend (DECISIONS A45). */
+const UPDATED_AT = "22 de diciembre de 2026";
 
 export const PRIVACY_POLICY: LegalDocument = {
   title: "Política de privacidad",
@@ -59,7 +59,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Verificar tu correo y registrar tu contratación.",
         "Procesar tus pagos y, si te suscribes, tus renovaciones.",
         "Enviarte confirmaciones, avisos de pago y el inicio de cada mes de servicio.",
-        "Contactarte por WhatsApp para preparar y entregar tu plan de entrenamiento.",
+        "Contactarte por WhatsApp para preparar tu plan de entrenamiento, y entregártelo por WhatsApp o por correo.",
       ],
       paragraphs: ["No usamos tus datos para publicidad de terceros ni los vendemos."],
     },
@@ -67,6 +67,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: "Con quién los compartimos",
       paragraphs: [
         "Solo con los proveedores que necesitamos para prestar el servicio, que los tratan por nuestra cuenta: Stripe (pagos), Resend (envío de correos), Vercel (alojamiento del sitio) y Neon (base de datos). Algunos de ellos pueden almacenar los datos fuera de México.",
+        "Si tu entrenador te envía tu plan de entrenamiento en PDF por correo, el archivo pasa por Resend, que puede conservar una copia del correo según sus propias políticas. Nosotros no guardamos el archivo: solo su nombre y la fecha de envío.",
       ],
     },
     {
@@ -112,7 +113,7 @@ export const TERMS: LegalDocument = {
     {
       heading: "El servicio",
       paragraphs: [
-        "Cada programa es un servicio de entrenamiento personalizado por periodos de un mes. Tu entrenador te contacta por WhatsApp para conocer tus objetivos y te entrega tu plan de entrenamiento por ese medio.",
+        "Cada programa es un servicio de entrenamiento personalizado por periodos de un mes. Tu entrenador te contacta por WhatsApp para conocer tus objetivos y te entrega tu plan de entrenamiento por ese medio o por correo.",
       ],
     },
     {
@@ -129,7 +130,7 @@ export const TERMS: LegalDocument = {
       heading: "Tu mes de servicio",
       paragraphs: [
         "Tu mes de servicio empieza el día en que se confirma tu pago y termina el mismo día del mes siguiente. Tu siguiente pago corresponde al cumplirse ese mes. Si pagas por adelantado tu siguiente mes, este empieza cuando termina el actual.",
-        "Tu entrenador te entrega el plan de entrenamiento por WhatsApp de 3 a 5 días hábiles después de que se confirma tu pago.",
+        "Tu entrenador te entrega el plan de entrenamiento por WhatsApp o por correo de 3 a 5 días hábiles después de que se confirma tu pago.",
         "Una transferencia se considera pagada cuando tu entrenador confirma que la recibió.",
       ],
     },

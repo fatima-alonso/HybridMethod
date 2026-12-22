@@ -401,7 +401,8 @@ Ferro registra la duración de cada plan, desde el panel, y el sistema sabe cuá
 - **Panel:** al registrar la entrega, fecha, duración (3, 4, 5, 6 u "Otra") y cálculo del bloque y del próximo aviso. En la
   ficha, los bloques del cliente; "Corregir entrega" y "Quitar este registro" (con confirmación), solo para el bloque
   más reciente. Filtro "Pendientes de plan" con el criterio de bloques (termina en 3 días hábiles o menos, o ya terminó).
-- **Enlace del correo `/plan/entrega/[token]`:** sigue funcionando con la duración, hasta la Fase 14.
+- **Enlace del correo `/plan/entrega/[token]`:** sigue funcionando con la duración, hasta la Fase 14. Desde
+  DECISIONS A46 (2026-12-22) los correos nuevos ya no lo usan: su botón abre la ficha del cliente en el panel.
 - **Bitácora:** `plan.delivered`, `plan.corrected` y `plan.removed`.
 - **Pruebas:** cálculo de fechas (fin del bloque, entrega adelantada), validaciones, corregir solo el bloque más reciente,
   quitar, carreras entre dos registros y el filtro.
@@ -412,7 +413,7 @@ Ferro registra la duración de cada plan, desde el panel, y el sistema sabe cuá
   (checklist en `docs/LANZAMIENTO.md` §7) y publicar en un momento tranquilo, porque la migración quita columnas que usa
   la versión anterior.
 
-## Fase 11 — Envío del plan en PDF desde el panel ⬜
+## Fase 11 — Envío del plan en PDF desde el panel ✅ (RF-14, RF-25, RF-26, RN-07)
 Ferro sube el plan en la ficha del cliente y el cliente lo recibe por correo.
 - **Panel:** al registrar la entrega, casilla "Enviar el plan por correo" (marcada por defecto), PDF de hasta 4 MB y
   mensaje opcional. Pide el PIN de Ferro aunque haya sesión (DECISIONS B20 b). Sin la casilla, solo se registra la entrega.
@@ -424,6 +425,10 @@ Ferro sube el plan en la ficha del cliente y el cliente lo recibe por correo.
 - **Alcance:** se actualiza "Fuera de alcance" del CLAUDE.md y el SRS (hoy excluye "PDFs de rutinas") y el aviso de
   privacidad (el plan se envía por correo a través de Resend).
 - **Pruebas:** con y sin PDF, sin sesión, PIN incorrecto, archivo no válido o grande, reenvío, correo que falla y la plantilla.
+- **Hecho (2026-12-22, DECISIONS A45):** todo lo anterior. Si el correo falla, la entrega queda registrada y la ficha avisa,
+  con "Intentar de nuevo". Con 5 PIN incorrectos seguidos se bloquean los envíos 15 minutos y el resto del panel sigue. La
+  migración `20261222120000_plan_emails` solo agrega una tabla. **Antes de publicar:** probar en staging con un PDF real
+  (checklist en `docs/LANZAMIENTO.md` §7).
 
 ## Fase 12 — Formulario de pruebas iniciales ⬜ (requisitos nuevos en el SRS)
 El cliente registra sus resultados en la página; Ferro los ve en el panel y recibe un aviso por correo.
@@ -467,6 +472,8 @@ Menos correos: el panel concentra lo pendiente.
   B20 b). No existe la acción `reject`.
 - **Correos a Ferro (DECISIONS B20 d):** se quedan los avisos de transferencias (Transfer Pending con enlace al panel en
   lugar del token) y de pruebas recibidas, y el resumen diario.
+- **Retirar** la página `/plan/entrega/[token]`, `POST /api/plan-delivery/confirm` y PlanDeliveryLink: los correos ya no
+  los usan (DECISIONS A46).
 - **Pruebas:** quién cuenta en el resumen, días sin pendientes, festivos, que no se duplique y la confirmación con PIN
   desde el panel.
 

@@ -6,6 +6,7 @@ import {
   paymentNotCompletedEmail,
   paymentReceivedEmail,
   panelLoginCodeEmail,
+  planDeliveryEmail,
   purchaseConfirmationEmail,
   transferConfirmedEmail,
   transferPendingEmail,
@@ -140,7 +141,7 @@ describe("plantillas de correo (SDD §6.2)", () => {
       paidAt: "24 de noviembre de 2026, 10:00 a.m.",
       ...period,
       prepaid: null,
-      deliveryUrl: "https://example.com/plan/entrega/abc",
+      deliveryUrl: "https://example.com/panel/clientes/abc",
     });
     for (const part of [
       "ana@example.com",
@@ -151,12 +152,12 @@ describe("plantillas de correo (SDD §6.2)", () => {
       "HM-2026-000001",
       "24 de noviembre de 2026, 10:00 a.m.",
       period.serviceEnd,
-      "https://example.com/plan/entrega/abc",
+      "https://example.com/panel/clientes/abc",
     ]) {
       expect(email.text).toContain(part);
     }
     expect(email.html).toContain("Registrar entrega del plan");
-    expect(email.html).toContain('href="https://example.com/plan/entrega/abc"');
+    expect(email.html).toContain('href="https://example.com/panel/clientes/abc"');
     expect(email.html).not.toContain("<img");
   });
 
@@ -172,7 +173,7 @@ describe("plantillas de correo (SDD §6.2)", () => {
       paidAt: "24 de noviembre de 2026, 11:13 a.m.",
       ...period,
       prepaid: { from: "24 de diciembre de 2026", to: "24 de enero de 2027" },
-      deliveryUrl: "https://example.com/plan/entrega/abc",
+      deliveryUrl: "https://example.com/panel/clientes/abc",
     });
     const sentence =
       "Este cliente ya tiene un mes pagado hasta el 24 de diciembre de 2026, así que este pago cubre del 24 de diciembre de 2026 al 24 de enero de 2027.";
@@ -237,5 +238,35 @@ describe("plantillas de correo (SDD §6.2)", () => {
     expect(email.text).toContain("Pago en Stripe: pi_123");
     expect(email.text).toContain("No se abrió otro mes");
     expect(email.html).not.toContain("<img");
+  });
+
+  it("Plan Delivery trae las fechas, el mensaje escapado y el botón de WhatsApp (Fase 11)", () => {
+    const input = {
+      customerName: evil,
+      programName: "HM RUN",
+      startsOn: "22 de diciembre de 2026",
+      endsOn: "18 de enero de 2027",
+      weeks: 4,
+      message: "Empieza suave.\n<b>Descansa</b> el domingo.",
+      fileName: "Plan <Ana>.pdf",
+      whatsappUrl: "https://wa.me/5215512345678?text=Hola",
+    };
+    const email = planDeliveryEmail(input);
+    expect(email.subject).toContain("Tu plan de HM RUN");
+    for (const part of ["Del 22 de diciembre de 2026 al 18 de enero de 2027", "4 semanas"]) {
+      expect(email.html).toContain(part);
+      expect(email.text).toContain(part);
+    }
+    expect(email.html).toContain("Empieza suave.<br>&lt;b&gt;Descansa&lt;/b&gt; el domingo.");
+    expect(email.html).toContain("Plan &lt;Ana&gt;.pdf");
+    expect(email.html).toContain("Contactar a Ferro por WhatsApp");
+    expect(email.html).not.toContain("<img");
+
+    const bare = planDeliveryEmail({ ...input, weeks: 1, message: null, whatsappUrl: null });
+    expect(bare.text).toContain("1 semana\n");
+    for (const part of ["Mensaje de Ferro", "WhatsApp"]) {
+      expect(bare.html).not.toContain(part);
+      expect(bare.text).not.toContain(part);
+    }
   });
 });

@@ -3,6 +3,7 @@ import type { z } from "zod";
 
 import { PANEL_API_MESSAGES } from "@/content/panel";
 import { DELIVERY_DATE_MESSAGES } from "@/content/plan-delivery";
+import { ApprovalPinNotConfiguredError } from "@/lib/approval-pin";
 import {
   getClientIp,
   getUserAgent,
@@ -13,7 +14,14 @@ import {
   unexpectedError,
 } from "@/lib/http";
 import { consumeRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
-import { InvalidDeliveryDateError, NotFoundError, StalePlanBlockError } from "@/services/errors";
+import {
+  InvalidApprovalPinError,
+  InvalidDeliveryDateError,
+  NotFoundError,
+  PlanBlockWithoutDurationError,
+  PlanPinLockedError,
+  StalePlanBlockError,
+} from "@/services/errors";
 import type { RequestContext } from "@/services/transfer.service";
 
 import { requirePanelSession } from "./session";
@@ -41,15 +49,46 @@ export async function handleDeliveryRequest<Schema extends z.ZodType>(
     const result = await action(body.data, { ip, userAgent: getUserAgent(request) });
     return jsonOk({ ...result });
   } catch (error) {
-    if (error instanceof NotFoundError) {
-      return jsonError(404, "not_found", options.notFoundMessage);
-    }
-    if (error instanceof StalePlanBlockError) {
-      return jsonError(409, "stale_block", PANEL_API_MESSAGES.staleBlock);
-    }
-    if (error instanceof InvalidDeliveryDateError) {
-      return jsonError(422, "invalid_date", DELIVERY_DATE_MESSAGES[error.reason]);
-    }
-    return unexpectedError(options.scope, error);
+    return deliveryErrorResponse(error, options);
   }
+}
+
+/** Traduce los errores de las entregas y de su envío a respuestas HTTP (SDD §10). */
+export function deliveryErrorResponse(
+  error: unknown,
+  options: { scope: string; notFoundMessage: string },
+): NextResponse {
+  if (error instanceof NotFoundError) {
+    return jsonError(404, "not_found", options.notFoundMessage);
+  }
+  if (error instanceof StalePlanBlockError) {
+    return jsonError(409, "stale_block", PANEL_API_MESSAGES.staleBlock);
+  }
+  if (error instanceof PlanBlockWithoutDurationError) {
+    return jsonError(409, "missing_duration", PANEL_API_MESSAGES.missingDuration);
+  }
+  if (error instanceof InvalidDeliveryDateError) {
+    return jsonError(422, "invalid_date", DELIVERY_DATE_MESSAGES[error.reason]);
+  }
+  if (error instanceof PlanPinLockedError) {
+    const { retryAfterSeconds } = error;
+    return jsonError(
+      429,
+      "pin_locked",
+      PANEL_API_MESSAGES.pinLocked(Math.ceil(retryAfterSeconds / 60)),
+      { retryAfterSeconds },
+      { "Retry-After": String(retryAfterSeconds) },
+    );
+  }
+  if (error instanceof InvalidApprovalPinError) {
+    const remainingAttempts = error.remainingAttempts ?? 0;
+    return jsonError(403, "invalid_pin", PANEL_API_MESSAGES.invalidPin(remainingAttempts), {
+      remainingAttempts,
+    });
+  }
+  if (error instanceof ApprovalPinNotConfiguredError) {
+    console.error(`[${options.scope}] ${error.message}`);
+    return jsonError(503, "service_unavailable", PANEL_API_MESSAGES.pinNotConfigured);
+  }
+  return unexpectedError(options.scope, error);
 }

@@ -9,8 +9,12 @@ vi.mock("resend", () => ({
   },
 }));
 
-const { EmailDeliveryError, sendTransferPendingEmail, sendVerificationCodeEmail } =
-  await import("./email.service");
+const {
+  EmailDeliveryError,
+  sendPlanDeliveryEmail,
+  sendTransferPendingEmail,
+  sendVerificationCodeEmail,
+} = await import("./email.service");
 
 afterEach(() => {
   resetConfigCache();
@@ -43,6 +47,31 @@ describe("email.service", () => {
     expect(result).toEqual({ mode: "resend", id: "email_1" });
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ from: "HM <hola@hm.example>", to: "ana@example.com" }),
+    );
+  });
+
+  it("Plan Delivery adjunta el PDF y va al correo del cliente (Fase 11)", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test_123");
+    resetConfigCache();
+    send.mockResolvedValue({ data: { id: "email_2" }, error: null });
+    const pdf = new TextEncoder().encode("%PDF-1.7 %%EOF");
+    await sendPlanDeliveryEmail({
+      to: "ana@example.com",
+      customerName: "Ana",
+      programName: "HM RUN",
+      startsOn: "22 de diciembre de 2026",
+      endsOn: "18 de enero de 2027",
+      weeks: 4,
+      message: null,
+      fileName: "plan.pdf",
+      whatsappUrl: null,
+      pdf,
+    });
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "ana@example.com",
+        attachments: [{ filename: "plan.pdf", content: pdf, contentType: "application/pdf" }],
+      }),
     );
   });
 

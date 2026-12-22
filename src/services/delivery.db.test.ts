@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { hashApprovalPin } from "@/lib/approval-pin";
 import { createTestPrisma, testDatabaseUrl, truncateAll } from "@/test/db";
+import { createPlanDeliveryLink } from "@/test/delivery-link";
 
 import type { DateString } from "@/utils/business-calendar";
 
@@ -81,9 +82,8 @@ describe.skipIf(!testDatabaseUrl)("entrega del plan y cron diario (DECISIONS A19
       paidAt,
       pinHash,
     );
-    const deliveryUrl = (sendPaymentReceivedEmail.mock.calls.at(-1)?.[0] as { deliveryUrl: string })
-      .deliveryUrl;
-    return { ...result, deliveryToken: tokenFrom(deliveryUrl, "/plan/entrega/") };
+    const deliveryToken = await createPlanDeliveryLink(result.servicePeriod.id, prisma, paidAt);
+    return { ...result, deliveryToken };
   }
 
   describe("registro de la entrega", () => {
@@ -185,7 +185,6 @@ describe.skipIf(!testDatabaseUrl)("entrega del plan y cron diario (DECISIONS A19
 
     it("dos botones del mismo mes al mismo tiempo registran una sola fecha", async () => {
       const { deliveryToken, servicePeriod } = await paidMonth();
-      const { createPlanDeliveryLink } = await import("./delivery-link");
       const other = await createPlanDeliveryLink(servicePeriod.id, prisma, paidAt);
       const at = new Date("2026-11-27T18:00:00Z");
       const results = await Promise.all([
@@ -195,12 +194,7 @@ describe.skipIf(!testDatabaseUrl)("entrega del plan y cron diario (DECISIONS A19
           prisma,
           at,
         ),
-        confirmDelivery(
-          { token: other.token, deliveredOn: "2026-11-26", weeks: 4 },
-          {},
-          prisma,
-          at,
-        ),
+        confirmDelivery({ token: other, deliveredOn: "2026-11-26", weeks: 4 }, {}, prisma, at),
       ]);
       expect(results.filter((r) => !r.alreadyRecorded)).toHaveLength(1);
       expect(new Set(results.map((r) => r.deliveredOn)).size).toBe(1);
