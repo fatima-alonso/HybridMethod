@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.14 |
+| **Versión** | 1.15 |
 | **Estado** | Actualizado para desarrollo |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 | **Tipo de sistema** | Landing page informativa y plataforma básica de contratación y pagos |
@@ -15,6 +15,7 @@
 | 1.4 | 2026-11-23 | Se incorporan las decisiones de `docs/DECISIONS.md` (A1–A8): verificación de correo obligatoria antes de contratar, confirmación de transferencias con enlace + PIN, eliminación de la acción de rechazo, mismo precio para el pago único y la suscripción, y expiración de enlaces definida. |
 | 1.5 | 2026-11-23 | RF-05: se define el formato permitido del número de WhatsApp (DECISIONS A11). |
 | 1.6 | 2026-11-23 | RF-04/RF-05: WhatsApp de cualquier país con selector de lada (México por defecto), validado por país y guardado en E.164 (DECISIONS A15, reemplaza a A11). |
+| 1.15 | 2026-12-22 | Fase 11 (DECISIONS B20, B21, A45): RF-26 envío del plan en PDF por correo desde el panel, con el PIN; RF-14, RF-25, RN-07, §1, §2, §3.3 y §10. |
 | 1.14 | 2026-12-21 | Fase 10 (DECISIONS B21, A44): RF-23 la entrega del plan lleva duración (1 a 12 semanas) y forma bloques, con corrección y retiro del más reciente; RF-25 "Pendientes de plan" según los bloques y ficha con los planes entregados; RN-07 y §10. |
 | 1.13 | 2026-12-19 | Fase 9 (DECISIONS B20, A43): RF-24 inicio de sesión de Ferro con código de un solo uso y PIN; RF-25 panel de clientes (pendientes de plan, activos, inactivos, búsqueda, ficha y registro de la entrega); RF-23 sin el recordatorio diario por cliente; §2 y §3.3: el panel solo para Ferro deja de estar fuera del alcance. |
 | 1.12 | 2026-12-11 | RF-14 y §11: el correo de bienvenida invita al grupo de WhatsApp de la comunidad HM cuando el enlace está configurado (DECISIONS A42). |
@@ -40,7 +41,7 @@ La landing page permitirá a los visitantes conocer la marca, consultar los prog
 
 El sistema registrará clientes, contratos, pagos y suscripciones, y enviará notificaciones automáticas al cliente y al entrenador.
 
-La comunicación posterior a la contratación y la entrega de los planes de entrenamiento se harán directamente por WhatsApp, fuera del sistema.
+La comunicación posterior a la contratación y la entrega de los planes de entrenamiento se harán directamente por WhatsApp, fuera del sistema. El entrenador también puede enviar el plan en PDF por correo desde su panel (RF-26).
 
 ### 1.3 Objetivos del producto
 - Presentar la marca y sus servicios de forma profesional.
@@ -74,7 +75,7 @@ La comunicación posterior a la contratación y la entrega de los planes de entr
 15. Cancelación de suscripciones y cambio de programa en el Stripe Customer Portal, con acceso por OTP.
 17. Registro informativo de la fecha de entrega y la duración de cada plan por parte del entrenador; los pendientes se ven en su panel.
 16. Acceso directo a WhatsApp para contactar al entrenador.
-18. Panel solo para el entrenador, con inicio de sesión sin contraseña (código de un solo uso a su correo y su PIN), para ver a sus clientes y registrar la entrega de los planes (RF-24, RF-25).
+18. Panel solo para el entrenador, con inicio de sesión sin contraseña (código de un solo uso a su correo y su PIN), para ver a sus clientes y registrar la entrega de los planes (RF-24, RF-25), y enviarles el plan en PDF por correo (RF-26).
 
 ### 2.2 Funcionalidades fuera del alcance
 El sistema no incluirá:
@@ -84,7 +85,7 @@ El sistema no incluirá:
 - Calendarios de entrenamiento.
 - Cuestionarios deportivos durante la contratación.
 - Aprobación manual de clientes.
-- Generación o entrega de archivos PDF con rutinas.
+- Generación o almacenamiento de archivos PDF con rutinas. El entrenador sube el PDF que él preparó y el sistema solo lo envía por correo (RF-26).
 - Automatización de la comunicación por WhatsApp.
 - Administración de entrenadores.
 - Gestión automatizada de reembolsos.
@@ -332,6 +333,7 @@ El sistema deberá enviar:
 - El código de verificación de correo.
 - La confirmación de compra.
 - El correo de bienvenida, con el aviso de que Ferro entregará el plan en 3 a 5 días hábiles y, si está configurado, el botón para unirse al grupo de WhatsApp de la comunidad HM (DECISIONS A42).
+- Su plan de entrenamiento en PDF, cuando el entrenador lo envía desde el panel (RF-26).
 - La confirmación de pago.
 - La confirmación de cancelación de la suscripción, al pedirla (con la fecha en que termina el servicio), y el aviso cuando la suscripción termina (DECISIONS A33).
 - Avisos sobre renovaciones y pagos fallidos.
@@ -420,8 +422,20 @@ En el panel, el entrenador ve a sus clientes sin depender del correo (DECISIONS 
 - **Filtros:** Pendientes de plan (con un mes pagado vigente y sin ningún plan, o cuyo último plan ya terminó o termina en 3 días hábiles o menos), Activos (mes pagado vigente; incluye a los pendientes), Inactivos (pagaron alguna vez y hoy no tienen un mes vigente) y Todos. Quien nunca pagó no aparece.
 - Búsqueda por nombre o correo mientras se escribe, sin botón de buscar (palabras a medias, sin importar acentos). Cada cliente muestra programa, modalidad, fin del mes pagado, cómo va su plan (días hábiles esperándolo o cuándo termina) y un botón de WhatsApp.
 - **Ficha del cliente:** contacto, planes entregados (fecha, duración y días que cubre cada uno), estado de la suscripción, meses pagados (numerados seguidos aunque cada pago único o transferencia sea otra contratación; la cuenta vuelve a 1 si el cliente cambia de programa o regresa después de un mes o más sin mes pagado), pagos y contratos esperando pago.
-- Desde la ficha registra las entregas del plan, y corrige o quita la más reciente (RF-23).
+- Desde la ficha registra las entregas del plan, y corrige o quita la más reciente (RF-23). También envía el plan en PDF (RF-26).
 - Funciona en celular y en escritorio.
+
+### RF-26. Envío del plan en PDF
+Al registrar una entrega en la ficha, el entrenador puede enviarle el plan al cliente por correo (DECISIONS B20, B21, A45).
+
+- La casilla "Enviar el plan por correo" viene marcada. Pide el PDF (hasta 4 MB), un mensaje opcional y el PIN, aunque haya sesión. Sin la casilla solo se registra la entrega, sin PIN.
+- El cliente recibe un correo con las fechas del plan, el mensaje, el PDF adjunto y un botón para contactar al entrenador por WhatsApp.
+- Si el correo falla, la entrega queda registrada y la ficha avisa que el plan no se envió, con un botón para intentarlo de nuevo.
+- El sistema no guarda el PDF ni el mensaje. La ficha muestra la fecha y el nombre del último archivo enviado. "Reenviar plan" pide subirlo otra vez.
+- Solo se envía el plan de la entrega más reciente, y solo si tiene duración.
+- El archivo debe ser un PDF por su contenido, no solo por su nombre.
+- Con un PIN incorrecto no se registra ni se envía nada. Tras 5 seguidos, los envíos se bloquean 15 minutos; el resto del panel sigue funcionando.
+- Los envíos, los fallos y los PIN incorrectos quedan en la bitácora.
 
 ---
 
@@ -439,7 +453,7 @@ En el panel, el entrenador ve a sus clientes sin depender del correo (DECISIONS 
 
 **RN-06. Comunicación deportiva.** Ferro recopilará la información deportiva del cliente por WhatsApp después de la contratación.
 
-**RN-07. Entrega del entrenamiento.** Ferro preparará y enviará los planes de entrenamiento directamente por WhatsApp, de 3 a 5 días hábiles después del pago, y registrará en el sistema la fecha de entrega y la duración de cada plan como dato de referencia (RF-23).
+**RN-07. Entrega del entrenamiento.** Ferro preparará y enviará los planes de entrenamiento directamente por WhatsApp, o en PDF por correo desde su panel (RF-26), de 3 a 5 días hábiles después del pago, y registrará en el sistema la fecha de entrega y la duración de cada plan como dato de referencia (RF-23).
 
 **RN-08. Cambios de programa.** Los cambios de programa respetan el periodo ya pagado: con pago único o transferencia, al terminar su mes el cliente paga el siguiente con el nuevo programa; con suscripción, el cambio se hace en el portal y aplica en la siguiente renovación (RF-21).
 
@@ -573,6 +587,7 @@ El sistema deberá guardar información de:
 - Confirmaciones manuales de transferencia.
 - Verificaciones de correo electrónico.
 - Eventos de webhook.
+- Envíos del plan por correo: nombre del archivo, fecha y resultado. El PDF y el mensaje no se guardan (RF-26).
 - Registros de auditoría de operaciones sensibles.
 
 La estructura técnica y las relaciones se especifican en el SDD.
@@ -610,7 +625,7 @@ La primera versión se considerará funcional cuando:
 9. Las transferencias se puedan registrar como pendientes.
 10. Ferro pueda confirmar transferencias con el enlace privado, su PIN y una acción explícita.
 11. Los clientes reciban los correos de confirmación y bienvenida.
-12. Ferro pueda registrar la fecha de entrega y la duración de cada plan y vea en su panel los planes pendientes.
+12. Ferro pueda registrar la fecha de entrega y la duración de cada plan y vea en su panel los planes pendientes, y pueda enviar el plan en PDF por correo con su PIN.
 13. Solo Ferro pueda entrar a su panel, con un código de un solo uso a su correo y su PIN, y sin sesión no se muestre ningún dato de clientes.
 14. Ferro reciba notificaciones de nuevas contrataciones y renovaciones exitosas.
 15. Los datos se guarden correctamente.

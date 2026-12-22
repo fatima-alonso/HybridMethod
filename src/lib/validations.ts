@@ -4,6 +4,7 @@ import { PROGRAM_SLUGS } from "@/content/programs";
 import { isE164, isPhoneCountry, toE164, type CountryCode } from "@/lib/phone";
 import { isValidDateString, type DateString } from "@/utils/business-calendar";
 import { MAX_PLAN_WEEKS, MIN_PLAN_WEEKS } from "@/utils/plan-block";
+import { PLAN_MESSAGE_MAX_LENGTH } from "@/utils/plan-file";
 
 /**
  * Esquemas Zod compartidos entre cliente y servidor (SDD §9.5).
@@ -160,6 +161,7 @@ export const transferRegenerateSchema = z.object({
 
 // ─── Entrega del plan (Fase 4, DECISIONS A19) ───────────────────────────────
 
+const PLAN_MESSAGE_TOO_LONG = `El mensaje puede tener hasta ${PLAN_MESSAGE_MAX_LENGTH} caracteres.`;
 const WEEKS_MESSAGE = `La duración va de ${MIN_PLAN_WEEKS} a ${MAX_PLAN_WEEKS} semanas.`;
 
 /** Lo que Ferro escribe de un bloque: día de entrega y duración (Fase 10, DECISIONS A44). */
@@ -201,6 +203,25 @@ export const panelDeliverySchema = z.object({
   customerId: z.uuid({ error: "Falta el cliente." }),
   latestBlockId: z.uuid({ error: "Vuelve a cargar la ficha." }).nullable(),
   ...planBlockFields,
+});
+
+/** Lo que acompaña al PDF al enviar un plan (Fase 11, DECISIONS A45). */
+const planEmailFields = {
+  message: z
+    .string({ error: "Revisa el mensaje." })
+    .transform((value) => value.replace(/\r\n?/g, "\n").trim())
+    .pipe(z.string().max(PLAN_MESSAGE_MAX_LENGTH, PLAN_MESSAGE_TOO_LONG))
+    .transform((value) => value || null),
+  pin: approvalPinSchema,
+};
+
+/** `POST /api/panel/deliveries/email`: registrar un bloque y enviar su PDF. */
+export const panelDeliveryEmailSchema = panelDeliverySchema.extend(planEmailFields);
+
+/** `POST /api/panel/deliveries/resend`: enviar (otra vez) el PDF del bloque más reciente. */
+export const panelDeliveryResendSchema = z.object({
+  blockId: z.uuid({ error: "Falta el bloque." }),
+  ...planEmailFields,
 });
 
 /** `POST /api/panel/deliveries/correct`. */

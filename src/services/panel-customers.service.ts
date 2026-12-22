@@ -26,6 +26,7 @@ import {
   type DeliveryDateRange,
   type PlanBlockSummary,
 } from "./delivery.service";
+import { planEmailStatus, type PlanEmailStatus } from "./plan-email.service";
 
 /**
  * Clientes en el panel de Ferro (Fase 9, DECISIONS B20 c, A43, A44, SDD §7.9). Solo lectura: lo
@@ -211,6 +212,8 @@ export type PanelPlanBlock = PlanBlockSummary & {
   monthNumber: number;
   /** En curso, por empezar (entrega adelantada) o terminado; `null` si falta la duración. */
   phase: "current" | "upcoming" | "ended" | null;
+  /** Envíos del plan por correo (Fase 11). */
+  email: PlanEmailStatus;
   /** Solo en el más reciente, el único que se corrige o se quita. */
   correction: PanelDeliveryForm | null;
 };
@@ -279,6 +282,7 @@ export async function getPanelCustomer(
           servicePeriod: {
             select: { contract: { select: { reference: true } } },
           },
+          emails: { orderBy: { createdAt: "desc" } },
         },
       },
       contracts: {
@@ -326,6 +330,7 @@ export async function getPanelCustomer(
           : summary.startsOn > today
             ? "upcoming"
             : "current",
+      email: planEmailStatus(block.emails),
       correction: index === 0 ? deliveryFormAfter(summaries[1]) : null,
     };
   });

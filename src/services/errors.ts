@@ -205,6 +205,22 @@ export class StalePlanBlockError extends ServiceError {
   }
 }
 
+// ─── Envío del plan en PDF (Fase 11, DECISIONS A45) ─────────────────────────
+
+/** Demasiados PIN incorrectos: los envíos se bloquean un rato; el resto del panel sigue. */
+export class PlanPinLockedError extends ServiceError {
+  constructor(public readonly retryAfterSeconds: number) {
+    super("Los envíos de planes están bloqueados por PIN incorrectos.", "pin_locked");
+  }
+}
+
+/** A una entrega anterior a la Fase 10 le falta la duración: el correo no tendría sus fechas. */
+export class PlanBlockWithoutDurationError extends ServiceError {
+  constructor() {
+    super("El bloque no tiene duración.", "missing_duration");
+  }
+}
+
 /**
  * La sesión de Checkout del pendiente ya se pagó (o el pago asíncrono sigue en proceso) y Stripe
  * todavía no avisa: no se abre otra para no cobrar dos veces.

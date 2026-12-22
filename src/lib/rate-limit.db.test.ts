@@ -2,7 +2,13 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createTestPrisma, testDatabaseUrl, truncateAll } from "@/test/db";
 
-import { consumeRateLimit, purgeRateLimitBuckets, rateLimitKey } from "./rate-limit";
+import {
+  clearAttempts,
+  consumeRateLimit,
+  purgeRateLimitBuckets,
+  rateLimitKey,
+  reserveAttempt,
+} from "./rate-limit";
 
 describe.skipIf(!testDatabaseUrl)("rate limit en PostgreSQL (DECISIONS A16)", () => {
   const prisma = testDatabaseUrl ? createTestPrisma() : (undefined as never);
@@ -55,5 +61,30 @@ describe.skipIf(!testDatabaseUrl)("rate limit en PostgreSQL (DECISIONS A16)", ()
     await consumeRateLimit(rule, "b", prisma, at(2 * 24 * 3600_000));
     expect(await purgeRateLimitBuckets(24 * 3600_000, prisma, at(2 * 24 * 3600_000))).toBe(1);
     expect(await prisma.rateLimitBucket.count()).toBe(1);
+  });
+
+  describe("bloqueo temporal por intentos (DECISIONS A45)", () => {
+    const attempt = (ms: number) => reserveAttempt(rule, "ferro", prisma, at(ms));
+
+    it("bloquea desde el último intento; insistir no alarga el bloqueo y después se abre solo", async () => {
+      expect(await attempt(0)).toEqual({ allowed: true, remaining: 2 });
+      expect(await attempt(50_000)).toEqual({ allowed: true, remaining: 1 });
+      expect(await attempt(100_000)).toEqual({ allowed: true, remaining: 0 });
+      expect(await attempt(110_000)).toEqual({ allowed: false, retryAfterSeconds: 50 });
+      expect(await attempt(159_000)).toEqual({ allowed: false, retryAfterSeconds: 1 });
+      expect(await attempt(160_000)).toEqual({ allowed: true, remaining: 2 });
+    });
+
+    it("un intento correcto borra la cuenta", async () => {
+      await attempt(0);
+      await attempt(0);
+      await clearAttempts(rule, "ferro", prisma);
+      expect(await attempt(0)).toEqual({ allowed: true, remaining: 2 });
+    });
+
+    it("con solicitudes simultáneas nunca pasan más del límite", async () => {
+      const results = await Promise.all(Array.from({ length: 10 }, () => attempt(0)));
+      expect(results.filter((r) => r.allowed)).toHaveLength(3);
+    });
   });
 });

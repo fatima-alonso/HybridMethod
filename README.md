@@ -398,7 +398,7 @@ se ven en el panel (DECISIONS A43). En Vercel lo llama Vercel Cron (`vercel.json
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/daily
 ```
 
-## Panel de Ferro (Fases 9 y 10)
+## Panel de Ferro (Fases 9 a 11)
 
 `/panel` es solo para Ferro (DECISIONS B20, A43). Entra con su correo (`PANEL_LOGIN_EMAIL`), un código de un
 solo uso que le llega ahí y su PIN (`FERRO_APPROVAL_PIN_HASH`); la sesión dura 14 días en su dispositivo.
@@ -406,6 +406,10 @@ Clientes muestra los filtros Pendientes de plan, Activos, Inactivos y Todos, con
 contacto, los planes entregados, los meses pagados, los pagos y la suscripción, y desde ahí se registran, corrigen
 y quitan las entregas del plan. Un cliente activo está pendiente de plan si no tiene ninguno, si el último ya
 terminó o si termina en 3 días hábiles o menos (DECISIONS A44).
+
+Al registrar una entrega también puede enviarle el plan al cliente en PDF (hasta 4 MB), con su PIN. El PDF no se
+guarda. Si el correo falla, la entrega queda registrada y la ficha ofrece "Intentar de nuevo"; con 5 PIN incorrectos
+seguidos se bloquean los envíos 15 minutos (DECISIONS A45).
 
 En local, con `PANEL_LOGIN_EMAIL` y `FERRO_APPROVAL_PIN_HASH` en `.env.local` y sin `RESEND_API_KEY`, el código
 aparece en la consola de `npm run dev` ("Tu código: …"). Sin `PANEL_LOGIN_EMAIL` nadie puede entrar.

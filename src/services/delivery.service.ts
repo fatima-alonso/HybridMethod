@@ -22,7 +22,8 @@ import { isWellFormedToken } from "./transfer-approval.service";
 /**
  * Entregas del plan por bloques (RF-23, RN-07, SDD §7.8, DECISIONS A19, A44). Cada entrega es un
  * PlanBlock: día de entrega, duración en semanas y los días que cubre. Es un dato de referencia:
- * no cambia estados, periodos ni cobros, y no envía correos. Sin PIN.
+ * no cambia estados, periodos ni cobros, y no envía correos (el envío del PDF está en
+ * `plan-email.service`). Sin PIN.
  *
  * - `getDeliveryView`: lo que muestra `GET /plan/entrega/[token]`. Solo lectura (los filtros de
  *   correo abren los enlaces solos; si el GET registrara algo, quedaría la fecha equivocada).
@@ -221,12 +222,14 @@ export async function confirmDelivery(
 /**
  * Registra una entrega desde la ficha del cliente. `latestBlockId` es el bloque más reciente que
  * veía Ferro: si ya hay otro (doble clic, otra pestaña, el botón del correo), no registra nada.
+ * `onRecorded` corre en la misma transacción (lo usa el envío del plan).
  */
 export async function recordDeliveryFromPanel(
   input: DeliveryInput & { customerId: string; latestBlockId: string | null },
   context: RequestContext = {},
   db = getPrisma(),
   now: Date = new Date(),
+  onRecorded?: (block: PlanBlock, tx: Prisma.TransactionClient) => Promise<void>,
 ): Promise<PlanBlockSummary> {
   return db.$transaction(async (tx) => {
     const blocks = await lockCustomerBlocks(input.customerId, tx);
@@ -247,6 +250,7 @@ export async function recordDeliveryFromPanel(
       tx,
       now,
     );
+    await onRecorded?.(block, tx);
     return summarizePlanBlock(block);
   });
 }
@@ -339,7 +343,7 @@ async function lockCustomerBlocks(
 }
 
 /** Ejecuta `change` si el bloque sigue siendo el más reciente de su cliente. */
-async function withLatestBlock<T>(
+export async function withLatestBlock<T>(
   blockId: string,
   db: ReturnType<typeof getPrisma>,
   change: (
