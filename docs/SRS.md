@@ -458,7 +458,7 @@ El cliente registra los resultados de sus pruebas en la página, con un enlace p
 - Puede agregar un comentario opcional (hasta 500 caracteres). El formulario le pide no incluir información médica.
 - Después de enviarlos ve sus resultados y puede corregirlos hasta que recibe su plan.
 - El entrenador recibe un correo con la tabla de resultados, el comentario, un botón a la ficha y otro al WhatsApp del cliente. Si el cliente corrige, el correo dice qué cambió.
-- El entrenador crea el enlace desde la ficha de un cliente con un mes pagado vigente. El enlace vence a los 30 días y se puede crear otro, que abre las mismas pruebas.
+- El entrenador crea el enlace desde la ficha de un cliente con un mes pagado vigente. El enlace vence a los 30 días y se puede crear otro, que abre las mismas pruebas. También puede cancelarlo: deja de funcionar, sin borrar lo que el cliente guardó o envió.
 - Un enlace inválido o vencido no muestra ningún dato. La página nunca muestra el correo ni el WhatsApp del cliente, y no se indexa.
 
 ---

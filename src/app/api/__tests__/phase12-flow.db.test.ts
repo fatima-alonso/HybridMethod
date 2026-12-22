@@ -24,6 +24,7 @@ vi.mock("@/services/email.service", async (importOriginal) => ({
 }));
 
 const linkRoute = await import("../panel/initial-tests/link/route");
+const cancelRoute = await import("../panel/initial-tests/cancel/route");
 const saveRoute = await import("../initial-tests/save/route");
 const submitRoute = await import("../initial-tests/submit/route");
 
@@ -323,6 +324,28 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 12 (pruebas iniciales) con Pos
       expect(response).toMatchObject({ status: 404, body: { error: "link_unavailable" } });
     }
     expect(await getInitialTestsView(token, prisma)).toEqual({ state: "expired" });
+  });
+
+  it("cancelar desactiva todos los enlaces y conserva el avance para el siguiente", async () => {
+    const tokens = [await newToken(), await newToken()];
+    await send(saveRoute, tokens[0]!, { results: { run5kTime: "25:30" } });
+    expect(await post(cancelRoute, { customerId })).toMatchObject({ status: 401 });
+    expect((await tests()).open).toBe(true);
+
+    const cancel = () => post(cancelRoute, { customerId }, { cookie: `hm_panel=${cookie}` });
+    expect(await cancel()).toMatchObject({ status: 200 });
+    for (const token of tokens) {
+      expect(await getInitialTestsView(token, prisma)).toEqual({ state: "expired" });
+      expect((await send(submitRoute, token)).status).toBe(404);
+    }
+    expect(await tests()).toEqual({ open: false, pending: null, results: [] });
+    // Repetirlo no hace nada más.
+    expect(await cancel()).toMatchObject({ status: 200 });
+    expect(await prisma.auditLog.count({ where: { action: "tests.links_cancelled" } })).toBe(1);
+
+    expect(await getInitialTestsView(await newToken(), prisma)).toMatchObject({
+      form: { input: { run5kTime: "25:30" } },
+    });
   });
 
   it("limita los envíos por enlace y las solicitudes por IP", async () => {

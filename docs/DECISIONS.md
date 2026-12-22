@@ -1115,6 +1115,10 @@ corrección le avisa a Ferro qué cambió. Los campos de cada programa están en
 - **Enlace de varios usos.** Es una excepción a "un solo uso": con el mismo se guarda avance, se envía y se corrige. Vence a
   los **30 días** (`INITIAL_TEST_LINK_TTL_DAYS`). Se guarda solo el hash, así que "Crear otro enlace" genera uno nuevo que
   abre las mismas pruebas; los anteriores siguen sirviendo hasta que vencen.
+- **Cancelar el enlace (pedido por Fátima, 2026-12-22):** "Cancelar enlace", con confirmación, desactiva todos los enlaces
+  vigentes del cliente y quita el aviso "Esperando las pruebas". No borra el avance ni lo enviado; otro enlace abre las
+  mismas pruebas. "Cerrar" solo quita el recuadro del enlace recién creado, que sigue funcionando. El aviso también se
+  quita cuando el enlace vence.
 - **"Hasta que reciba su plan":** hasta que haya una entrega sin quitar, registrada después de pedir las pruebas y con fecha
   de ese día o posterior. Si Ferro la quita, se puede corregir otra vez. Pedirlas después del plan crea unas nuevas.
 - **HM COMPLETE también pide la fecha de los 5 km:** sin ella no se puede comprobar el máximo de 2 semanas.

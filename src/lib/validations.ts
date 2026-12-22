@@ -240,8 +240,8 @@ export const panelDeliveryRemoveSchema = z.object({
   blockId: z.uuid({ error: "Falta el bloque." }),
 });
 
-/** `POST /api/panel/initial-tests/link` (Fase 12, DECISIONS A47). */
-export const panelInitialTestsLinkSchema = z.object({
+/** `POST /api/panel/initial-tests/link` y `/cancel` (Fase 12, DECISIONS A47). */
+export const panelInitialTestsSchema = z.object({
   customerId: z.uuid({ error: "Falta el cliente." }),
 });
 

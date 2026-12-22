@@ -141,6 +141,40 @@ export async function requestInitialTests(
   return { url: `${getConfig().APP_URL}/pruebas/${token}`, programName, expiresAt };
 }
 
+/**
+ * "Cancelar enlace": todos los enlaces vigentes del cliente dejan de servir desde este momento. No
+ * borra el avance ni lo enviado: si después se crea otro enlace, abre las mismas pruebas.
+ */
+export async function cancelInitialTestLinks(
+  input: { customerId: string },
+  context: RequestContext = {},
+  db = getPrisma(),
+  now: Date = new Date(),
+): Promise<void> {
+  await db.$transaction(async (tx) => {
+    await lockCustomer(input.customerId, tx);
+    const customer = await tx.customer.findUnique({ where: { id: input.customerId } });
+    if (!customer) throw new NotFoundError("Customer", input.customerId);
+    const { count } = await tx.initialTestLink.updateMany({
+      where: { initialTest: { customerId: customer.id }, expiresAt: { gt: now } },
+      data: { expiresAt: now },
+    });
+    if (count === 0) return;
+    await recordAudit(
+      {
+        action: "tests.links_cancelled",
+        actor: "ferro",
+        entityType: "Customer",
+        entityId: customer.id,
+        ip: context.ip,
+        userAgent: context.userAgent,
+        metadata: { links: count },
+      },
+      tx,
+    );
+  });
+}
+
 // ─── Página del cliente ─────────────────────────────────────────────────────
 
 /** Lo que recibe el navegador del cliente: nada de su correo, WhatsApp ni pagos. */
@@ -228,7 +262,8 @@ async function withEditableTests<T>(
   return db.$transaction(async (tx) => {
     await lockCustomer(found.initialTest.customerId, tx);
     // Se vuelve a leer con el cliente bloqueado: pudo cambiar mientras se esperaba.
-    const link = (await findLink(token, tx))!;
+    const link = await findLink(token, tx);
+    if (!link || link.expiresAt.getTime() <= now.getTime()) throw new TestsLinkUnavailableError();
     if (planReceivedAfter(link.initialTest, link.initialTest.customer.planBlocks)) {
       throw new InitialTestsClosedError("plan_delivered");
     }
@@ -369,23 +404,27 @@ export type PanelTestResult = {
 };
 
 export type PanelInitialTests = {
-  /** Pruebas del programa vigente que el cliente todavía no envía. */
+  /** Pruebas del programa vigente que el cliente todavía no envía y para las que tiene enlace. */
   pending: { programName: string; requestedAt: Date; hasProgress: boolean } | null;
-  /** Hay unas pruebas del programa vigente que un enlace nuevo volvería a abrir. */
+  /** El cliente tiene un enlace vigente para llenar o corregir las del programa vigente. */
   open: boolean;
   /** Enviadas, de la más reciente a la más antigua. */
   results: PanelTestResult[];
 };
 
 export function summarizeInitialTests(
-  tests: ReadonlyArray<InitialTest & { program: { name: string } }>,
+  tests: ReadonlyArray<
+    InitialTest & { program: { name: string }; links: ReadonlyArray<{ expiresAt: Date }> }
+  >,
   liveBlocks: ReadonlyArray<Pick<PlanBlock, "recordedAt" | "deliveredOn">>,
   currentProgramId: string | null,
+  now: Date,
 ): PanelInitialTests {
   const latest = [...tests]
     .filter((test) => test.programId === currentProgramId)
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
-  const open = latest && !planReceivedAfter(latest, liveBlocks) ? latest : null;
+  const hasLink = latest?.links.some((link) => link.expiresAt.getTime() > now.getTime());
+  const open = latest && hasLink && !planReceivedAfter(latest, liveBlocks) ? latest : null;
   return {
     pending:
       open && !open.submittedAt
