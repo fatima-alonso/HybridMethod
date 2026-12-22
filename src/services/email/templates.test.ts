@@ -6,6 +6,7 @@ import {
   paymentNotCompletedEmail,
   paymentReceivedEmail,
   panelLoginCodeEmail,
+  planDeliveryEmail,
   purchaseConfirmationEmail,
   transferConfirmedEmail,
   transferPendingEmail,
@@ -237,5 +238,35 @@ describe("plantillas de correo (SDD §6.2)", () => {
     expect(email.text).toContain("Pago en Stripe: pi_123");
     expect(email.text).toContain("No se abrió otro mes");
     expect(email.html).not.toContain("<img");
+  });
+
+  it("Plan Delivery trae las fechas, el mensaje escapado y el botón de WhatsApp (Fase 11)", () => {
+    const input = {
+      customerName: evil,
+      programName: "HM RUN",
+      startsOn: "22 de diciembre de 2026",
+      endsOn: "18 de enero de 2027",
+      weeks: 4,
+      message: "Empieza suave.\n<b>Descansa</b> el domingo.",
+      fileName: "Plan <Ana>.pdf",
+      whatsappUrl: "https://wa.me/5215512345678?text=Hola",
+    };
+    const email = planDeliveryEmail(input);
+    expect(email.subject).toContain("Tu plan de HM RUN");
+    for (const part of ["Del 22 de diciembre de 2026 al 18 de enero de 2027", "4 semanas"]) {
+      expect(email.html).toContain(part);
+      expect(email.text).toContain(part);
+    }
+    expect(email.html).toContain("Empieza suave.<br>&lt;b&gt;Descansa&lt;/b&gt; el domingo.");
+    expect(email.html).toContain("Plan &lt;Ana&gt;.pdf");
+    expect(email.html).toContain("Contactar a Ferro por WhatsApp");
+    expect(email.html).not.toContain("<img");
+
+    const bare = planDeliveryEmail({ ...input, weeks: 1, message: null, whatsappUrl: null });
+    expect(bare.text).toContain("1 semana\n");
+    for (const part of ["Mensaje de Ferro", "WhatsApp"]) {
+      expect(bare.html).not.toContain(part);
+      expect(bare.text).not.toContain(part);
+    }
   });
 });

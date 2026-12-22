@@ -237,11 +237,29 @@ model PlanBlock {
   customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
   program       Program       @relation(fields: [programId], references: [id], onDelete: Restrict)
   servicePeriod ServicePeriod @relation(fields: [servicePeriodId], references: [id], onDelete: Restrict)
+  emails        PlanEmail[]
 
   @@index([customerId, deliveredOn])
   @@index([programId])
   @@index([servicePeriodId])
   @@map("plan_blocks")
+}
+
+/// Un intento de enviar el plan en PDF por correo (Fase 11, DECISIONS A45). Se crea antes de enviar:
+/// si no tiene `sentAt` ni `failedAt`, no se supo el resultado. No guarda el PDF ni el mensaje.
+model PlanEmail {
+  id          String    @id @default(uuid()) @db.Uuid
+  planBlockId String    @db.Uuid
+  /// Nombre del archivo que recibió (o iba a recibir) el cliente.
+  fileName    String
+  sentAt      DateTime?
+  failedAt    DateTime?
+  createdAt   DateTime  @default(now())
+
+  planBlock PlanBlock @relation(fields: [planBlockId], references: [id], onDelete: Restrict)
+
+  @@index([planBlockId, createdAt])
+  @@map("plan_emails")
 }
 
 /// Copia local del estado de la suscripción en Stripe (sincronizada por webhooks).

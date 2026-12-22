@@ -133,6 +133,11 @@ Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155`
       versión anterior, así que durante esos minutos una confirmación de pago puede fallar (Stripe la reintenta sola; una
       transferencia se vuelve a confirmar). Si el build falla, no se puede volver a la versión anterior sin restaurar las
       columnas: se corrige y se publica de nuevo.
+- [ ] **Envío del plan (Fase 11)**: en la ficha de un cliente de prueba con un correo tuyo, registrar una entrega con un PDF
+      real y un mensaje; revisar el correo (fechas, mensaje, adjunto que abre bien, botón de WhatsApp) y la fecha y el
+      archivo en la ficha; "Reenviar plan"; un PIN incorrecto (no se envía nada). En celular y en escritorio. Incluir un
+      PDF de casi 4 MB.
+- [ ] **Publicar la Fase 11**: su migración solo agrega una tabla; la versión anterior sigue funcionando mientras se publica.
 - [ ] Página 404 (`/no-existe`), privacidad y condiciones se ven bien en el celular.
 - [ ] Vista previa del enlace en WhatsApp (pegar `https://staging.<dominio>` en un chat): sale la imagen y el título.
 

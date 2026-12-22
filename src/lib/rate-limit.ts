@@ -57,6 +57,48 @@ export async function consumeRateLimit(
   };
 }
 
+/**
+ * Bloqueo temporal por intentos fallidos (p. ej. el PIN al enviar un plan, DECISIONS A45). Cuenta un
+ * intento ANTES de comprobarlo, de forma atómica: con solicitudes simultáneas nunca se prueban más
+ * de `rule.limit`. Al llegar al límite, bloquea `rule.windowMs` desde el último intento; los que
+ * llegan durante el bloqueo no lo alargan. Si el intento es correcto, `clearAttempts` lo borra.
+ */
+export async function reserveAttempt(
+  rule: RateLimitRule,
+  identifier: string,
+  db: Db = getPrisma(),
+  now: Date = new Date(),
+): Promise<{ allowed: true; remaining: number } | Extract<RateLimitResult, { allowed: false }>> {
+  const key = rateLimitKey(rule.scope, identifier);
+  const expiredBefore = new Date(now.getTime() - rule.windowMs);
+  const rows = await db.$queryRaw<Array<{ count: number }>>`
+    INSERT INTO "rate_limit_buckets" ("key", "count", "windowStart")
+    VALUES (${key}, 1, ${now})
+    ON CONFLICT ("key") DO UPDATE SET
+      "count" = CASE WHEN "rate_limit_buckets"."windowStart" <= ${expiredBefore}
+                     THEN 1 ELSE "rate_limit_buckets"."count" + 1 END,
+      "windowStart" = ${now}
+    WHERE "rate_limit_buckets"."windowStart" <= ${expiredBefore}
+       OR "rate_limit_buckets"."count" < ${rule.limit}
+    RETURNING "count"`;
+  if (rows[0]) return { allowed: true, remaining: rule.limit - rows[0].count };
+  const bucket = await db.rateLimitBucket.findUnique({ where: { key } });
+  const until = (bucket?.windowStart.getTime() ?? now.getTime()) + rule.windowMs;
+  return {
+    allowed: false,
+    retryAfterSeconds: Math.max(1, Math.ceil((until - now.getTime()) / 1000)),
+  };
+}
+
+/** Olvida los intentos contados por `reserveAttempt` (el último fue correcto). */
+export async function clearAttempts(
+  rule: RateLimitRule,
+  identifier: string,
+  db: Db = getPrisma(),
+): Promise<void> {
+  await db.rateLimitBucket.deleteMany({ where: { key: rateLimitKey(rule.scope, identifier) } });
+}
+
 /** Borra los contadores cuya ventana más larga ya terminó (para el cron diario, Fase 8). */
 export async function purgeRateLimitBuckets(
   olderThanMs: number = 24 * 60 * 60 * 1000,
@@ -69,7 +111,7 @@ export async function purgeRateLimitBuckets(
   return count;
 }
 
-/** Límites de las Fases 3 a 9 (DECISIONS A16, A23, A26, A43). */
+/** Límites de las Fases 3 a 11 (DECISIONS A16, A23, A26, A43, A45). */
 export const RATE_LIMITS = {
   /** Pedir código: por IP. */
   otpRequestIp: { scope: "otp-request:ip", limit: 20, windowMs: 60 * 60 * 1000 },
@@ -117,4 +159,8 @@ export const RATE_LIMITS = {
   panelLoginEmail: { scope: "panel-login:email", limit: 10, windowMs: 15 * 60 * 1000 },
   /** Acciones dentro del panel con la sesión iniciada (p. ej. registrar una entrega): por IP. */
   panelActionIp: { scope: "panel-action:ip", limit: 120, windowMs: 15 * 60 * 1000 },
+  /** Enviar o reenviar un plan en PDF: por IP (Fase 11, DECISIONS A45). */
+  panelPlanEmailIp: { scope: "panel-plan-email:ip", limit: 40, windowMs: 15 * 60 * 1000 },
+  /** PIN incorrectos seguidos al enviar un plan, en total: con 5, envíos bloqueados 15 minutos. */
+  panelPlanEmailPin: { scope: "panel-plan-email:pin", limit: 5, windowMs: 15 * 60 * 1000 },
 } as const satisfies Record<string, RateLimitRule>;

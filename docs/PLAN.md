@@ -412,7 +412,7 @@ Ferro registra la duración de cada plan, desde el panel, y el sistema sabe cuá
   (checklist en `docs/LANZAMIENTO.md` §7) y publicar en un momento tranquilo, porque la migración quita columnas que usa
   la versión anterior.
 
-## Fase 11 — Envío del plan en PDF desde el panel ⬜
+## Fase 11 — Envío del plan en PDF desde el panel ✅ (RF-14, RF-25, RF-26, RN-07)
 Ferro sube el plan en la ficha del cliente y el cliente lo recibe por correo.
 - **Panel:** al registrar la entrega, casilla "Enviar el plan por correo" (marcada por defecto), PDF de hasta 4 MB y
   mensaje opcional. Pide el PIN de Ferro aunque haya sesión (DECISIONS B20 b). Sin la casilla, solo se registra la entrega.
@@ -424,6 +424,10 @@ Ferro sube el plan en la ficha del cliente y el cliente lo recibe por correo.
 - **Alcance:** se actualiza "Fuera de alcance" del CLAUDE.md y el SRS (hoy excluye "PDFs de rutinas") y el aviso de
   privacidad (el plan se envía por correo a través de Resend).
 - **Pruebas:** con y sin PDF, sin sesión, PIN incorrecto, archivo no válido o grande, reenvío, correo que falla y la plantilla.
+- **Hecho (2026-12-22, DECISIONS A45):** todo lo anterior. Si el correo falla, la entrega queda registrada y la ficha avisa,
+  con "Intentar de nuevo". Con 5 PIN incorrectos seguidos se bloquean los envíos 15 minutos y el resto del panel sigue. La
+  migración `20261222120000_plan_emails` solo agrega una tabla. **Antes de publicar:** probar en staging con un PDF real
+  (checklist en `docs/LANZAMIENTO.md` §7).
 
 ## Fase 12 — Formulario de pruebas iniciales ⬜ (requisitos nuevos en el SRS)
 El cliente registra sus resultados en la página; Ferro los ve en el panel y recibe un aviso por correo.

@@ -32,6 +32,10 @@ export type ApiErrorCode =
   | "active_period"
   | "invalid_date"
   | "stale_block"
+  | "missing_duration"
+  | "invalid_file"
+  | "file_too_large"
+  | "pin_locked"
   | "service_unavailable"
   | "payments_unavailable"
   | "invalid_signature"
@@ -110,6 +114,14 @@ export async function parseJsonBody<S extends z.ZodType>(
   } catch {
     return { ok: false, response: jsonError(400, "invalid_input", "El cuerpo no es JSON válido.") };
   }
+  return validateBody(raw, schema);
+}
+
+/** Valida datos ya leídos con Zod; si no pasan, `400 invalid_input` con los errores por campo. */
+export function validateBody<S extends z.ZodType>(
+  raw: unknown,
+  schema: S,
+): ParsedBody<z.output<S>> {
   const result = schema.safeParse(raw);
   if (!result.success) {
     const fields: Record<string, string> = {};

@@ -8,6 +8,7 @@ import {
   paymentNotCompletedEmail,
   paymentReceivedEmail,
   panelLoginCodeEmail,
+  planDeliveryEmail,
   purchaseConfirmationEmail,
   renewalSuccessfulEmail,
   subscriptionCancellationRevertedEmail,
@@ -27,6 +28,7 @@ import {
   type PaymentFailedEmailInput,
   type PaymentNotCompletedEmailInput,
   type PaymentReceivedEmailInput,
+  type PlanDeliveryEmailInput,
   type PurchaseConfirmationEmailInput,
   type RenewalSuccessfulEmailInput,
   type SubscriptionCancellationRevertedEmailInput,
@@ -59,7 +61,8 @@ export class EmailDeliveryError extends Error {
   }
 }
 
-export type EmailMessage = EmailContent & { to: string };
+export type EmailAttachment = { filename: string; content: Uint8Array; contentType: string };
+export type EmailMessage = EmailContent & { to: string; attachments?: EmailAttachment[] };
 export type EmailResult = { mode: "resend"; id: string } | { mode: "console" };
 
 export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
@@ -68,8 +71,11 @@ export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
 
   if (!resend) {
     if (config.environment !== "test") {
+      const attached = (message.attachments ?? [])
+        .map((file) => `\n[email:dev] Adjunto: ${file.filename} (${file.content.length} bytes)`)
+        .join("");
       console.info(
-        `[email:dev] Para: ${message.to}\n[email:dev] Asunto: ${message.subject}\n${message.text}\n[email:dev] ──`,
+        `[email:dev] Para: ${message.to}\n[email:dev] Asunto: ${message.subject}${attached}\n${message.text}\n[email:dev] ──`,
       );
     }
     return { mode: "console" };
@@ -81,6 +87,7 @@ export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
     subject: message.subject,
     html: message.html,
     text: message.text,
+    attachments: message.attachments,
   });
   if (error || !data) {
     // Solo el tipo de error: el mensaje de Resend podría incluir datos del destinatario.
@@ -135,6 +142,17 @@ export function sendWelcomeEmail(input: WelcomeEmailInput & { to: string }): Pro
 /** Payment Received (Ferro): pago registrado, incluida una transferencia confirmada (RF-13). */
 export function sendPaymentReceivedEmail(input: PaymentReceivedEmailInput): Promise<EmailResult> {
   return sendEmail({ to: ferroEmail(), ...paymentReceivedEmail(input) });
+}
+
+/** Plan Delivery (cliente): el plan en PDF que Ferro envía desde el panel (RF-26). */
+export function sendPlanDeliveryEmail(
+  input: PlanDeliveryEmailInput & { to: string; pdf: Uint8Array },
+): Promise<EmailResult> {
+  return sendEmail({
+    to: input.to,
+    ...planDeliveryEmail(input),
+    attachments: [{ filename: input.fileName, content: input.pdf, contentType: "application/pdf" }],
+  });
 }
 
 /** Purchase Confirmation (cliente): pago con Stripe confirmado por el webhook (RF-07). */

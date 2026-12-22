@@ -3,9 +3,9 @@
 
 | | |
 |---|---|
-| **Versión** | 1.24 |
+| **Versión** | 1.25 |
 | **Estado** | Diseño técnico actualizado |
-| **Relacionado con** | SRS v1.14 |
+| **Relacionado con** | SRS v1.15 |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 
 ### Historial de cambios
@@ -20,6 +20,7 @@
 | 1.10 | 2026-11-25 | Fase 4, parte 2 (DECISIONS A25): §4 `contract-request`, `service-period`, `delivery` y `cron` services; §7.3 respuestas (`outcome`, 201/200, 409) y `pendingAction`; §7.8 festivos de la LFT, horario del cron y reintento de recordatorios. |
 | 1.9 | 2026-11-24 | Fase 4, confirmación de transferencias (DECISIONS A23): §4 `transfer-approval.service`; §7.6 conteo de intentos antes de comparar el PIN, respuestas y rate limits de la confirmación y la regeneración; §9.3 PIN de 6 a 12 dígitos solo con bcrypt. |
 | 1.20 | 2026-12-04 | Fase 7C, revisión de seguridad (DECISIONS A36): §4 `security-headers`; §9.5 encabezados de seguridad, CSP en Report-Only, rutas `POST` solo JSON, IP de los rate limits; §9.6 los códigos de verificación se borran un día después de vencer. |
+| 1.25 | 2026-12-22 | Fase 11, envío del plan en PDF (DECISIONS A45): §4 `plan-email.service`, `plan-file` y rutas `deliveries/email` y `deliveries/resend`; §5.3 entidad PlanEmail; §6.2 Plan Delivery; §7.9; §8.6; §9.5 excepción a "solo JSON"; §9.7 bloqueo temporal del PIN; §10; §12; §13. |
 | 1.24 | 2026-12-21 | Fase 10, bloques de plan (DECISIONS A44): §5.3 entidad PlanBlock (se retiran `planDeliveredOn`, `deliveryRecordedAt` y `lastReminderAt` de ServicePeriod); §7.8 y §7.9 entregas con duración, corrección y retiro; §8.6; §12. |
 | 1.23 | 2026-12-19 | Fase 9, panel de Ferro (DECISIONS A43): §4 grupo `(site)`, `panel`, `api/panel`, `proxy.ts`, `one-time-code`, `session`, `panel-auth` y `panel-customers` services, `session-cookie` y `panel-cookie`; §5.3 entidad AuthSession y `OTPVerification.purpose`; §7.8 el cron ya no envía recordatorios por cliente; §7.9 API del panel; §8.7; §9.1 `PANEL_LOGIN_EMAIL` (se quita `PLAN_DELIVERY_REMINDER_BUSINESS_DAYS`); §9.7 sesión del panel; §12.3. |
 | 1.22 | 2026-12-11 | Comunidad HM (DECISIONS A42): §6.2 Welcome Email con el botón del grupo de WhatsApp; §6.4 y §9.1 `WHATSAPP_COMMUNITY_URL`, opcional en cualquier entorno. |
@@ -172,7 +173,7 @@ the-hybrid-method/
 │   │       ├── transfers/
 │   │       ├── portal/
 │   │       ├── plan-delivery/
-│   │       ├── panel/            # login/request, login/confirm, logout, logout-all, deliveries, deliveries/correct, deliveries/remove (Fases 9 y 10)
+│   │       ├── panel/            # login/request, login/confirm, logout, logout-all, deliveries, deliveries/correct, deliveries/remove, deliveries/email, deliveries/resend (Fases 9 a 11)
 │   │       ├── cron/
 │   │       ├── verification/
 │   │       └── webhooks/
@@ -216,6 +217,7 @@ the-hybrid-method/
 │   │   ├── contract-request.service.ts
 │   │   ├── service-period.service.ts
 │   │   ├── delivery.service.ts
+│   │   ├── plan-email.service.ts     # envío del plan en PDF, con PIN (Fase 11)
 │   │   ├── cron.service.ts
 │   │   ├── one-time-code.service.ts  # códigos de un solo uso por propósito (Fase 9)
 │   │   ├── session.service.ts        # sesiones genéricas: crear, validar, cerrar (Fase 9)
@@ -249,6 +251,7 @@ Entidades principales:
 - Subscription
 - TransferApproval
 - PlanBlock
+- PlanEmail
 - PlanDeliveryLink
 - OTPVerification
 - AuthSession
@@ -274,6 +277,7 @@ Program  ──1:N──> ServicePeriod     (programa de ese mes; en suscripcion
 Customer ──1:N──> PlanBlock         (planes entregados, uno detrás de otro)
 Program  ──1:N──> PlanBlock
 ServicePeriod ──1:N──> PlanBlock    (mes pagado en que se entregó)
+PlanBlock ──1:N──> PlanEmail        (intentos de enviar su PDF)
 ServicePeriod ──1:N──> PlanDeliveryLink (el botón del correo de compra; antes de la Fase 9, uno por recordatorio)
 
 Subscription ──1:N──> Payment       (un Payment por cada factura pagada)
@@ -432,6 +436,20 @@ Un plan entregado y las semanas que cubre (Fase 10, DECISIONS A44). Solo referen
 
 Restricciones (CHECK): `weeks` de 1 a 12; `startsOn ≥ deliveredOn`; `endsOn` coincide con la duración. El bloque más reciente es el de mayor `deliveredOn` (y `recordedAt` si empatan) entre los no quitados. `services/delivery.service.ts` bloquea la fila del cliente (`FOR UPDATE`) antes de cada cambio, porque los bloques se encadenan.
 
+#### PlanEmail
+Un intento de enviar el plan en PDF por correo (Fase 11, DECISIONS A45). No guarda el PDF ni el mensaje.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| id | String / UUID | Identificador |
+| planBlockId | String (FK) | Entrega a la que corresponde |
+| fileName | String | Nombre del archivo que recibe el cliente |
+| sentAt | DateTime? | Cuándo lo aceptó Resend |
+| failedAt | DateTime? | Cuándo falló |
+| createdAt | DateTime | Cuándo se intentó (se crea antes de enviar) |
+
+Restricción (CHECK): no puede tener `sentAt` y `failedAt` a la vez. Sin ninguno de los dos, no se supo el resultado. La ficha muestra el último que salió y, si el intento más reciente no salió, el aviso.
+
 #### Subscription
 Guarda la información de las suscripciones recurrentes.
 
@@ -539,7 +557,7 @@ Registra las operaciones sensibles (confirmación de transferencias, intentos fa
 | Campo | Tipo | Descripción |
 |---|---|---|
 | id | String / UUID | Identificador |
-| action | String | Acción (`transfer.approved`, `transfer.pin_failed`, `transfer.link_regenerated`, `plan.delivered`, `plan.corrected`, `plan.removed`, `admin.login`, `admin.login_failed`, `admin.logout`, …) |
+| action | String | Acción (`transfer.approved`, `transfer.pin_failed`, `transfer.link_regenerated`, `plan.delivered`, `plan.corrected`, `plan.removed`, `plan.emailed`, `plan.email_failed`, `plan.pin_failed`, `admin.login`, `admin.login_failed`, `admin.logout`, …) |
 | actor | String | Quién la hizo (`ferro`, `customer:<id>`, `system`, `stripe`) |
 | entityType | String | Entidad afectada |
 | entityId | String | ID de la entidad |
@@ -600,7 +618,7 @@ Resend envía los correos electrónicos.
 | Verification Code | Cliente | Solicitud de verificación de correo |
 | Purchase Confirmation | Cliente | Pago inicial exitoso |
 | Welcome Email | Cliente | Activación del servicio (incluye "Ferro te entregará tu plan en 3 a 5 días hábiles" y, si `WHATSAPP_COMMUNITY_URL` está configurada, el botón "Unirme a la comunidad HM", DECISIONS A42) |
-| Plan Delivery Reminder | Entrenador | Cada día hábil, uno por cada mes sin fecha de entrega: "Está pendiente el plan de [cliente]", con su propio botón "Registrar entrega del plan" |
+| Plan Delivery | Cliente | Ferro envía o reenvía el plan desde el panel: fechas del bloque, mensaje, PDF adjunto y botón "Contactar a Ferro por WhatsApp" (Fase 11, DECISIONS A45) |
 | Transfer Pending | Entrenador | Nueva transferencia pendiente (incluye el enlace privado) |
 | Payment Received | Entrenador | Cada pago confirmado (pago único, transferencia, primer pago de suscripción): datos completos del cliente y de la compra, y botón "Registrar entrega del plan" |
 | Renewal Successful | Entrenador | Renovación exitosa: los mismos datos y su propio botón de entrega |
@@ -904,8 +922,8 @@ No cambia estados, periodos ni cobros, y no envía correos. Si el mes ya tenía 
 
 Los días hábiles (sin sábados, domingos ni los días de descanso obligatorio de la LFT, art. 74) están en `src/utils/business-calendar.ts`; el panel los usa para contar los días que un cliente lleva esperando su plan. `vercel.json` programa el cron a las 14:05 UTC (8:05 en Ciudad de México) (DECISIONS A25).
 
-### 7.9 Panel de Ferro (Fases 9 y 10, DECISIONS B20, A43, A44)
-Solo Ferro. Todas las respuestas llevan `Cache-Control: no-store`; `/panel` y `/api/panel` además `X-Robots-Tag: noindex, nofollow` y `Referrer-Policy: no-referrer` (`next.config.ts`). Todas las rutas `POST` exigen `application/json`.
+### 7.9 Panel de Ferro (Fases 9 a 11, DECISIONS B20, A43, A44, A45)
+Solo Ferro. Todas las respuestas llevan `Cache-Control: no-store`; `/panel` y `/api/panel` además `X-Robots-Tag: noindex, nofollow` y `Referrer-Policy: no-referrer` (`next.config.ts`). Las rutas `POST` exigen `application/json`, salvo las dos que envían un PDF (§9.5).
 
 **`POST /api/panel/login/request`** `{ "email": "…" }` → `200 { message }` para cualquier correo, también si el correo no se pudo enviar (queda en el log). Solo `PANEL_LOGIN_EMAIL` recibe un código (`OTPVerification.purpose = panel_login`, 10 minutos, 5 intentos). Rate limit: 10 por hora por IP; por correo, 1 cada 60 s y 5 por hora, contados igual para cualquier correo (`429`).
 
@@ -922,6 +940,12 @@ Solo Ferro. Todas las respuestas llevan `Cache-Control: no-store`; `/panel` y `/
 **`POST /api/panel/deliveries/remove`** (exige sesión) `{ "blockId" }` → marca `removedAt` en el bloque más reciente y escribe `plan.removed`.
 
 Las tres: sin PIN (solo guardan un dato de referencia); `404` si el cliente o el bloque no existe, `409 stale_block` si el bloque no es el más reciente, `422 invalid_date`. Rate limit compartido: 120 por IP cada 15 minutos.
+
+**`POST /api/panel/deliveries/email`** (exige sesión y PIN, Fase 11) → registra la entrega y envía su PDF. `multipart/form-data` con el encabezado `X-HM-Panel` y dos campos: `data` (JSON con lo de `/deliveries` más `message` y `pin`) y `file`. Orden: rate limit, sesión, tamaño declarado, datos, archivo (hasta 4 MB, `%PDF-` al inicio y `%%EOF` al final), PIN. Después, en una transacción, crea el PlanBlock y el PlanEmail; al terminar envía el correo y anota `sentAt` o `failedAt` con `plan.emailed` o `plan.email_failed`. `200` con el bloque y `emailed`: `false` si el correo falló (la entrega sí quedó).
+
+**`POST /api/panel/deliveries/resend`** (exige sesión y PIN, Fase 11) → igual, con `data` = `{ "blockId", "message", "pin" }`: envía el PDF del bloque más reciente, por primera vez o de nuevo. `200 { emailed: true }`, `502 email_failed` si no salió, `409 missing_duration` si al bloque le falta la duración.
+
+Las dos, además de los errores de las otras tres: `400`/`422 invalid_file`, `413 file_too_large`, `403 invalid_pin` con `remainingAttempts`, `429 pin_locked` con `retryAfterSeconds` (§9.7). Rate limit: 40 por IP cada 15 minutos.
 
 Sin una sesión válida (sin cookie, alterada, vencida o cerrada), toda ruta que la exige responde `401 session_required`, sin datos, y borra la cookie.
 
@@ -1069,6 +1093,8 @@ Botón del correo -> GET /plan/entrega/[token] (solo lectura) -> fecha (hoy por 
 POST /api/plan-delivery/confirm { token, deliveredOn, weeks } -> PlanBlock -> "Fecha de entrega del plan confirmada"
 
 También desde el panel: ficha del cliente -> "Registrar entrega" -> POST /api/panel/deliveries (§7.9).
+Con "Enviar el plan por correo" (Fase 11): PDF + mensaje + PIN -> POST /api/panel/deliveries/email
+  -> PlanBlock + PlanEmail -> correo al cliente -> si falla, la ficha avisa y ofrece "Intentar de nuevo".
 El cliente vuelve a "Pendientes de plan" cuando a su último bloque le quedan 3 días hábiles o menos (sin
 recordatorio por correo desde la Fase 9). Nada de esto cambia periodos ni cobros.
 ```
@@ -1166,7 +1192,7 @@ Los endpoints deben validar:
 Además (Fase 7C, DECISIONS A36):
 - **Encabezados en todas las rutas** (`src/lib/security-headers.ts`, `next.config.ts`): `Strict-Transport-Security` (dos años, sin `includeSubDomains`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` (los enlaces privados mantienen `no-referrer`), `Permissions-Policy` (sin cámara, micrófono ni ubicación; sin tocar `payment`, que usan Apple Pay y Google Pay del formulario de Stripe) y sin `X-Powered-By`.
 - **CSP**: permite el sitio, Stripe.js, el formulario de pago de Stripe y la hoja de estilos de Inter que ese formulario descarga de Google Fonts (`connect-src`), y prohíbe iframes de otros sitios (`frame-ancestors 'none'`). Va en modo `Report-Only` salvo con `CSP_MODE=enforce`, que la vuelve obligatoria (DECISIONS A37): primero en staging y, después de revisar ahí que la consola no muestra violaciones en los tres flujos de pago, en producción. Se aplica en el build.
-- **Todas las rutas `POST` exigen `application/json`** (también `/api/portal`, que no tiene body): junto con la cookie `SameSite=Lax`, impide que un formulario de otro sitio las llame (CSRF).
+- **Todas las rutas `POST` exigen `application/json`** (también `/api/portal`, que no tiene body): junto con la cookie `SameSite=Lax`, impide que un formulario de otro sitio las llame (CSRF). Excepción (Fase 11, DECISIONS A45): las dos rutas que envían el plan reciben `multipart/form-data`, porque en base64 un PDF de 4 MB no cabe en el límite de 4.5 MB de Vercel; exigen el encabezado `X-HM-Panel`, que tiene el mismo efecto (obliga a una verificación previa CORS).
 - **IP de los rate limits**: el primer valor de `x-forwarded-for`, que Vercel sobrescribe para que el cliente no pueda falsificarlo. Si la app se aloja en otro lugar, hay que revisar `getClientIp`.
 
 ### 9.6 Protección de datos
@@ -1179,7 +1205,8 @@ Se pide y guarda solo la información necesaria para prestar el servicio y proce
 - Cerrar sesión o cerrar todas las sesiones marca `revokedAt`: la cookie robada deja de servir al momento.
 - La autorización la hace cada página y cada ruta contra la BD; el `proxy.ts` solo redirige sin cookie (optimista). El layout del panel no lee la sesión (no se vuelve a ejecutar en cada navegación).
 - Las piezas genéricas (`one-time-code`, `session`, `session-cookie`) no saben nada de Ferro; un inicio de sesión de clientes (fuera de alcance) las reutilizaría con otro propósito y otro `subject`.
-- Confirmar una transferencia sigue pidiendo el PIN aunque haya sesión (B20 b); enviar un plan también lo pedirá (Fase 11).
+- Confirmar una transferencia sigue pidiendo el PIN aunque haya sesión (B20 b), y enviar un plan también (Fase 11, A45).
+- PIN al enviar un plan: cada intento se cuenta antes de comparar (`reserveAttempt`, en `rate_limit_buckets`). Con 5 incorrectos seguidos se bloquean los envíos 15 minutos desde el último; insistir no alarga el bloqueo y un PIN correcto borra la cuenta. Es una sola cuenta para todo el panel y no bloquea nada más.
 
 ---
 
@@ -1202,6 +1229,9 @@ Se pide y guarda solo la información necesaria para prestar el servicio y proce
 | Contrato ya activo | Evitar una nueva activación |
 | Entrega ya registrada | Mostrar la entrega registrada, sin cambios |
 | Bloque que ya no es el más reciente | `409 stale_block`; volver a cargar la ficha |
+| Falla el correo con el plan | La entrega queda registrada; la ficha avisa y ofrece "Intentar de nuevo" |
+| 5 PIN incorrectos al enviar un plan | `429 pin_locked`: envíos bloqueados 15 minutos; el resto del panel sigue |
+| PDF no válido o de más de 4 MB | Rechazar sin registrar la entrega ni gastar un intento de PIN |
 | Cliente con suscripción activa intenta contratar | `409 subscription_active`; ofrecer el portal |
 | Cliente con otro pendiente | `409 pending_contract_exists`; preguntar si continúa o cambia |
 | Cliente con un mes pagado que todavía no termina | `409 active_period` con la fecha en que termina (DECISIONS A28) |
@@ -1264,6 +1294,7 @@ El dominio se compra en GoDaddy (DECISIONS A17). Sus DNS se apuntan a Vercel y s
 - Periodos: un mes desde la fecha de pago, fin de mes en meses cortos, pago tardío con un mes vigente (`scheduled`).
 - Registro de la entrega: GET sin efectos, fecha por defecto hoy, fecha futura o anterior al pago rechazada, botón vencido, varios botones del mismo mes, doble registro sin cambios.
 - Bloques de plan: fin del bloque, entrega adelantada, día del aviso con fines de semana y festivos, corregir y quitar solo el más reciente, dos registros a la vez, y qué cliente está pendiente de plan.
+- Envío del plan: con y sin PDF, correo que falla, reenvío, envío sin confirmar, doble clic y que ni el PDF ni el mensaje queden guardados.
 - Transferencia confirmada sobre un contrato vencido (pago tardío).
 - Pendiente reutilizado, cambiado y vencido; pago tardío; mes vigente (sin pagos por adelantado); suscripción activa.
 - Precio de suscripción con 10 % de descuento.
@@ -1290,6 +1321,7 @@ Interacciones con:
 - Acceso a información de clientes sin verificación.
 - Manipulación de precios desde el frontend.
 - Panel (Fase 9): código y PIN correctos, incorrectos, vencido, reutilizado, de otro propósito y de otro correo; rate limit; respuestas idénticas para el correo autorizado y cualquier otro; sesión vencida, cerrada y cookie alterada; cada ruta de `/api/panel` sin sesión responde `401` sin datos y cada página redirige a `/panel/entrar`.
+- Envío del plan (Fase 11): sin sesión, sin el encabezado `X-HM-Panel`, PIN incorrecto, bloqueo temporal (y que el resto del panel siga), solicitudes simultáneas, archivo que no es PDF y archivo grande.
 
 ### 12.4 Pruebas de interfaz
 - Diseño responsive.
@@ -1339,7 +1371,7 @@ Interacciones con:
 - Comunicación deportiva por WhatsApp.
 - Sin cuentas tradicionales ni dashboard de atletas. El único inicio de sesión es el del panel de Ferro, sin contraseña (A43).
 - Sin aprobación de clientes.
-- Sin entrega de planes de entrenamiento desde la web.
+- La web no genera ni guarda planes de entrenamiento: Ferro sube el PDF desde su panel y solo se envía por correo (A45).
 - Sin módulo automatizado de reembolsos en el MVP.
 
 ---

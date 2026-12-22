@@ -285,6 +285,66 @@ ${outlineButton(input.communityUrl, COMMUNITY_BUTTON)}`
   return { subject, html, text };
 }
 
+// ─── Plan Delivery (cliente, Fase 11) ───────────────────────────────────────
+
+export type PlanDeliveryEmailInput = {
+  customerName: string;
+  programName: string;
+  /** Días que cubre el plan, ya formateados. */
+  startsOn: string;
+  endsOn: string;
+  weeks: number;
+  /** Mensaje de Ferro (texto libre, puede tener saltos de línea), o `null`. */
+  message: string | null;
+  /** Nombre del PDF adjunto. */
+  fileName: string;
+  /** Enlace `wa.me` con Ferro, o `null` si todavía no está configurado. */
+  whatsappUrl: string | null;
+};
+
+const CONTACT_FERRO = "Contactar a Ferro por WhatsApp";
+
+export function planDeliveryEmail(input: PlanDeliveryEmailInput): EmailContent {
+  const subject = `Tu plan de ${input.programName} · THE HYBRID METHOD`;
+  const details = [
+    ["Programa", input.programName],
+    ["Fechas", `Del ${input.startsOn} al ${input.endsOn}`],
+    ["Duración", `${input.weeks} ${input.weeks === 1 ? "semana" : "semanas"}`],
+    ["Archivo", input.fileName],
+  ] as const;
+  const html = layout(
+    subject,
+    `<h1 style="margin:0 0 12px;font-size:22px;">Tu plan está listo</h1>
+<p style="margin:0;">Hola ${escapeHtml(input.customerName)}, Ferro te envía tu plan de entrenamiento. Lo encuentras en el PDF adjunto.</p>
+${rows(details)}
+${
+  input.message
+    ? `<p style="margin:0 0 6px;font-weight:bold;">Mensaje de Ferro:</p>
+<p style="margin:0 0 16px;padding:4px 0 4px 14px;border-left:4px solid ${COLORS.volt};">${escapeHtml(input.message).replaceAll("\n", "<br>")}</p>`
+    : ""
+}
+${
+  input.whatsappUrl
+    ? `<p style="margin:0;">¿Tienes dudas sobre tu plan? Escríbele a Ferro:</p>
+${button(input.whatsappUrl, CONTACT_FERRO)}`
+    : ""
+}
+<p style="margin:16px 0 0;color:${COLORS.muted};font-size:14px;">Guarda este correo para tener tu plan a la mano. Run. Lift. Hybrid.</p>`,
+  );
+  const text = [
+    "Tu plan está listo",
+    "",
+    `Hola ${input.customerName}, Ferro te envía tu plan de entrenamiento. Lo encuentras en el PDF adjunto.`,
+    "",
+    ...details.map(([label, value]) => `${label}: ${value}`),
+    ...(input.message ? ["", "Mensaje de Ferro:", input.message] : []),
+    ...(input.whatsappUrl ? ["", `${CONTACT_FERRO}:`, input.whatsappUrl] : []),
+    "",
+    "Guarda este correo para tener tu plan a la mano.",
+  ].join("\n");
+  return { subject, html, text };
+}
+
 // ─── Payment Received (Ferro) ───────────────────────────────────────────────
 
 export type PaymentReceivedEmailInput = {

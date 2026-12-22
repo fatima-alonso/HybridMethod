@@ -12,8 +12,13 @@ describe("documentos legales (DECISIONS A22, A40)", () => {
     render(<PrivacyPage />);
     expect(screen.getByRole("heading", { level: 1, name: "Política de privacidad" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Tus derechos" })).toBeTruthy();
-    expect(screen.getByText(/Última actualización: 6 de diciembre de 2026/)).toBeTruthy();
+    expect(screen.getByText(/Última actualización: 22 de diciembre de 2026/)).toBeTruthy();
     expect(screen.queryByText(/Borrador/)).toBeNull();
+  });
+
+  it("la política de privacidad dice que el plan en PDF pasa por Resend (DECISIONS A45)", () => {
+    render(<PrivacyPage />);
+    expect(screen.getByText(/plan de entrenamiento en PDF por correo.*Resend/)).toBeTruthy();
   });
 
   it("la política de privacidad explica las cookies necesarias (DECISIONS A38)", () => {

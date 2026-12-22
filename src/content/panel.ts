@@ -5,6 +5,7 @@ import type {
   SubscriptionStatus,
 } from "@/generated/prisma/client";
 import type { PlanStatus } from "@/utils/plan-block";
+import { MAX_PLAN_FILE_BYTES, PLAN_MESSAGE_MAX_LENGTH } from "@/utils/plan-file";
 
 import { DELIVERY_FIELDS, formatDateString } from "./plan-delivery";
 
@@ -12,6 +13,8 @@ import { DELIVERY_FIELDS, formatDateString } from "./plan-delivery";
  * Textos del panel de Ferro (Fase 9, DECISIONS B20, A43): inicio de sesión, Clientes y ficha del
  * cliente, y los mensajes de `/api/panel/*`.
  */
+
+const MAX_PLAN_FILE_MB = MAX_PLAN_FILE_BYTES / (1024 * 1024);
 
 export const PANEL_META = {
   title: "Panel",
@@ -59,6 +62,17 @@ export const PANEL_API_MESSAGES = {
   blockNotFound: "No se encontró esa entrega.",
   staleBlock:
     "Las entregas de este cliente cambiaron. Vuelve a cargar la página para ver las últimas.",
+  missingDuration: "Completa la duración con «Corregir entrega» antes de enviar el plan.",
+  fileMissing: "Elige el PDF del plan.",
+  fileTooLarge: `El PDF pesa más de ${MAX_PLAN_FILE_MB} MB. Redúcelo e intenta de nuevo.`,
+  fileNotPdf: "Ese archivo no es un PDF válido.",
+  invalidPin: (remaining: number) =>
+    remaining === 1
+      ? "PIN incorrecto. Te queda 1 intento antes de que se bloqueen los envíos por un rato."
+      : `PIN incorrecto. Te quedan ${remaining} intentos.`,
+  pinLocked: (minutes: number) =>
+    `Demasiados PIN incorrectos. Podrás enviar planes en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}. Mientras, el resto del panel funciona igual: puedes registrar la entrega sin enviarla.`,
+  planEmailFailed: "El correo no salió. El plan no se envió: intenta de nuevo en unos minutos.",
 } as const;
 
 export const CUSTOMER_FILTER_LABELS = {
@@ -147,6 +161,13 @@ export const PANEL_CUSTOMER = {
   blockCompleteDuration: "Completa la duración con «Corregir entrega» para saber cuándo termina.",
   blockDeliveredOn: (date: string) => `Entregado el ${date}`,
   blockNotice: (date: string) => `Pendiente de plan desde el ${date}`,
+  planSent: (date: string, fileName: string) => `Enviado por correo el ${date} · ${fileName}`,
+  planEmailProblem: {
+    failed: "El plan no se envió por correo. La entrega sí quedó registrada.",
+    unconfirmed:
+      "No se pudo confirmar si el correo del plan salió. Pregúntale al cliente o envíalo de nuevo.",
+  },
+  planResendFailed: "El último reenvío del plan no salió por correo.",
   paymentsTitle: "Pagos",
   noPayments: "Sin pagos registrados.",
   subscriptionsTitle: "Suscripción",
@@ -171,8 +192,31 @@ export const PANEL_DELIVERY = {
     "¿Quitar esta entrega? Dejará de contar y el cliente volverá a su plan anterior, si tenía. No cambia su mes pagado ni sus cobros.",
   confirmRemove: "Sí, quitar",
   removing: "Quitando…",
+  confirmAndSend: "Guardar y enviar plan",
+  savedAndSent: (email: string) => `Entrega registrada. El plan se envió a ${email}.`,
+  savedNotSent:
+    "Entrega registrada, pero el correo no salió: el cliente no ha recibido su plan. Usa «Intentar de nuevo» en la entrega.",
+  correctedAfterSending:
+    "Entrega corregida. El correo que ya recibió el cliente tiene los datos anteriores: reenvía el plan si hace falta.",
   networkError: DELIVERY_FIELDS.networkError,
   genericError: DELIVERY_FIELDS.genericError,
+} as const;
+
+/** Envío del plan en PDF (Fase 11, DECISIONS A45). */
+export const PLAN_EMAIL = {
+  checkbox: "Enviar el plan por correo",
+  recipient: (email: string) => `Se enviará a ${email}.`,
+  fileLabel: "PDF del plan",
+  fileHint: `Hasta ${MAX_PLAN_FILE_MB} MB. El archivo no se guarda: solo se envía.`,
+  messageLabel: "Mensaje para el cliente (opcional)",
+  messageTooLong: `El mensaje puede tener hasta ${PLAN_MESSAGE_MAX_LENGTH} caracteres.`,
+  pinLabel: "Tu PIN",
+  pinHint: "El mismo PIN con el que confirmas transferencias.",
+  /** Botón que abre el formulario en la entrega más reciente. */
+  open: { first: "Enviar plan por correo", again: "Reenviar plan", retry: "Intentar de nuevo" },
+  submit: "Enviar plan",
+  sending: "Enviando…",
+  sent: (email: string) => `El plan se envió a ${email}.`,
 } as const;
 
 export const PAYMENT_TYPE_LABELS: Record<PaymentType, string> = {
