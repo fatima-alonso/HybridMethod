@@ -1,3 +1,4 @@
+import { businessDate } from "@/utils/business-calendar";
 import { BUSINESS_TIME_ZONE } from "@/utils/reference";
 
 /**
@@ -82,4 +83,42 @@ export type ServicePeriod = { serviceStartDate: Date; serviceEndDate: Date };
 /** Periodo de un mes que empieza en `confirmedAt` (pago único o transferencia). */
 export function oneMonthServicePeriod(confirmedAt: Date): ServicePeriod {
   return { serviceStartDate: confirmedAt, serviceEndDate: addOneBusinessMonth(confirmedAt) };
+}
+
+type CustomerMonth = {
+  id: string;
+  programId: string;
+  startDate: Date;
+  endDate: Date;
+  paidAt: Date;
+};
+
+/**
+ * Número de cada mes pagado de un cliente (1, 2, …) por fecha de inicio, contando todas sus
+ * contrataciones: cada pago único o transferencia es un contrato nuevo cuyo `sequence` siempre es 1
+ * (DECISIONS A44). Vuelve a 1 cuando el cliente cambia de programa o regresa después de un mes o más
+ * sin mes pagado, los mismos casos en que se le vuelven a pedir las pruebas (B21 d). Es el número
+ * que ve Ferro en el panel y en el correo de renovación.
+ */
+export function numberCustomerMonths(periods: readonly CustomerMonth[]): Map<string, number> {
+  const sorted = [...periods].sort(
+    (a, b) =>
+      a.startDate.getTime() - b.startDate.getTime() || a.paidAt.getTime() - b.paidAt.getTime(),
+  );
+  const numbers = new Map<string, number>();
+  let previous: CustomerMonth | undefined;
+  let month = 0;
+  for (const period of sorted) {
+    const restarts =
+      !previous || previous.programId !== period.programId || isLongPause(previous, period);
+    month = restarts ? 1 : month + 1;
+    numbers.set(period.id, month);
+    previous = period;
+  }
+  return numbers;
+}
+
+/** ¿Pasó un mes o más, en días del negocio, entre el fin de un mes pagado y el siguiente? */
+function isLongPause(previous: CustomerMonth, next: CustomerMonth): boolean {
+  return businessDate(next.startDate) >= businessDate(addOneBusinessMonth(previous.endDate));
 }

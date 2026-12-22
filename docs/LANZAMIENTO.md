@@ -40,6 +40,7 @@ Marca cada casilla al terminar. Ningún valor secreto se escribe en este archivo
 | `OTP_SESSION_SECRET` | `openssl rand -base64 48` | **otro** valor distinto |
 | `CRON_SECRET` | `openssl rand -base64 32` | **otro** valor distinto |
 | `CSP_MODE` | `enforce` (ver 6) | vacío hasta el paso 8 |
+| `PANEL_LOGIN_EMAIL` (Fase 9) | el correo de Ferro (o de prueba) | el correo de Ferro; sin ella nadie entra al panel |
 
 - [ ] Las claves **live** de Stripe solo en el entorno *Production*, nunca en *Preview* ni *Development*.
 - [ ] Marcar como *Sensitive* las variables secretas (todas menos `APP_URL`, `CSP_MODE`, `FERRO_WHATSAPP_NUMBER`,
@@ -71,18 +72,26 @@ En **modo de prueba** para staging y en **modo live** para producción (repetir 
 - [ ] Catálogo de Stripe: desde tu computadora, con `DATABASE_URL` de la base del entorno y una clave secreta con
       permisos de escritura en productos y precios: `npm run stripe:sync` (prueba) o `npm run stripe:sync -- --live`
       (live). Guarda los Price IDs en esa base. Esa clave se usa solo ahí, no en Vercel.
-- [ ] Webhook (Developers → Webhooks → Add endpoint): URL `https://<dominio del entorno>/api/webhooks/stripe` y
-      **solo** los eventos de `STRIPE_WEBHOOK_EVENTS` (`src/lib/stripe.ts`). Su `whsec_…` va a
-      `STRIPE_WEBHOOK_SECRET` de ese entorno en Vercel.
+- [ ] Webhook (Developers → Webhooks → Add destination): "Your account", payload **Snapshot**, versión de la API de la
+      misma familia que el SDK (hoy `….endive`), **solo** los eventos de `STRIPE_WEBHOOK_EVENTS` (`src/lib/stripe.ts`)
+      y URL `https://<dominio del entorno>/api/webhooks/stripe`. En staging, como los Preview están protegidos, la URL
+      lleva `?x-vercel-protection-bypass=<secreto>` (Vercel → Settings → Deployment Protection → Protection Bypass for
+      Automation). Su `whsec_…` va a `STRIPE_WEBHOOK_SECRET` de ese entorno en Vercel.
 - [ ] Customer Portal (Settings → Billing → Customer portal) configurado como en el README (sección "Portal y
       cancelación"): cancelar al final del periodo, cambiar de programa entre los precios mensuales, actualizar
       tarjeta, y el enlace de regreso a `APP_URL`.
-- [ ] Reintentos de cobro (Settings → Billing → Revenue recovery) como en el README (sección "Suscripción mensual").
-- [ ] Métodos de pago: **OXXO desactivado**. Recibos de Stripe por correo **activados** (DECISIONS A26).
+- [ ] Reintentos de cobro (Settings → Billing → Revenue recovery) como en el README (sección "Suscripción mensual"):
+      cancelar la suscripción y marcar la factura como **uncollectible**; disputas: cancelar de inmediato (A41).
+- [ ] Correos de Stripe (Billing → Customer emails): renovación próxima y tarjeta por vencer encendidos; pago fallido
+      apagado (A41).
+- [ ] Métodos de pago: tarjeta, Apple Pay y Google Pay; **OXXO y transferencias de Stripe desactivados**. Recibos de
+      Stripe por correo **activados**, en español (DECISIONS A26).
+- [ ] Public details: sitio, correo y teléfono de soporte, descriptor `HYBRID METHOD`, y enlaces a `/privacidad` y
+      `/condiciones`. Branding: logo y colores de la marca.
 - [ ] Clave restringida para Vercel (`rk_…`, Developers → API keys → Create restricted key) con solo:
       Checkout Sessions (escritura), Customers (escritura), Prices (lectura), Subscriptions (escritura),
       Customer Portal (escritura) y Promotion Codes (lectura). Todo lo demás en *None*.
-- [ ] Radar y 3D Secure con la configuración por defecto de Stripe.
+- [ ] Radar **Lite** (incluido) por ahora, o Standard si la marca lo decide (A41); 3D Secure por defecto.
 - [ ] Cuentas del Dashboard: verificación en dos pasos en todas, solo las personas necesarias, con el rol mínimo.
 
 ## 5. Revisión de seguridad en staging (complementa la Fase 7C)
@@ -113,8 +122,17 @@ Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155`
 - [ ] **Pago único**: formulario → código por correo → tarjeta → correo de confirmación al cliente y aviso a Ferro.
 - [ ] **Suscripción**: igual, con un cupón; luego "Administrar mi suscripción" → portal → cancelar.
 - [ ] **Transferencia**: formulario → referencia → Ferro abre el enlace del correo → PIN → correo de bienvenida.
-- [ ] **Entrega del plan**: el botón del correo de Ferro registra la entrega; el recordatorio del cron (llamado a
-      mano) deja de enviarse.
+- [ ] **Entrega del plan**: el botón del correo de Ferro registra la entrega con su duración.
+- [ ] **Panel (Fase 9)**: con `PANEL_LOGIN_EMAIL` en Vercel, entrar a `/panel` con el código del correo y el PIN;
+      ver Pendientes de plan, Activos, Inactivos y Todos; registrar una entrega desde la ficha; cerrar sesión y
+      cerrar todas las sesiones. En celular y en escritorio.
+- [ ] **Bloques de plan (Fase 10)**: en la ficha, registrar una entrega con duración, registrar otra adelantada (empieza
+      al terminar la anterior), "Corregir entrega" y "Quitar este registro". Las entregas que ya existían salen en
+      Pendientes de plan con "Falta la duración del plan": completarlas con "Corregir entrega".
+- [ ] **Publicar la Fase 10** en un momento tranquilo: la migración corre antes del build y quita columnas que usa la
+      versión anterior, así que durante esos minutos una confirmación de pago puede fallar (Stripe la reintenta sola; una
+      transferencia se vuelve a confirmar). Si el build falla, no se puede volver a la versión anterior sin restaurar las
+      columnas: se corrige y se publica de nuevo.
 - [ ] Página 404 (`/no-existe`), privacidad y condiciones se ven bien en el celular.
 - [ ] Vista previa del enlace en WhatsApp (pegar `https://staging.<dominio>` en un chat): sale la imagen y el título.
 

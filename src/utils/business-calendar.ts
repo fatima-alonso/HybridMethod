@@ -46,7 +46,8 @@ function utcDate(value: DateString): Date {
   return dateStringToDbDate(value);
 }
 
-function addDays(value: DateString, days: number): DateString {
+/** La fecha que cae `days` días naturales después (o antes, si es negativo). */
+export function addDays(value: DateString, days: number): DateString {
   const date = utcDate(value);
   date.setUTCDate(date.getUTCDate() + days);
   return dbDateToDateString(date);

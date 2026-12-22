@@ -46,10 +46,20 @@ describe("parseConfig en desarrollo", () => {
     expect(config.APP_URL).toBe("http://localhost:3000");
     expect(config.TRANSFER_LINK_TTL_DAYS).toBe(7);
     expect(config.PENDING_CONTRACT_TTL_DAYS).toBe(7);
-    expect(config.PLAN_DELIVERY_REMINDER_BUSINESS_DAYS).toBe(1);
+    expect(config.PANEL_LOGIN_EMAIL).toBeUndefined();
     expect(config.CRON_SECRET).toBeUndefined();
     expect(config.RESEND_API_KEY).toBeUndefined();
     expect(config.STRIPE_SECRET_KEY).toBeUndefined();
+  });
+
+  it("normaliza el correo del panel y rechaza uno inválido (DECISIONS A43)", () => {
+    expect(
+      parseConfig({ NODE_ENV: "development", PANEL_LOGIN_EMAIL: "Ferro@Example.COM" })
+        .PANEL_LOGIN_EMAIL,
+    ).toBe("ferro@example.com");
+    expect(() =>
+      parseConfig({ NODE_ENV: "development", PANEL_LOGIN_EMAIL: "no-es-correo" }),
+    ).toThrow(/PANEL_LOGIN_EMAIL/);
   });
 
   it("trata las variables vacías como no definidas (como en .env.example)", () => {
@@ -119,6 +129,25 @@ describe("parseConfig en producción", () => {
     expect(issues).toHaveLength(required.length);
     for (const key of required) {
       expect(issues).toContain(`${key}: es obligatoria`);
+    }
+  });
+
+  it("WHATSAPP_COMMUNITY_URL es opcional y solo acepta invitaciones de WhatsApp (DECISIONS A42)", () => {
+    expect(parseConfig(validProductionEnv).WHATSAPP_COMMUNITY_URL).toBeUndefined();
+    const url = "https://chat.whatsapp.com/AbCdEf123456";
+    expect(
+      parseConfig({ ...validProductionEnv, WHATSAPP_COMMUNITY_URL: url }).WHATSAPP_COMMUNITY_URL,
+    ).toBe(url);
+    for (const bad of [
+      "http://chat.whatsapp.com/AbCdEf123456",
+      "https://chat.whatsapp.com/",
+      "https://wa.me/5215512345678",
+      "https://example.com/chat.whatsapp.com/AbCdEf123456",
+    ]) {
+      const issues = issuesOf(() =>
+        parseConfig({ ...validProductionEnv, WHATSAPP_COMMUNITY_URL: bad }),
+      );
+      expect(issues.join("\n")).toMatch(/WHATSAPP_COMMUNITY_URL/);
     }
   });
 

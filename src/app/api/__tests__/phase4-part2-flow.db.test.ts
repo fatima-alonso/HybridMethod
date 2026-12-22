@@ -33,7 +33,6 @@ vi.mock("@/services/email.service", async (importOriginal) => ({
     deliveryLinks.push(input.deliveryUrl);
     return { mode: "console" };
   },
-  sendPlanDeliveryReminderEmail: async () => ({ mode: "console" }),
 }));
 
 const transfersRoute = await import("../transfers/route");
@@ -176,24 +175,32 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 4 (parte 2) con PostgreSQL", (
 
     it("registra la fecha de hoy y responde lo mismo si se repite", async () => {
       const token = await confirmedMonth();
-      const res = await deliver({ token, deliveredOn: today });
+      const res = await deliver({ token, deliveredOn: today, weeks: 4 });
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({
+      expect(await res.json()).toMatchObject({
         success: true,
         deliveredOn: today,
+        weeks: 4,
+        startsOn: today,
         alreadyRecorded: false,
       });
-      const again = await deliver({ token, deliveredOn: today });
-      expect(await again.json()).toMatchObject({ alreadyRecorded: true });
+      const again = await deliver({ token, deliveredOn: today, weeks: 6 });
+      expect(await again.json()).toMatchObject({ alreadyRecorded: true, weeks: 4 });
     });
 
     it("valida la fecha y el botón", async () => {
       const token = await confirmedMonth();
-      expect((await deliver({ token, deliveredOn: "2026-02-30" })).status).toBe(400);
+      const weeks = 4;
+      expect((await deliver({ token, deliveredOn: "2026-02-30", weeks })).status).toBe(400);
       expect((await deliver({ token })).status).toBe(400);
-      expect((await deliver({ token, deliveredOn: "2099-01-01" })).status).toBe(422);
-      expect((await deliver({ token, deliveredOn: "2000-01-01" })).status).toBe(422);
-      expect((await deliver({ token: "x".repeat(43), deliveredOn: today })).status).toBe(404);
+      for (const bad of [undefined, 0, 13, 2.5, "4"]) {
+        expect((await deliver({ token, deliveredOn: today, weeks: bad })).status).toBe(400);
+      }
+      expect((await deliver({ token, deliveredOn: "2099-01-01", weeks })).status).toBe(422);
+      expect((await deliver({ token, deliveredOn: "2000-01-01", weeks })).status).toBe(422);
+      expect((await deliver({ token: "x".repeat(43), deliveredOn: today, weeks })).status).toBe(
+        404,
+      );
     });
   });
 

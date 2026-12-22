@@ -52,6 +52,12 @@ alguna trae una migración, corre `npm run db:migrate` y reinicia `npm run dev`;
 los programas de `src/content/programs.ts` a la BD y se puede repetir sin duplicar nada. En staging y
 producción se usa `npm run db:deploy` (solo aplica migraciones). Detalle en DECISIONS A14.
 
+Si `DATABASE_URL` apunta al pooler de Neon (host con `-pooler`), pon también `DIRECT_DATABASE_URL` con la conexión
+directa (el mismo host sin `-pooler`). Las migraciones toman un bloqueo de sesión de PostgreSQL que el pooler no
+libera: sin la directa, `db:migrate` puede dejarlo tomado y los deploys de Vercel fallan después con `P1002` ("Timed
+out trying to acquire a postgres advisory lock"). Mejor aún, trabaja en local con una base propia (una rama de Neon
+para desarrollo o PostgreSQL local), no con la de staging o producción.
+
 ### Pruebas de base de datos
 
 Las pruebas `*.db.test.ts` usan una BD real de PostgreSQL **que se borra en cada ejecución**. Se
@@ -135,9 +141,12 @@ el contrato queda `active` con el periodo de la factura y llegan los mismos corr
 (DECISIONS A32: tres intentos en tres días seguidos):
 
 - **Sin Smart Retries**: programación personalizada con **2 reintentos, 1 día después del intento anterior**.
-- Si todos los reintentos fallan: **cancelar la suscripción** (no dejarla `unpaid` ni vencida). La app también la
-  cancela al recibir el último intento fallido, y el contrato pasa a `cancelled`.
-- Opcional: los correos de Stripe sobre pagos fallidos (la app ya avisa al cliente y a Ferro en el primer fallo).
+- Si todos los reintentos fallan: **cancelar la suscripción** (no dejarla `unpaid` ni vencida) y **marcar la factura
+  como incobrable** ("uncollectible", DECISIONS A41). La app también la cancela al recibir el último intento
+  fallido, y el contrato pasa a `cancelled`.
+- Disputas de un cobro recurrente: **cancelar la suscripción de inmediato, sin prorrateo** (A41).
+- Correos de Stripe (Billing → Customer emails): renovación próxima y tarjeta por vencer **encendidos**; pago fallido
+  **apagado**, porque la app ya avisa al cliente y a Ferro en el primer fallo (A41).
 
 **Renovaciones y pagos fallidos con test clocks** (`npm run stripe:test-clock`, solo con claves de prueba). Un test
 clock es un reloj simulado de Stripe: al adelantarlo, Stripe hace las renovaciones, cobros, reintentos y cancelaciones
@@ -377,15 +386,29 @@ que no está configurada: no existe un PIN por defecto.
 ## Entrega del plan y cron diario
 
 Cada pago confirmado abre un mes (ServicePeriod) y el correo "Pago registrado" a Ferro trae el botón
-**Registrar entrega del plan**. La fecha es solo de referencia (DECISIONS A19, A25).
+**Registrar entrega del plan**. Cada entrega es un bloque de plan (PlanBlock) con su fecha y su duración de 1 a
+12 semanas; es solo de referencia, no cambia el periodo ni los cobros (DECISIONS A19, A44).
 
-`GET /api/cron/daily` vence pendientes, inicia y termina meses, envía los recordatorios de entrega (días
-hábiles, sin festivos) y purga el rate limit. En Vercel lo llama Vercel Cron (`vercel.json`). En local, con
+`GET /api/cron/daily` vence pendientes, inicia y termina meses y purga el rate limit, los códigos vencidos y
+las sesiones viejas del panel. Desde la Fase 9 ya no envía el recordatorio diario por cliente: los pendientes
+se ven en el panel (DECISIONS A43). En Vercel lo llama Vercel Cron (`vercel.json`). En local, con
 `CRON_SECRET` en `.env.local`:
 
 ```bash
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/daily
 ```
+
+## Panel de Ferro (Fases 9 y 10)
+
+`/panel` es solo para Ferro (DECISIONS B20, A43). Entra con su correo (`PANEL_LOGIN_EMAIL`), un código de un
+solo uso que le llega ahí y su PIN (`FERRO_APPROVAL_PIN_HASH`); la sesión dura 14 días en su dispositivo.
+Clientes muestra los filtros Pendientes de plan, Activos, Inactivos y Todos, con búsqueda; la ficha tiene el
+contacto, los planes entregados, los meses pagados, los pagos y la suscripción, y desde ahí se registran, corrigen
+y quitan las entregas del plan. Un cliente activo está pendiente de plan si no tiene ninguno, si el último ya
+terminó o si termina en 3 días hábiles o menos (DECISIONS A44).
+
+En local, con `PANEL_LOGIN_EMAIL` y `FERRO_APPROVAL_PIN_HASH` en `.env.local` y sin `RESEND_API_KEY`, el código
+aparece en la consola de `npm run dev` ("Tu código: …"). Sin `PANEL_LOGIN_EMAIL` nadie puede entrar.
 
 ## Identidad visual
 

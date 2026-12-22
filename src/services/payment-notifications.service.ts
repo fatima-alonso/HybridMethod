@@ -6,7 +6,7 @@ import {
   type Program,
   type ServicePeriod,
 } from "@/generated/prisma/client";
-import { getWhatsAppNumber } from "@/lib/config";
+import { getConfig, getWhatsAppNumber } from "@/lib/config";
 import { getPrisma, type Db } from "@/lib/prisma";
 import { formatBusinessDate, formatPrice } from "@/utils/format";
 import { buildWhatsAppLink } from "@/utils/whatsapp";
@@ -22,6 +22,7 @@ import {
 } from "./email.service";
 import type { AppliedDiscount } from "./discount.service";
 import type { EmailDiscount } from "./email/templates";
+import { customerMonthNumber } from "./service-period.service";
 import { manageSubscriptionUrl } from "./subscription-notifications.service";
 
 /**
@@ -146,6 +147,7 @@ export async function sendPaidNotifications(
                 `Hola Ferro, soy ${customer.fullName}. Ya está activo mi plan de ${program.name} (${contract.reference}).`,
               )
             : null,
+          communityUrl: getConfig().WHATSAPP_COMMUNITY_URL ?? null,
         }),
     ],
     [
@@ -241,7 +243,7 @@ export async function sendRenewalNotifications(
       ],
       [
         "renewal_successful",
-        () =>
+        async () =>
           sendRenewalSuccessfulEmail({
             reference: contract.reference,
             customerName: customer.fullName,
@@ -253,7 +255,7 @@ export async function sendRenewalNotifications(
             paidAt: formatBusinessDate(servicePeriod.paidAt),
             serviceStart,
             serviceEnd,
-            monthNumber: servicePeriod.sequence,
+            monthNumber: await customerMonthNumber(servicePeriod, customer.id, db),
             deliveryUrl: input.deliveryUrl,
             discount,
           }),

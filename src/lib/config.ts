@@ -38,6 +38,14 @@ const whatsappNumber = z
     "debe tener solo dígitos en formato internacional, sin + (ej. 5215512345678)",
   );
 
+/**
+ * Enlace de invitación al grupo de WhatsApp de la comunidad HM (DECISIONS A42). Solo se aceptan
+ * invitaciones de WhatsApp (`https://chat.whatsapp.com/…`): el enlace va en un correo a clientes.
+ */
+const whatsappCommunityUrl = z
+  .url({ protocol: /^https$/, hostname: /^chat\.whatsapp\.com$/ })
+  .refine((url) => new URL(url).pathname.length > 1, "debe incluir el código de invitación");
+
 /** Hash bcrypt ($2a$/$2b$/$2y$) generado con `npm run hash-pin` (DECISIONS A23). */
 const pinHash = z
   .string()
@@ -57,12 +65,18 @@ const fields = {
   RESEND_FROM_EMAIL: z.string().min(3),
   FERRO_NOTIFICATION_EMAIL: z.email(),
   FERRO_WHATSAPP_NUMBER: whatsappNumber,
+  WHATSAPP_COMMUNITY_URL: whatsappCommunityUrl,
 
   APP_URL: z.url({ protocol: /^https?$/ }).transform((url) => url.replace(/\/+$/, "")),
   FERRO_APPROVAL_PIN_HASH: pinHash,
   OTP_SESSION_SECRET: z.string().min(32, "debe tener al menos 32 caracteres"),
   /** Secreto que Vercel Cron envía como `Authorization: Bearer …` (SDD §7.8). */
   CRON_SECRET: z.string().min(16, "debe tener al menos 16 caracteres"),
+  /**
+   * Único correo que puede iniciar sesión en el panel (Fase 9, DECISIONS A43). Se normaliza como
+   * los correos de los clientes (minúsculas, sin espacios).
+   */
+  PANEL_LOGIN_EMAIL: z.email().transform((email) => email.trim().toLowerCase()),
 };
 
 const transferLinkTtlDays = z.preprocess(
@@ -76,16 +90,9 @@ const pendingContractTtlDays = z.preprocess(
   z.coerce.number().int().min(1).max(60).default(7),
 );
 
-/** Días hábiles después del pago en que empiezan los recordatorios de entrega (DECISIONS A19). */
-const planDeliveryReminderBusinessDays = z.preprocess(
-  emptyToUndefined,
-  z.coerce.number().int().min(0).max(30).default(1),
-);
-
 const defaults = {
   TRANSFER_LINK_TTL_DAYS: transferLinkTtlDays,
   PENDING_CONTRACT_TTL_DAYS: pendingContractTtlDays,
-  PLAN_DELIVERY_REMINDER_BUSINESS_DAYS: planDeliveryReminderBusinessDays,
 };
 
 const productionSchema = z.object({
@@ -97,10 +104,14 @@ const productionSchema = z.object({
   RESEND_FROM_EMAIL: required(fields.RESEND_FROM_EMAIL),
   FERRO_NOTIFICATION_EMAIL: required(fields.FERRO_NOTIFICATION_EMAIL),
   FERRO_WHATSAPP_NUMBER: required(fields.FERRO_WHATSAPP_NUMBER),
+  /** Opcional también en producción: sin enlace, el correo de bienvenida no muestra el botón. */
+  WHATSAPP_COMMUNITY_URL: optional(fields.WHATSAPP_COMMUNITY_URL),
   APP_URL: required(fields.APP_URL),
   FERRO_APPROVAL_PIN_HASH: required(fields.FERRO_APPROVAL_PIN_HASH),
   OTP_SESSION_SECRET: required(fields.OTP_SESSION_SECRET),
   CRON_SECRET: required(fields.CRON_SECRET),
+  /** Opcional también en producción: sin ella nadie puede iniciar sesión en el panel. */
+  PANEL_LOGIN_EMAIL: optional(fields.PANEL_LOGIN_EMAIL),
   ...defaults,
 });
 
@@ -113,6 +124,7 @@ const developmentSchema = z.object({
   RESEND_FROM_EMAIL: optional(fields.RESEND_FROM_EMAIL),
   FERRO_NOTIFICATION_EMAIL: optional(fields.FERRO_NOTIFICATION_EMAIL),
   FERRO_WHATSAPP_NUMBER: optional(fields.FERRO_WHATSAPP_NUMBER),
+  WHATSAPP_COMMUNITY_URL: optional(fields.WHATSAPP_COMMUNITY_URL),
   APP_URL: z.preprocess(
     (value) => (value === "" || value === undefined ? "http://localhost:3000" : value),
     fields.APP_URL,
@@ -120,6 +132,7 @@ const developmentSchema = z.object({
   FERRO_APPROVAL_PIN_HASH: optional(fields.FERRO_APPROVAL_PIN_HASH),
   OTP_SESSION_SECRET: optional(fields.OTP_SESSION_SECRET),
   CRON_SECRET: optional(fields.CRON_SECRET),
+  PANEL_LOGIN_EMAIL: optional(fields.PANEL_LOGIN_EMAIL),
   ...defaults,
 });
 

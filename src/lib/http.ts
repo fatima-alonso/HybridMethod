@@ -31,12 +31,15 @@ export type ApiErrorCode =
   | "subscription_active"
   | "active_period"
   | "invalid_date"
+  | "stale_block"
   | "service_unavailable"
   | "payments_unavailable"
   | "invalid_signature"
   | "payment_in_progress"
   | "subscription_not_found"
   | "portal_unavailable"
+  | "session_required"
+  | "invalid_login"
   | "internal_error";
 
 const NO_STORE = { "Cache-Control": "no-store" };

@@ -1,6 +1,6 @@
 import type { Contract, Payment, ServicePeriod } from "@/generated/prisma/client";
 import { getPrisma, type Db } from "@/lib/prisma";
-import { addOneBusinessMonth } from "@/utils/service-period";
+import { addOneBusinessMonth, numberCustomerMonths } from "@/utils/service-period";
 
 import { NON_RENEWING } from "./contract.service";
 
@@ -44,6 +44,19 @@ export async function nextOneMonthPeriod(
   const serviceStartDate =
     coverageEnd && coverageEnd.getTime() > paidAt.getTime() ? coverageEnd : paidAt;
   return { serviceStartDate, serviceEndDate: addOneBusinessMonth(serviceStartDate) };
+}
+
+/** Número de un mes pagado del cliente, igual que en su ficha del panel (A44). */
+export async function customerMonthNumber(
+  period: Pick<ServicePeriod, "id" | "sequence">,
+  customerId: string,
+  db: Db = getPrisma(),
+): Promise<number> {
+  const periods = await db.servicePeriod.findMany({
+    where: { contract: { customerId } },
+    select: { id: true, programId: true, startDate: true, endDate: true, paidAt: true },
+  });
+  return numberCustomerMonths(periods).get(period.id) ?? period.sequence;
 }
 
 /** Registra el mes pagado (`sequence` = siguiente número de mes del contrato). */

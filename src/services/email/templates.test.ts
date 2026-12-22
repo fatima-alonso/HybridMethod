@@ -5,7 +5,7 @@ import {
   extraPaymentAlertEmail,
   paymentNotCompletedEmail,
   paymentReceivedEmail,
-  planDeliveryReminderEmail,
+  panelLoginCodeEmail,
   purchaseConfirmationEmail,
   transferConfirmedEmail,
   transferPendingEmail,
@@ -71,6 +71,33 @@ describe("plantillas de correo (SDD §6.2)", () => {
     expect(email.text).toContain(`Vigencia: Del ${period.serviceStart} al ${period.serviceEnd}`);
     expect(email.html).toContain("Vigencia");
     expect(email.html).not.toContain("<img");
+  });
+
+  it("Welcome incluye el botón de la comunidad HM solo si hay enlace (DECISIONS A42)", () => {
+    const communityUrl = "https://chat.whatsapp.com/AbCdEf123456";
+    const withCommunity = welcomeEmail({
+      customerName: "Ana",
+      programName: "HM COMPLETE",
+      ...period,
+      whatsappUrl: null,
+      communityUrl,
+    });
+    expect(withCommunity.html).toContain(communityUrl);
+    expect(withCommunity.html).toContain("Unirme a la comunidad HM");
+    expect(withCommunity.text).toContain(communityUrl);
+    expect(withCommunity.text).toContain("grupo de WhatsApp de la comunidad HM");
+    for (const communityUrl of [null, undefined]) {
+      const email = welcomeEmail({
+        customerName: "Ana",
+        programName: "HM COMPLETE",
+        ...period,
+        whatsappUrl: null,
+        communityUrl,
+      });
+      expect(email.html).not.toContain("chat.whatsapp.com");
+      expect(email.html).not.toContain("comunidad HM");
+      expect(email.text).not.toContain("comunidad HM");
+    }
   });
 
   it("Welcome incluye el botón de WhatsApp solo si hay enlace", () => {
@@ -153,17 +180,12 @@ describe("plantillas de correo (SDD §6.2)", () => {
     expect(email.html).toContain(sentence);
   });
 
-  it("Plan Delivery Reminder dice qué plan falta y trae su propio botón", () => {
-    const email = planDeliveryReminderEmail({
-      customerName: evil,
-      programName: "HM RUN",
-      reference: "HM-2026-000001",
-      paidAt: "24 de noviembre de 2026",
-      deliveryUrl: "https://example.com/plan/entrega/xyz",
-    });
-    expect(email.subject).toContain("Está pendiente el plan de");
-    expect(email.text).toContain("HM RUN · HM-2026-000001 · pagado el 24 de noviembre de 2026");
-    expect(email.html).toContain('href="https://example.com/plan/entrega/xyz"');
+  it("Panel Login Code trae el código, su vigencia y pide el PIN (DECISIONS A43)", () => {
+    const email = panelLoginCodeEmail({ code: "042917", expiresInMinutes: 10 });
+    expect(email.subject).toContain("panel");
+    expect(email.text).toContain("Tu código: 042917");
+    expect(email.text).toContain("PIN");
+    expect(email.html).toContain("042917");
     expect(email.html).not.toContain("<img");
   });
 
