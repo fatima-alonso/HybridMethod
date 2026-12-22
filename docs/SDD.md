@@ -177,7 +177,7 @@ the-hybrid-method/
 │   │       ├── portal/
 │   │       ├── plan-delivery/
 │   │       ├── initial-tests/    # save, submit (Fase 12)
-│   │       ├── panel/            # login/request, login/confirm, logout, logout-all, deliveries, deliveries/correct, deliveries/remove, deliveries/email, deliveries/resend, initial-tests/link (Fases 9 a 12)
+│   │       ├── panel/            # login/request, login/confirm, logout, logout-all, deliveries, deliveries/correct, deliveries/remove, deliveries/email, deliveries/resend, initial-tests/link, initial-tests/cancel (Fases 9 a 12)
 │   │       ├── cron/
 │   │       ├── verification/
 │   │       └── webhooks/
@@ -597,7 +597,7 @@ Registra las operaciones sensibles (confirmación de transferencias, intentos fa
 | Campo | Tipo | Descripción |
 |---|---|---|
 | id | String / UUID | Identificador |
-| action | String | Acción (`transfer.approved`, `transfer.pin_failed`, `transfer.link_regenerated`, `plan.delivered`, `plan.corrected`, `plan.removed`, `plan.emailed`, `plan.email_failed`, `plan.pin_failed`, `tests.link_created`, `tests.submitted`, `tests.corrected`, `tests.notification_failed`, `admin.login`, `admin.login_failed`, `admin.logout`, …) |
+| action | String | Acción (`transfer.approved`, `transfer.pin_failed`, `transfer.link_regenerated`, `plan.delivered`, `plan.corrected`, `plan.removed`, `plan.emailed`, `plan.email_failed`, `plan.pin_failed`, `tests.link_created`, `tests.links_cancelled`, `tests.submitted`, `tests.corrected`, `tests.notification_failed`, `admin.login`, `admin.login_failed`, `admin.logout`, …) |
 | actor | String | Quién la hizo (`ferro`, `customer:<id>`, `system`, `stripe`) |
 | entityType | String | Entidad afectada |
 | entityId | String | ID de la entidad |
@@ -994,6 +994,8 @@ Sin una sesión válida (sin cookie, alterada, vencida o cerrada), toda ruta que
 
 ### 7.10 Pruebas iniciales (Fase 12, DECISIONS A47)
 **`POST /api/panel/initial-tests/link`** (exige sesión, sin PIN) `{ "customerId" }` → crea un enlace al formulario del programa del mes vigente: `200 { url, programName, expiresAt }`. Reutiliza las pruebas de ese programa que todavía se pueden llenar o corregir; si no hay, crea unas nuevas. `404` si el cliente no existe, `409 no_current_month` si no tiene un mes vigente. Rate limit: el de las acciones del panel.
+
+**`POST /api/panel/initial-tests/cancel`** (exige sesión, sin PIN) `{ "customerId" }` → vence en ese momento todos los enlaces vigentes del cliente (`expiresAt = now`), sin borrar sus pruebas. Repetirlo no hace nada. `404` si el cliente no existe.
 
 **`GET /pruebas/[token]`** → página del cliente, de solo lectura: formulario, resultados enviados o aviso de que ya tiene su plan. Solo muestra el nombre de pila, el programa y sus resultados. `noindex`, `no-referrer` y `no-store`.
 

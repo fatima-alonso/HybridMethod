@@ -288,7 +288,9 @@ export async function getPanelCustomer(
           emails: { orderBy: { createdAt: "desc" } },
         },
       },
-      initialTests: { include: { program: { select: { name: true } } } },
+      initialTests: {
+        include: { program: { select: { name: true } }, links: { select: { expiresAt: true } } },
+      },
       contracts: {
         include: {
           program: { select: { name: true } },
@@ -405,6 +407,7 @@ export async function getPanelCustomer(
       customer.initialTests,
       customer.planBlocks,
       current?.programId ?? null,
+      now,
     ),
     newDelivery: deliveryFormAfter(summaries[0]),
     periods: panelPeriods,
