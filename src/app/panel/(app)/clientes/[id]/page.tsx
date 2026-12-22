@@ -4,8 +4,11 @@ import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 
 import { LatestBlockActions, RegisterDelivery } from "@/components/panel/PlanBlockActions";
+import { RequestInitialTests } from "@/components/panel/RequestInitialTests";
 import { buttonSecondary } from "@/components/shared/styles";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
+import { ResultsTable } from "@/components/tests/ResultsTable";
+import { PANEL_TESTS } from "@/content/initial-tests";
 import {
   PANEL_CUSTOMER,
   PANEL_CUSTOMERS,
@@ -17,6 +20,7 @@ import {
   SUBSCRIPTION_STATUS_LABELS,
 } from "@/content/panel";
 import { formatDateString } from "@/content/plan-delivery";
+import type { PanelTestResult } from "@/services/initial-tests.service";
 import {
   getPanelCustomer,
   type PanelCustomerDetail,
@@ -94,6 +98,8 @@ async function Customer({ params }: { params: Promise<{ id: string }> }) {
         </a>
       </Section>
 
+      <InitialTestsSection customer={customer} />
+
       <Section title={PANEL_CUSTOMER.blocksTitle}>
         <RegisterDelivery
           customerId={customer.id}
@@ -101,6 +107,11 @@ async function Customer({ params }: { params: Promise<{ id: string }> }) {
           latestBlockId={customer.blocks[0]?.id ?? null}
           planNotSent={Boolean(customer.blocks[0]?.email.problem)}
           highlighted={customer.pendingPlan}
+          testResults={
+            customer.tests.results[0] ? (
+              <TestsForDelivery result={customer.tests.results[0]} />
+            ) : null
+          }
           {...customer.newDelivery}
         />
         {customer.blocks.length === 0 ? (
@@ -198,6 +209,82 @@ async function Customer({ params }: { params: Promise<{ id: string }> }) {
         </Section>
       ) : null}
     </div>
+  );
+}
+
+/** Pruebas iniciales (Fase 12, RF-27): si se esperan, las enviadas y el botón para pedirlas. */
+function InitialTestsSection({ customer }: { customer: PanelCustomerDetail }) {
+  const { pending, open, results } = customer.tests;
+  const [latest, ...earlier] = results;
+  // Sin mes vigente no se pueden pedir: la sección solo aparece si hay algo que mostrar.
+  if (!customer.active && !latest) return null;
+  return (
+    <Section title={PANEL_TESTS.title}>
+      {pending ? (
+        <p className="border-l-4 border-volt pl-4">
+          {PANEL_TESTS.pending(pending.programName, formatBusinessDate(pending.requestedAt))}
+          {pending.hasProgress ? ` ${PANEL_TESTS.pendingWithProgress}` : null}
+        </p>
+      ) : null}
+      {latest ? (
+        <ul className="space-y-4">
+          <li className="border-2 border-bone/15 p-5">
+            <h3 className="text-2xl">
+              {latest.programName}
+              <span className="ml-3 text-base text-volt">{PANEL_TESTS.latest}</span>
+            </h3>
+            <TestResult result={latest} />
+          </li>
+          {earlier.map((result) => (
+            <li key={result.id} className="border-2 border-bone/15 p-5">
+              <details>
+                <summary className="cursor-pointer font-semibold">
+                  {PANEL_TESTS.forDelivery(
+                    result.programName,
+                    formatBusinessDate(result.submittedAt),
+                  )}
+                </summary>
+                <TestResult result={result} />
+              </details>
+            </li>
+          ))}
+        </ul>
+      ) : pending ? null : (
+        <p className="text-bone/75">{PANEL_TESTS.empty}</p>
+      )}
+      {customer.active ? <RequestInitialTests customerId={customer.id} open={open} /> : null}
+    </Section>
+  );
+}
+
+function TestResult({ result }: { result: PanelTestResult }) {
+  return (
+    <div className="mt-3 space-y-3">
+      <p className="text-sm text-bone/75">
+        {PANEL_TESTS.submittedOn(formatBusinessDate(result.submittedAt))}
+        {result.correctedAt
+          ? `, ${PANEL_TESTS.correctedOn(formatBusinessDate(result.correctedAt))}`
+          : null}
+      </p>
+      <ResultsTable rows={result.rows} />
+      {result.comment ? (
+        <p className="break-words whitespace-pre-line">
+          <span className="font-semibold">{PANEL_TESTS.comment}</span> {result.comment}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Las últimas pruebas, a la mano en el formulario de registrar la entrega. */
+function TestsForDelivery({ result }: { result: PanelTestResult }) {
+  return (
+    <details className="border-2 border-bone/15 p-5">
+      <summary className="cursor-pointer font-semibold">
+        {PANEL_TESTS.forDelivery(result.programName, formatBusinessDate(result.submittedAt))}
+      </summary>
+      <TestResult result={result} />
+    </details>
   );
 }
 

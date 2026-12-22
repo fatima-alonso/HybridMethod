@@ -41,6 +41,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Formulario de pruebas iniciales (Fase 12, DECISIONS A47): el token del cliente va en la URL.
+        source: "/pruebas/:token*",
+        headers: PRIVATE_HEADERS,
+      },
+      {
         // Panel de Ferro y su API (Fase 9, DECISIONS A43): exigen sesión, nunca se indexan ni se
         // guardan en caché, y no envían la URL como Referer.
         source: "/panel/:path*",

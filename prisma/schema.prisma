@@ -61,6 +61,12 @@ enum OneTimeCodePurpose {
   panel_login
 }
 
+/// Pruebas iniciales (Fase 12, DECISIONS A47): con avance guardado, o enviadas a Ferro.
+enum InitialTestStatus {
+  draft
+  submitted
+}
+
 enum WebhookEventStatus {
   received
   processed
@@ -86,6 +92,7 @@ model Customer {
   subscriptions    Subscription[]
   otpVerifications OTPVerification[]
   planBlocks       PlanBlock[]
+  initialTests     InitialTest[]
 
   @@map("customers")
 }
@@ -115,6 +122,7 @@ model Program {
   subscriptions  Subscription[]
   servicePeriods ServicePeriod[]
   planBlocks     PlanBlock[]
+  initialTests   InitialTest[]
 
   @@map("programs")
 }
@@ -260,6 +268,48 @@ model PlanEmail {
 
   @@index([planBlockId, createdAt])
   @@map("plan_emails")
+}
+
+/// Pruebas iniciales que se le piden a un cliente (Fase 12, RF-27, DECISIONS A47). El cliente guarda
+/// avance, las envía completas y las corrige hasta que recibe su plan.
+model InitialTest {
+  id          String            @id @default(uuid()) @db.Uuid
+  customerId  String            @db.Uuid
+  /// Programa cuyas pruebas se piden (los campos están en `src/content/initial-tests.ts`).
+  programId   String            @db.Uuid
+  status      InitialTestStatus @default(draft)
+  /// Resultados por campo: tiempos en segundos, cargas en libras y fechas AAAA-MM-DD.
+  results     Json              @default("{}")
+  comment     String?
+  /// Primer envío. Las correcciones no lo cambian.
+  submittedAt DateTime?
+  correctedAt DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  customer Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  program  Program           @relation(fields: [programId], references: [id], onDelete: Restrict)
+  links    InitialTestLink[]
+
+  @@index([customerId, createdAt])
+  @@index([programId])
+  @@map("initial_tests")
+}
+
+/// Enlace del cliente a su formulario de pruebas (Fase 12, DECISIONS A47). Sirve varias veces hasta
+/// que vence (guardar avance, enviar y corregir); puede haber varios vigentes para las mismas pruebas.
+model InitialTestLink {
+  id            String   @id @default(uuid()) @db.Uuid
+  initialTestId String   @db.Uuid
+  /// SHA-256 del token; el token en claro nunca se guarda.
+  tokenHash     String   @unique
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  initialTest InitialTest @relation(fields: [initialTestId], references: [id], onDelete: Cascade)
+
+  @@index([initialTestId])
+  @@map("initial_test_links")
 }
 
 /// Copia local del estado de la suscripción en Stripe (sincronizada por webhooks).

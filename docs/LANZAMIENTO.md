@@ -139,6 +139,11 @@ Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155`
       archivo en la ficha; "Reenviar plan"; un PIN incorrecto (no se envía nada). En celular y en escritorio. Incluir un
       PDF de casi 4 MB.
 - [ ] **Publicar la Fase 11**: su migración solo agrega una tabla; la versión anterior sigue funcionando mientras se publica.
+- [ ] **Pruebas iniciales (Fase 12)**: en la ficha de un cliente de prueba, "Pedir pruebas iniciales" y abrir el enlace en el
+      celular; guardar avance, cerrar y volver; enviar; revisar el correo de Ferro y la ficha; corregir un dato (llega el
+      aviso con el valor anterior); registrar una entrega y comprobar que ya no se puede corregir. Una vez por programa.
+- [ ] **Publicar la Fase 12**: su migración solo agrega tablas. **No mandar enlaces a clientes reales hasta publicar la
+      Fase 13**: faltan el aviso de privacidad y el borrado de los resultados a los 12 meses (DECISIONS A47).
 - [ ] Página 404 (`/no-existe`), privacidad y condiciones se ven bien en el celular.
 - [ ] Vista previa del enlace en WhatsApp (pegar `https://staging.<dominio>` en un chat): sale la imagen y el título.
 

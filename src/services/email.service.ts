@@ -3,6 +3,7 @@ import { getResendClient, RESEND_DEV_FROM } from "@/lib/resend";
 
 import {
   extraPaymentAlertEmail,
+  initialTestsEmail,
   paymentFailedAlertEmail,
   paymentFailedEmail,
   paymentNotCompletedEmail,
@@ -24,6 +25,7 @@ import {
   welcomeEmail,
   type EmailContent,
   type ExtraPaymentAlertEmailInput,
+  type InitialTestsEmailInput,
   type PaymentFailedAlertEmailInput,
   type PaymentFailedEmailInput,
   type PaymentNotCompletedEmailInput,
@@ -142,6 +144,11 @@ export function sendWelcomeEmail(input: WelcomeEmailInput & { to: string }): Pro
 /** Payment Received (Ferro): pago registrado, incluida una transferencia confirmada (RF-13). */
 export function sendPaymentReceivedEmail(input: PaymentReceivedEmailInput): Promise<EmailResult> {
   return sendEmail({ to: ferroEmail(), ...paymentReceivedEmail(input) });
+}
+
+/** Initial Tests (Ferro): el cliente envió o corrigió sus pruebas iniciales (RF-27). */
+export function sendInitialTestsEmail(input: InitialTestsEmailInput): Promise<EmailResult> {
+  return sendEmail({ to: ferroEmail(), ...initialTestsEmail(input) });
 }
 
 /** Plan Delivery (cliente): el plan en PDF que Ferro envía desde el panel (RF-26). */
