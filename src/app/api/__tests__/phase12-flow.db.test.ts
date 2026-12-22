@@ -338,7 +338,7 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 12 (pruebas iniciales) con Pos
       expect(await getInitialTestsView(token, prisma)).toEqual({ state: "expired" });
       expect((await send(submitRoute, token)).status).toBe(404);
     }
-    expect(await tests()).toEqual({ open: false, pending: null, results: [] });
+    expect(await tests()).toMatchObject({ open: false, pending: null, results: [] });
     // Repetirlo no hace nada más.
     expect(await cancel()).toMatchObject({ status: 200 });
     expect(await prisma.auditLog.count({ where: { action: "tests.links_cancelled" } })).toBe(1);

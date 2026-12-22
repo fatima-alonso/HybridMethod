@@ -16,29 +16,45 @@ const linkButton = "underline underline-offset-4 hover:text-volt disabled:opacit
 type CreatedLink = { url: string; programName: string; expiresAt: string };
 
 /**
- * "Pedir pruebas iniciales" en la ficha (Fase 12, DECISIONS A47): crea el enlace del cliente y lo
- * muestra una sola vez para copiarlo (el servidor solo guarda su hash). "Cerrar" solo quita el
+ * Pedir las pruebas iniciales desde la ficha (Fases 12 y 13, DECISIONS A47, A48). "Enviar enlace por
+ * correo" se lo manda al cliente; "Pedir pruebas iniciales" crea el enlace y lo muestra una sola vez
+ * para copiarlo (el servidor solo guarda su hash). "Cerrar" solo quita el
  * recuadro; "Cancelar enlace" lo desactiva.
  */
-export function RequestInitialTests({ customerId, open }: { customerId: string; open: boolean }) {
+export function RequestInitialTests({
+  customerId,
+  customerEmail,
+  open,
+  waiting,
+  canEmail,
+}: {
+  customerId: string;
+  customerEmail: string;
+  /** Tiene un enlace vigente. */
+  open: boolean;
+  /** Se esperan sus pruebas, aunque el enlace ya haya vencido. */
+  waiting: boolean;
+  canEmail: boolean;
+}) {
   const id = useId();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [emailing, setEmailing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [link, setLink] = useState<CreatedLink | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [cancelled, setCancelled] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const hydrated = useHydrated();
-  const hasLink = open || link !== null;
+  const hasLink = open || waiting || link !== null;
 
   /** POST a `/api/panel/initial-tests/…`. Sin sesión, lleva a Entrar. */
-  async function send<T>(action: "link" | "cancel"): Promise<T | null> {
+  async function send<T>(action: "link" | "email" | "cancel"): Promise<T | null> {
     if (busy) return null;
     setBusy(true);
     setError(null);
     setCopied(null);
-    setCancelled(false);
+    setNotice(null);
     const result = await postJson<T>(`/api/panel/initial-tests/${action}`, { customerId });
     setBusy(false);
     if (result.ok) {
@@ -62,11 +78,18 @@ export function RequestInitialTests({ customerId, open }: { customerId: string; 
     if (created) setLink(created);
   }
 
+  async function email() {
+    setEmailing(true);
+    const sent = await send("email");
+    setEmailing(false);
+    if (sent) setNotice(PANEL_TESTS.emailSent(customerEmail));
+  }
+
   async function cancel() {
     if (!(await send("cancel"))) return;
     setLink(null);
     setConfirming(false);
-    setCancelled(true);
+    setNotice(PANEL_TESTS.cancelled);
   }
 
   async function copy(url: string) {
@@ -112,9 +135,9 @@ export function RequestInitialTests({ customerId, open }: { customerId: string; 
       <p role="alert" className="text-sm font-semibold text-volt">
         {error ?? ""}
       </p>
-      {cancelled ? (
+      {notice ? (
         <p role="status" className="font-semibold text-volt">
-          {PANEL_TESTS.cancelled}
+          {notice}
         </p>
       ) : null}
       {confirming ? (
@@ -143,14 +166,33 @@ export function RequestInitialTests({ customerId, open }: { customerId: string; 
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          {canEmail ? (
+            <button
+              type="button"
+              disabled={busy || !hydrated}
+              aria-busy={emailing}
+              onClick={() => void email()}
+              className={`w-full sm:w-auto ${buttonSecondary}`}
+            >
+              {emailing
+                ? PANEL_TESTS.sendingEmail
+                : hasLink
+                  ? PANEL_TESTS.resendEmail
+                  : PANEL_TESTS.sendEmail}
+            </button>
+          ) : null}
           <button
             type="button"
             disabled={busy || !hydrated}
-            aria-busy={busy}
+            aria-busy={busy && !emailing}
             onClick={() => void create()}
-            className={hasLink ? linkButton : `w-full sm:w-auto ${buttonSecondary}`}
+            className={hasLink || canEmail ? linkButton : `w-full sm:w-auto ${buttonSecondary}`}
           >
-            {busy ? PANEL_TESTS.requesting : hasLink ? PANEL_TESTS.newLink : PANEL_TESTS.request}
+            {busy && !emailing
+              ? PANEL_TESTS.requesting
+              : hasLink
+                ? PANEL_TESTS.newLink
+                : PANEL_TESTS.request}
           </button>
           {hasLink ? (
             <button

@@ -1,5 +1,7 @@
 import type { Contract, Payment, ServicePeriod } from "@/generated/prisma/client";
+import { isProgramSlug } from "@/content/programs";
 import { getPrisma, type Db } from "@/lib/prisma";
+import { addDays, businessDate, dateStringToDbDate } from "@/utils/business-calendar";
 import { addOneBusinessMonth, numberCustomerMonths } from "@/utils/service-period";
 
 import { NON_RENEWING } from "./contract.service";
@@ -59,10 +61,21 @@ export async function customerMonthNumber(
   return numberCustomerMonths(periods).get(period.id) ?? period.sequence;
 }
 
-/** Registra el mes pagado (`sequence` = siguiente número de mes del contrato). */
+/** Días naturales entre el pago y el recordatorio de las pruebas (B21 c). */
+export const TESTS_REMINDER_DAYS = 2;
+
+/** Un mes pagado recién creado y, si con él se pidieron pruebas iniciales, cuáles. */
+export type NewServicePeriod = ServicePeriod & { initialTestId: string | null };
+
+/**
+ * Registra el mes pagado (`sequence` = siguiente número de mes del contrato). Si es el "Mes 1" del
+ * cliente (nuevo, cambio de programa o regreso después de un mes o más), también le pide las pruebas
+ * iniciales de ese programa, en la misma transacción que el pago (Fase 13, DECISIONS A48). El enlace
+ * se crea después, al mandar el correo.
+ */
 export async function createServicePeriod(
   input: {
-    contract: Pick<Contract, "id" | "programId">;
+    contract: Pick<Contract, "id" | "programId" | "customerId">;
     payment: Pick<Payment, "id">;
     /** Programa de ese mes si no es el del contrato (suscripción con cambio de plan, A21). */
     programId?: string;
@@ -71,9 +84,9 @@ export async function createServicePeriod(
     serviceEndDate: Date;
   },
   db: Db = getPrisma(),
-): Promise<ServicePeriod> {
+): Promise<NewServicePeriod> {
   const previous = await db.servicePeriod.count({ where: { contractId: input.contract.id } });
-  return db.servicePeriod.create({
+  const period = await db.servicePeriod.create({
     data: {
       contractId: input.contract.id,
       paymentId: input.payment.id,
@@ -85,4 +98,24 @@ export async function createServicePeriod(
       createdAt: input.paidAt,
     },
   });
+  return { ...period, initialTestId: await askForTests(period, input.contract.customerId, db) };
+}
+
+async function askForTests(
+  period: ServicePeriod,
+  customerId: string,
+  db: Db,
+): Promise<string | null> {
+  if ((await customerMonthNumber(period, customerId, db)) !== 1) return null;
+  const program = await db.program.findUniqueOrThrow({ where: { id: period.programId } });
+  if (!isProgramSlug(program.slug)) return null;
+  const test = await db.initialTest.create({
+    data: {
+      customerId,
+      programId: program.id,
+      reminderDueOn: dateStringToDbDate(addDays(businessDate(period.paidAt), TESTS_REMINDER_DAYS)),
+      createdAt: period.paidAt,
+    },
+  });
+  return test.id;
 }

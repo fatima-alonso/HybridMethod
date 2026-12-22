@@ -7,6 +7,7 @@ import {
   completeExpiredContracts,
   expireStalePendingContracts,
 } from "./contract.service";
+import { purgeOldTestResults, sendTestsReminders } from "./initial-tests-jobs.service";
 import { purgeOldSessions } from "./session.service";
 import { purgeOldVerificationCodes } from "./verification.service";
 
@@ -27,6 +28,10 @@ export type DailyJobsResult = {
   otpCodesPurged: number;
   /** Sesiones del panel vencidas o cerradas hace más de 30 días que se borraron (A43). */
   sessionsPurged: number;
+  /** Pruebas iniciales borradas a los 12 meses del último mes pagado (A48). */
+  testsPurged: number;
+  /** Recordatorios de pruebas iniciales que salieron (A48). */
+  testsReminded: number;
 };
 
 export async function runDailyJobs(
@@ -40,6 +45,9 @@ export async function runDailyJobs(
   const rateLimitBucketsPurged = await purgeRateLimitBuckets(undefined, db, now);
   const otpCodesPurged = await purgeOldVerificationCodes(db, now);
   const sessionsPurged = await purgeOldSessions(db, now);
+  const testsPurged = await purgeOldTestResults(db, now);
+  // Al final: es lo único que depende de un servicio externo.
+  const testsReminded = await sendTestsReminders(db, now);
   return {
     expiredPending,
     scheduledActivated,
@@ -47,6 +55,8 @@ export async function runDailyJobs(
     rateLimitBucketsPurged,
     otpCodesPurged,
     sessionsPurged,
+    testsPurged,
+    testsReminded,
   };
 }
 

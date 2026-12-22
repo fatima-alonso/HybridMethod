@@ -117,7 +117,13 @@ describe.skipIf(!testDatabaseUrl)("clientes del panel (Fase 9, DECISIONS B20 c)"
     await customerWith("Diego Sin Pago", [], { pendingOnly: true });
 
     const pending = await listPanelCustomers({ filter: "pendientes" }, prisma, now);
-    expect(pending.counts).toEqual({ pendientes: 1, activos: 2, inactivos: 1, todos: 3 });
+    expect(pending.counts).toEqual({
+      pendientes: 1,
+      pruebas: 0,
+      activos: 2,
+      inactivos: 1,
+      todos: 3,
+    });
     expect(pending.rows.map((r) => r.id)).toEqual([ana.id]);
     expect(pending.rows[0]).toMatchObject({
       active: true,

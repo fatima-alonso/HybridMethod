@@ -20,6 +20,7 @@ import {
   MAX_CUSTOMER_QUERY_LENGTH,
   normalizeCustomerQuery,
   selectCustomers,
+  testsOverdue,
   type CustomerFilter,
   type CustomerListItem,
 } from "@/utils/panel-customer-list";
@@ -32,6 +33,8 @@ export type CustomerListEntry = CustomerListItem & {
   coverageEndLabel: string;
   /** Cómo va su plan; `null` si está inactivo. */
   planLabel: string | null;
+  /** Cuánto lleva sin enviar sus pruebas iniciales; `null` si no se esperan. */
+  testsLabel: string | null;
   whatsappHref: string;
 };
 
@@ -180,14 +183,17 @@ export function CustomerList({ customers, initialFilter, initialQuery }: Props) 
   );
 }
 
+const highlight = "inline-block bg-volt px-2 py-1 text-sm font-semibold text-ink";
+
 function PlanBadge({ row }: { row: CustomerListEntry }) {
   if (!row.active) {
     return <span className="text-sm text-bone/60">{PANEL_CUSTOMERS.inactive}</span>;
   }
-  if (row.pendingPlan) {
+  if (row.pendingPlan) return <span className={highlight}>{row.planLabel}</span>;
+  if (row.testsWaitingDays !== null) {
     return (
-      <span className="inline-block bg-volt px-2 py-1 text-sm font-semibold text-ink">
-        {row.planLabel}
+      <span className={testsOverdue(row.testsWaitingDays) ? highlight : "text-sm text-bone/85"}>
+        {row.testsLabel}
       </span>
     );
   }

@@ -6,7 +6,7 @@ import type {
   SubscriptionStatus,
 } from "@/generated/prisma/client";
 import { getPrisma, type Db } from "@/lib/prisma";
-import { businessDate, type DateString } from "@/utils/business-calendar";
+import { businessDate, businessDaysBetween, type DateString } from "@/utils/business-calendar";
 import {
   countCustomers,
   DEFAULT_CUSTOMER_FILTER,
@@ -16,7 +16,7 @@ import {
   type CustomerListItem,
 } from "@/utils/panel-customer-list";
 import { needsPlan, planStatus, planUrgency, type PlanStatus } from "@/utils/plan-block";
-import { numberCustomerMonths } from "@/utils/service-period";
+import { firstMonthOf, numberCustomerMonths } from "@/utils/service-period";
 
 import {
   deliveryDateRange,
@@ -26,7 +26,12 @@ import {
   type DeliveryDateRange,
   type PlanBlockSummary,
 } from "./delivery.service";
-import { summarizeInitialTests, type PanelInitialTests } from "./initial-tests.service";
+import {
+  currentTests,
+  isWaitingForTests,
+  summarizeInitialTests,
+  type PanelInitialTests,
+} from "./initial-tests.service";
 import { planEmailStatus, type PlanEmailStatus } from "./plan-email.service";
 
 /**
@@ -39,6 +44,9 @@ import { planEmailStatus, type PlanEmailStatus } from "./plan-email.service";
  * - **Pendiente de plan**: activo sin ningún bloque de plan, o cuyo último bloque ya terminó o
  *   termina en 3 días hábiles o menos (`utils/plan-block`). También aparece si a su última entrega
  *   le falta la duración. Los pendientes también cuentan como activos.
+ * - **Esperando pruebas** (Fase 13, A48): activo al que se le pidieron sus pruebas iniciales y no las
+ *   ha enviado. Mientras tanto no está pendiente de plan; sale al enviarlas, al recibir su plan, si
+ *   Ferro cancela el enlace o al terminar su mes pagado. También cuenta como activo.
  * - **Todos**: activos e inactivos. Quien nunca pagó (solo verificó su correo o dejó una
  *   transferencia pendiente) no aparece.
  */
@@ -78,6 +86,8 @@ export type PanelCustomerList = {
 
 type PeriodRow = {
   id: string;
+  programId: string;
+  paidAt: Date;
   startDate: Date;
   endDate: Date;
   program: { name: string };
@@ -107,6 +117,20 @@ function coveredSince(periods: PeriodRow[], current: PeriodRow): DateString {
   return since;
 }
 
+/**
+ * Desde cuándo toca prepararle el plan: el inicio de su racha de meses pagados o, si se le pidieron
+ * pruebas, el día en que las envió.
+ */
+function planSince(
+  periods: PeriodRow[],
+  current: PeriodRow,
+  tests: { submittedAt: Date | null } | null,
+): DateString {
+  const since = coveredSince(periods, current);
+  const submitted = tests?.submittedAt ? businessDate(tests.submittedAt) : since;
+  return submitted > since ? submitted : since;
+}
+
 function latestPeriodOf<T extends PeriodRow>(periods: T[]): T | null {
   return [...periods].sort((a, b) => b.endDate.getTime() - a.endDate.getTime())[0] ?? null;
 }
@@ -126,12 +150,17 @@ export async function listPanelCustomers(
       email: true,
       whatsapp: true,
       planBlocks: { ...LIVE_BLOCKS, take: 1 },
+      initialTests: {
+        select: { programId: true, createdAt: true, submittedAt: true, cancelledAt: true },
+      },
       contracts: {
         select: {
           paymentType: true,
           servicePeriods: {
             select: {
               id: true,
+              programId: true,
+              paidAt: true,
               startDate: true,
               endDate: true,
               program: { select: { name: true } },
@@ -152,14 +181,21 @@ export async function listPanelCustomers(
     const shown = current ?? latestPeriodOf(periods);
     if (!shown) continue;
     const latest = customer.planBlocks[0] ? summarizePlanBlock(customer.planBlocks[0]) : null;
-    const plan = current ? planStatus(latest, coveredSince(periods, current), today) : null;
+    const tests = current
+      ? currentTests(customer.initialTests, firstMonthOf(periods, current.id))
+      : null;
+    const waiting = isWaitingForTests(tests, customer.planBlocks) ? tests : null;
+    const plan = current ? planStatus(latest, planSince(periods, current, tests), today) : null;
     all.push({
       id: customer.id,
       fullName: customer.fullName,
       email: customer.email,
       whatsapp: customer.whatsapp,
       active: Boolean(current),
-      pendingPlan: Boolean(plan && needsPlan(plan)),
+      pendingPlan: Boolean(plan && needsPlan(plan) && !waiting),
+      testsWaitingDays: waiting
+        ? businessDaysBetween(businessDate(waiting.createdAt), today)
+        : null,
       plan,
       planUrgency: plan ? planUrgency(plan) : 0,
       programName: shown.program.name,
@@ -252,6 +288,8 @@ export type PanelCustomerDetail = {
   createdAt: Date;
   active: boolean;
   pendingPlan: boolean;
+  /** Días hábiles esperando sus pruebas; `null` si no se esperan. */
+  testsWaitingDays: number | null;
   plan: PlanStatus | null;
   /** Bloques de plan, el más reciente primero. */
   blocks: PanelPlanBlock[];
@@ -313,8 +351,12 @@ export async function getPanelCustomer(
 
   const monthNumbers = numberCustomerMonths(periods);
   const summaries = customer.planBlocks.map(summarizePlanBlock);
+  const requested = current
+    ? currentTests(customer.initialTests, firstMonthOf(periods, current.id))
+    : null;
+  const tests = summarizeInitialTests(customer.initialTests, requested, customer.planBlocks, now);
   const plan = current
-    ? planStatus(summaries[0] ?? null, coveredSince(periods, current), today)
+    ? planStatus(summaries[0] ?? null, planSince(periods, current, requested), today)
     : null;
   /** El formulario de una entrega que va después del bloque `previous`. */
   const deliveryFormAfter = (previous: PlanBlockSummary | undefined): PanelDeliveryForm => ({
@@ -400,15 +442,13 @@ export async function getPanelCustomer(
     whatsapp: customer.whatsapp,
     createdAt: customer.createdAt,
     active: Boolean(current),
-    pendingPlan: Boolean(plan && needsPlan(plan)),
+    pendingPlan: Boolean(plan && needsPlan(plan) && !tests.pending),
+    testsWaitingDays: tests.pending
+      ? businessDaysBetween(businessDate(tests.pending.requestedAt), today)
+      : null,
     plan,
     blocks,
-    tests: summarizeInitialTests(
-      customer.initialTests,
-      customer.planBlocks,
-      current?.programId ?? null,
-      now,
-    ),
+    tests,
     newDelivery: deliveryFormAfter(summaries[0]),
     periods: panelPeriods,
     payments,

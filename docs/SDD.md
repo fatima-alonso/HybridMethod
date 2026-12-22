@@ -3,9 +3,9 @@
 
 | | |
 |---|---|
-| **Versión** | 1.27 |
+| **Versión** | 1.28 |
 | **Estado** | Diseño técnico actualizado |
-| **Relacionado con** | SRS v1.17 |
+| **Relacionado con** | SRS v1.18 |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 
 ### Historial de cambios
@@ -20,6 +20,7 @@
 | 1.10 | 2026-11-25 | Fase 4, parte 2 (DECISIONS A25): §4 `contract-request`, `service-period`, `delivery` y `cron` services; §7.3 respuestas (`outcome`, 201/200, 409) y `pendingAction`; §7.8 festivos de la LFT, horario del cron y reintento de recordatorios. |
 | 1.9 | 2026-11-24 | Fase 4, confirmación de transferencias (DECISIONS A23): §4 `transfer-approval.service`; §7.6 conteo de intentos antes de comparar el PIN, respuestas y rate limits de la confirmación y la regeneración; §9.3 PIN de 6 a 12 dígitos solo con bcrypt. |
 | 1.20 | 2026-12-04 | Fase 7C, revisión de seguridad (DECISIONS A36): §4 `security-headers`; §9.5 encabezados de seguridad, CSP en Report-Only, rutas `POST` solo JSON, IP de los rate limits; §9.6 los códigos de verificación se borran un día después de vencer. |
+| 1.28 | 2026-12-22 | Fase 13 (DECISIONS A48): §4 `initial-tests-jobs.service`, `test-guides` y `assets/guias/`; §5 InitialTest con `reminderDueOn`, `reminderSentAt` y `cancelledAt`; §6.2 Welcome con pruebas y Tests Request; §7.8 recordatorio y borrado en el cron; §7.9 filtro `pruebas`; §7.10 envío por correo; §8.8; §12.3. |
 | 1.27 | 2026-12-22 | Fase 12 (DECISIONS A47): entidades InitialTest e InitialTestLink (§5), correo Initial Tests (§6.2), §7.10 pruebas iniciales, §8.8, §9.3, §9.4, §10 y §12. |
 | 1.26 | 2026-12-22 | El botón de entrega de los correos abre la ficha del panel (DECISIONS A46): §5.3 PlanDeliveryLink ya no se crea; §7.8; §7.9 `?cliente=` al entrar; §8.6; §9.3. |
 | 1.25 | 2026-12-22 | Fase 11, envío del plan en PDF (DECISIONS A45): §4 `plan-email.service`, `plan-file` y rutas `deliveries/email` y `deliveries/resend`; §5.3 entidad PlanEmail; §6.2 Plan Delivery; §7.9; §8.6; §9.5 excepción a "solo JSON"; §9.7 bloqueo temporal del PIN; §10; §12; §13. |
@@ -133,6 +134,7 @@ the-hybrid-method/
 │   ├── schema.prisma
 │   ├── seed.ts
 │   └── migrations/
+├── assets/guias/              # guías en PDF de las pruebas, adjuntas a los correos (Fase 13)
 ├── public/
 │   ├── images/
 │   ├── logos/
@@ -177,7 +179,7 @@ the-hybrid-method/
 │   │       ├── portal/
 │   │       ├── plan-delivery/
 │   │       ├── initial-tests/    # save, submit (Fase 12)
-│   │       ├── panel/            # login/request, login/confirm, logout, logout-all, deliveries, deliveries/correct, deliveries/remove, deliveries/email, deliveries/resend, initial-tests/link, initial-tests/cancel (Fases 9 a 12)
+│   │       ├── panel/            # login/request, login/confirm, logout, logout-all, deliveries, deliveries/correct, deliveries/remove, deliveries/email, deliveries/resend, initial-tests/link, initial-tests/email, initial-tests/cancel (Fases 9 a 13)
 │   │       ├── cron/
 │   │       ├── verification/
 │   │       └── webhooks/
@@ -224,6 +226,7 @@ the-hybrid-method/
 │   │   ├── delivery.service.ts
 │   │   ├── plan-email.service.ts     # envío del plan en PDF, con PIN (Fase 11)
 │   │   ├── initial-tests.service.ts  # pruebas iniciales: enlace, avance, envío y corrección (Fase 12)
+│   │   ├── initial-tests-jobs.service.ts  # recordatorio y borrado a los 12 meses (Fase 13)
 │   │   ├── cron.service.ts
 │   │   ├── one-time-code.service.ts  # códigos de un solo uso por propósito (Fase 9)
 │   │   ├── session.service.ts        # sesiones genéricas: crear, validar, cerrar (Fase 9)
@@ -514,7 +517,10 @@ Las pruebas iniciales que se le piden a un cliente (Fase 12, DECISIONS A47).
 | comment | String? | Comentario del cliente, hasta 500 caracteres |
 | submittedAt | DateTime? | Primer envío; las correcciones no lo cambian |
 | correctedAt | DateTime? | Última corrección |
-| createdAt | DateTime | Cuándo se pidieron |
+| reminderDueOn | Date? | Día del recordatorio: 2 días naturales después del pago. Nulo si las pidió Ferro a mano (Fase 13) |
+| reminderSentAt | DateTime? | Cuándo se mandó el recordatorio |
+| cancelledAt | DateTime? | Ferro canceló el enlace: ya no se esperan. Se limpia al crear otro |
+| createdAt | DateTime | Cuándo se pidieron; si fue con el pago, la fecha de pago |
 | updatedAt | DateTime | Última actualización |
 
 Restricciones (CHECK): `submitted` si y solo si tiene `submittedAt`; `correctedAt` exige `submittedAt`. Los campos de cada programa, sus etiquetas y sus límites están en `src/content/initial-tests.ts`; una clave ya usada no cambia de significado.
@@ -597,7 +603,7 @@ Registra las operaciones sensibles (confirmación de transferencias, intentos fa
 | Campo | Tipo | Descripción |
 |---|---|---|
 | id | String / UUID | Identificador |
-| action | String | Acción (`transfer.approved`, `transfer.pin_failed`, `transfer.link_regenerated`, `plan.delivered`, `plan.corrected`, `plan.removed`, `plan.emailed`, `plan.email_failed`, `plan.pin_failed`, `tests.link_created`, `tests.links_cancelled`, `tests.submitted`, `tests.corrected`, `tests.notification_failed`, `admin.login`, `admin.login_failed`, `admin.logout`, …) |
+| action | String | Acción (`transfer.approved`, `transfer.pin_failed`, `transfer.link_regenerated`, `plan.delivered`, `plan.corrected`, `plan.removed`, `plan.emailed`, `plan.email_failed`, `plan.pin_failed`, `tests.link_created`, `tests.links_cancelled`, `tests.submitted`, `tests.corrected`, `tests.notification_failed`, `tests.request_failed`, `tests.reminder_failed`, `tests.purged`, `admin.login`, `admin.login_failed`, `admin.logout`, …) |
 | actor | String | Quién la hizo (`ferro`, `customer:<id>`, `system`, `stripe`) |
 | entityType | String | Entidad afectada |
 | entityId | String | ID de la entidad |
@@ -657,7 +663,8 @@ Resend envía los correos electrónicos.
 |---|---|---|
 | Verification Code | Cliente | Solicitud de verificación de correo |
 | Purchase Confirmation | Cliente | Pago inicial exitoso |
-| Welcome Email | Cliente | Activación del servicio (incluye "Ferro te entregará tu plan en 3 a 5 días hábiles" y, si `WHATSAPP_COMMUNITY_URL` está configurada, el botón "Unirme a la comunidad HM", DECISIONS A42) |
+| Welcome Email | Cliente | Activación del servicio (incluye "Ferro te entregará tu plan en 3 a 5 días hábiles" y, si `WHATSAPP_COMMUNITY_URL` está configurada, el botón "Unirme a la comunidad HM", DECISIONS A42). Si con ese pago se piden pruebas: siguientes pasos, guía adjunta y botón "Registrar mis pruebas" (DECISIONS A48) |
+| Tests Request | Cliente | Enlace a sus pruebas y guía adjunta: cambio de programa al renovar, recordatorio único o envío desde el panel (Fase 13, DECISIONS A48) |
 | Plan Delivery | Cliente | Ferro envía o reenvía el plan desde el panel: fechas del bloque, mensaje, PDF adjunto y botón "Contactar a Ferro por WhatsApp" (Fase 11, DECISIONS A45) |
 | Initial Tests | Entrenador | El cliente envió o corrigió sus pruebas: tabla de resultados (con el valor anterior de lo que cambió), comentario, ficha del panel y WhatsApp del cliente (Fase 12, DECISIONS A47) |
 | Transfer Pending | Entrenador | Nueva transferencia pendiente (incluye el enlace privado) |
@@ -960,6 +967,8 @@ No cambia estados, periodos ni cobros, y no envía correos. Si el mes ya tenía 
 - Purgar los códigos de un solo uso vencidos hace más de un día y las sesiones del panel vencidas o cerradas hace más de 30 días.
 - Desde la Fase 9 **no** envía el recordatorio por cliente de entrega pendiente (DECISIONS B20 d, A43): los pendientes se ven en el panel.
 - Purgar `rate_limit_buckets`.
+- Borrar las pruebas iniciales (y sus enlaces) de quien terminó su último mes pagado hace 12 meses o más, con `tests.purged` (Fase 13).
+- Mandar el recordatorio de las pruebas iniciales (Fase 13): `reminderDueOn` ya llegó, sin enviar, sin cancelar, sin recordatorio previo, con un mes pagado que no ha terminado y sin plan posterior. Marca `reminderSentAt` antes de enviar; solo lo deshace si Resend rechazó el correo, y entonces se intenta al día siguiente.
 
 Los días hábiles (sin sábados, domingos ni los días de descanso obligatorio de la LFT, art. 74) están en `src/utils/business-calendar.ts`; el panel los usa para contar los días que un cliente lleva esperando su plan. `vercel.json` programa el cron a las 14:05 UTC (8:05 en Ciudad de México) (DECISIONS A25).
 
@@ -990,12 +999,16 @@ Las dos, además de los errores de las otras tres: `400`/`422 invalid_file`, `41
 
 Sin una sesión válida (sin cookie, alterada, vencida o cerrada), toda ruta que la exige responde `401 session_required`, sin datos, y borra la cookie.
 
-**Páginas.** `GET /panel/entrar` (si ya hay sesión, lleva a Clientes; con `?cliente=<uuid>`, a la ficha de ese cliente, también después de entrar: `utils/panel-links.ts` ignora cualquier valor que no sea un UUID); `GET /panel` → `/panel/clientes`; `GET /panel/clientes?filtro=pendientes|activos|inactivos|todos&q=…` y `GET /panel/clientes/[id]`. Cada página valida la sesión contra la BD antes de leer datos (`requirePanelPageSession`) y si no hay una válida redirige a `/panel/entrar` (desde una ficha, con su `?cliente=`); `src/proxy.ts` además responde `307` a esas páginas cuando llegan sin cookie. Definiciones de los filtros y orden en DECISIONS A43 y A44 (`panel-customers.service`, con la lógica pura en `utils/panel-customer-list.ts` y `utils/plan-block.ts`). Clientes manda a todos los clientes que pagaron y `components/panel/CustomerList` filtra y busca en el navegador mientras Ferro escribe, actualizando la URL con `history.replaceState`; `filtro` y `q` solo fijan la vista inicial.
+**Páginas.** `GET /panel/entrar` (si ya hay sesión, lleva a Clientes; con `?cliente=<uuid>`, a la ficha de ese cliente, también después de entrar: `utils/panel-links.ts` ignora cualquier valor que no sea un UUID); `GET /panel` → `/panel/clientes`; `GET /panel/clientes?filtro=pendientes|pruebas|activos|inactivos|todos&q=…` y `GET /panel/clientes/[id]`. Cada página valida la sesión contra la BD antes de leer datos (`requirePanelPageSession`) y si no hay una válida redirige a `/panel/entrar` (desde una ficha, con su `?cliente=`); `src/proxy.ts` además responde `307` a esas páginas cuando llegan sin cookie. Definiciones de los filtros y orden en DECISIONS A43, A44 y A48 (`panel-customers.service`, con la lógica pura en `utils/panel-customer-list.ts` y `utils/plan-block.ts`). Clientes manda a todos los clientes que pagaron y `components/panel/CustomerList` filtra y busca en el navegador mientras Ferro escribe, actualizando la URL con `history.replaceState`; `filtro` y `q` solo fijan la vista inicial.
 
-### 7.10 Pruebas iniciales (Fase 12, DECISIONS A47)
+### 7.10 Pruebas iniciales (Fases 12 y 13, DECISIONS A47, A48)
+**Cuándo se piden.** `createServicePeriod` crea el InitialTest en la misma transacción que el mes pagado cuando ese mes es el "Mes 1" del cliente (`numberCustomerMonths`). El enlace se crea después, al mandar el correo (`createTestsInvitation`). Las pruebas del mes vigente son las más recientes del mismo programa pedidas desde ese "Mes 1" (`firstMonthOf`, `currentTests`); se esperan si no se enviaron, no se cancelaron y no hay un plan posterior.
+
+**`POST /api/panel/initial-tests/email`** (exige sesión, sin PIN) `{ "customerId" }` → crea un enlace como `/link` y se lo manda al cliente con la guía. No devuelve el enlace. `404`, `409 no_current_month`, `409 already_submitted` si ya las envió, `502 email_failed`. Rate limit: el de las acciones del panel y 5 por cliente cada hora.
+
 **`POST /api/panel/initial-tests/link`** (exige sesión, sin PIN) `{ "customerId" }` → crea un enlace al formulario del programa del mes vigente: `200 { url, programName, expiresAt }`. Reutiliza las pruebas de ese programa que todavía se pueden llenar o corregir; si no hay, crea unas nuevas. `404` si el cliente no existe, `409 no_current_month` si no tiene un mes vigente. Rate limit: el de las acciones del panel.
 
-**`POST /api/panel/initial-tests/cancel`** (exige sesión, sin PIN) `{ "customerId" }` → vence en ese momento todos los enlaces vigentes del cliente (`expiresAt = now`), sin borrar sus pruebas. Repetirlo no hace nada. `404` si el cliente no existe.
+**`POST /api/panel/initial-tests/cancel`** (exige sesión, sin PIN) `{ "customerId" }` → vence en ese momento todos los enlaces vigentes del cliente (`expiresAt = now`) y marca `cancelledAt` en las pruebas que no ha enviado, sin borrarlas: deja de estar en "Esperando pruebas". Repetirlo no hace nada. `404` si el cliente no existe.
 
 **`GET /pruebas/[token]`** → página del cliente, de solo lectura: formulario, resultados enviados o aviso de que ya tiene su plan. Solo muestra el nombre de pila, el programa y sus resultados. `noindex`, `no-referrer` y `no-store`.
 
@@ -1166,8 +1179,8 @@ Cada página y cada /api/panel/* valida la sesión contra la BD -> sin sesión: 
 Cerrar sesión / cerrar todas -> revokedAt -> la cookie deja de servir al momento
 ```
 
-### 8.8 Pruebas iniciales (Fase 12)
-1. Ferro crea el enlace en la ficha y se lo manda al cliente. En la Fase 13 irá en el correo de bienvenida.
+### 8.8 Pruebas iniciales (Fases 12 y 13)
+1. El pago del "Mes 1" pide las pruebas y el cliente recibe el enlace en la bienvenida (o en Tests Request, si cambió de programa al renovar). A los 2 días, un recordatorio. Ferro puede reenviarlo desde la ficha.
 2. El cliente guarda avance las veces que quiera y envía los resultados completos.
 3. Cada escritura bloquea la fila del cliente (`FOR UPDATE`), igual que las entregas, y vuelve a comprobar que no haya recibido su plan: una entrega sin quitar, registrada después de pedir las pruebas y con fecha de ese día o posterior.
 4. Después de la transacción, Ferro recibe el correo. Si falla, se registra (`tests.notification_failed`) y los resultados siguen en la ficha.
@@ -1388,6 +1401,7 @@ Interacciones con:
 - Panel (Fase 9): código y PIN correctos, incorrectos, vencido, reutilizado, de otro propósito y de otro correo; rate limit; respuestas idénticas para el correo autorizado y cualquier otro; sesión vencida, cerrada y cookie alterada; cada ruta de `/api/panel` sin sesión responde `401` sin datos y cada página redirige a `/panel/entrar`.
 - Envío del plan (Fase 11): sin sesión, sin el encabezado `X-HM-Panel`, PIN incorrecto, bloqueo temporal (y que el resto del panel siga), solicitudes simultáneas, archivo que no es PDF y archivo grande.
 - Pruebas iniciales (Fase 12): crear el enlace sin sesión, enlace inventado o vencido, rate limit, comentario escapado en el correo y ningún valor en la bitácora.
+- Pedir las pruebas (Fase 13): cada caso en que se piden o no, recordatorio único también con dos ejecuciones simultáneas, filtros con y sin pruebas, borrado a los 12 meses y envío desde el panel sin sesión.
 
 ### 12.4 Pruebas de interfaz
 - Diseño responsive.

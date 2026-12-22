@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { CustomerList, type CustomerListEntry } from "@/components/panel/CustomerList";
-import { PANEL_CUSTOMERS, PANEL_META, planStatusLabel } from "@/content/panel";
+import { PANEL_CUSTOMERS, PANEL_META, planStatusLabel, testsWaitingLabel } from "@/content/panel";
 import {
   listPanelCustomers,
   parseCustomerFilter,
@@ -18,8 +18,8 @@ import { requirePanelPageSession } from "../../_lib/session";
 export const metadata: Metadata = { title: PANEL_META.customersTitle };
 
 /**
- * `GET /panel/clientes?filtro=…&q=…` (SDD §7.9, DECISIONS B20 c): Pendientes de plan, Activos,
- * Inactivos y Todos, con búsqueda por nombre o correo. Exige la sesión del panel. Manda a todos
+ * `GET /panel/clientes?filtro=…&q=…` (SDD §7.9, DECISIONS B20 c): Pendientes de plan, Esperando
+ * pruebas, Activos, Inactivos y Todos, con búsqueda por nombre o correo. Exige la sesión del panel. Manda a todos
  * los clientes una vez; `CustomerList` filtra y busca en el navegador mientras Ferro escribe.
  */
 export default function PanelCustomersPage({ searchParams }: PageProps<"/panel/clientes">) {
@@ -66,6 +66,8 @@ async function Customers({
     active: row.active,
     pendingPlan: row.pendingPlan,
     planUrgency: row.planUrgency,
+    testsWaitingDays: row.testsWaitingDays,
+    testsLabel: row.testsWaitingDays === null ? null : testsWaitingLabel(row.testsWaitingDays),
     planLabel: row.plan ? planStatusLabel(row.plan) : null,
     coverageEndTime: row.coverageEndTime,
     coverageEndLabel: formatBusinessDate(row.coverageEnd),

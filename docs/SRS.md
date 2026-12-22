@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.17 |
+| **Versión** | 1.18 |
 | **Estado** | Actualizado para desarrollo |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 | **Tipo de sistema** | Landing page informativa y plataforma básica de contratación y pagos |
@@ -15,6 +15,7 @@
 | 1.4 | 2026-11-23 | Se incorporan las decisiones de `docs/DECISIONS.md` (A1–A8): verificación de correo obligatoria antes de contratar, confirmación de transferencias con enlace + PIN, eliminación de la acción de rechazo, mismo precio para el pago único y la suscripción, y expiración de enlaces definida. |
 | 1.5 | 2026-11-23 | RF-05: se define el formato permitido del número de WhatsApp (DECISIONS A11). |
 | 1.6 | 2026-11-23 | RF-04/RF-05: WhatsApp de cualquier país con selector de lada (México por defecto), validado por país y guardado en E.164 (DECISIONS A15, reemplaza a A11). |
+| 1.18 | 2026-12-22 | Fase 13 (DECISIONS B21, A48): RF-27 cuándo se piden las pruebas, recordatorio y borrado a los 12 meses; RF-14 correos con el enlace; RF-25 "Esperando pruebas". |
 | 1.17 | 2026-12-22 | Fase 12 (DECISIONS B21, A47): RF-27 formulario de pruebas iniciales por programa; RF-13, RF-25, RN-06, §2, §3, §10 y §12. |
 | 1.16 | 2026-12-22 | El botón del correo de compra abre la ficha del cliente en el panel (DECISIONS A46): RF-20, RF-23, §2 y §10. |
 | 1.15 | 2026-12-22 | Fase 11 (DECISIONS B20, B21, A45): RF-26 envío del plan en PDF por correo desde el panel, con el PIN; RF-14, RF-25, RN-07, §1, §2, §3.3 y §10. |
@@ -338,7 +339,8 @@ La dirección de correo definitiva ya está disponible y deberá agregarse a la 
 El sistema deberá enviar:
 - El código de verificación de correo.
 - La confirmación de compra.
-- El correo de bienvenida, con el aviso de que Ferro entregará el plan en 3 a 5 días hábiles y, si está configurado, el botón para unirse al grupo de WhatsApp de la comunidad HM (DECISIONS A42).
+- El correo de bienvenida, con el aviso de que Ferro entregará el plan en 3 a 5 días hábiles y, si está configurado, el botón para unirse al grupo de WhatsApp de la comunidad HM (DECISIONS A42). Si se le piden pruebas iniciales, también los siguientes pasos, la guía en PDF de su programa y el botón "Registrar mis pruebas" (RF-27).
+- Las pruebas iniciales de su programa nuevo, si cambió de programa al renovar su suscripción, y un solo recordatorio si no las ha enviado (RF-27).
 - Su plan de entrenamiento en PDF, cuando el entrenador lo envía desde el panel (RF-26).
 - La confirmación de pago.
 - La confirmación de cancelación de la suscripción, al pedirla (con la fecha en que termina el servicio), y el aviso cuando la suscripción termina (DECISIONS A33).
@@ -424,7 +426,7 @@ Solo el entrenador entra al panel (`/panel`), sin contraseña (DECISIONS B20, A4
 ### RF-25. Panel de clientes
 En el panel, el entrenador ve a sus clientes sin depender del correo (DECISIONS B20, A43).
 
-- **Filtros:** Pendientes de plan (con un mes pagado vigente y sin ningún plan, o cuyo último plan ya terminó o termina en 3 días hábiles o menos), Activos (mes pagado vigente; incluye a los pendientes), Inactivos (pagaron alguna vez y hoy no tienen un mes vigente) y Todos. Quien nunca pagó no aparece.
+- **Filtros:** Pendientes de plan (con un mes pagado vigente y sin ningún plan, o cuyo último plan ya terminó o termina en 3 días hábiles o menos; no incluye a quien falta de enviar sus pruebas), Esperando pruebas (se le pidieron sus pruebas iniciales y no las ha enviado; se resalta desde 5 días hábiles, DECISIONS A48), Activos (mes pagado vigente; incluye a los de los dos filtros anteriores), Inactivos (pagaron alguna vez y hoy no tienen un mes vigente) y Todos. Quien nunca pagó no aparece.
 - Búsqueda por nombre o correo mientras se escribe, sin botón de buscar (palabras a medias, sin importar acentos). Cada cliente muestra programa, modalidad, fin del mes pagado, cómo va su plan (días hábiles esperándolo o cuándo termina) y un botón de WhatsApp.
 - **Ficha del cliente:** contacto, planes entregados (fecha, duración y días que cubre cada uno), estado de la suscripción, meses pagados (numerados seguidos aunque cada pago único o transferencia sea otra contratación; la cuenta vuelve a 1 si el cliente cambia de programa o regresa después de un mes o más sin mes pagado), pagos y contratos esperando pago.
 - Desde la ficha registra las entregas del plan, y corrige o quita la más reciente (RF-23). También envía el plan en PDF (RF-26).
@@ -444,7 +446,12 @@ Al registrar una entrega en la ficha, el entrenador puede enviarle el plan al cl
 - Los envíos, los fallos y los PIN incorrectos quedan en la bitácora.
 
 ### RF-27. Pruebas iniciales
-El cliente registra los resultados de sus pruebas en la página, con un enlace personal y sin cuenta (DECISIONS B21, A47).
+El cliente registra los resultados de sus pruebas en la página, con un enlace personal y sin cuenta (DECISIONS B21, A47, A48).
+
+**Cuándo se piden.** Con el pago, a un cliente nuevo, a quien cambia de programa (las del programa nuevo) y a quien regresa después de un mes o más sin mes pagado. Quien paga mes con mes no las repite. El cliente recibe el enlace por correo y, si a los 2 días naturales del pago no las ha enviado, un solo recordatorio.
+
+**Mientras se esperan,** el cliente está en "Esperando pruebas" y no en "Pendientes de plan". Sale al enviarlas, al recibir su plan, si el entrenador cancela el enlace o al terminar su mes pagado. En un cambio de programa, el plan nuevo toca cuando llegan las pruebas y el plan vigente está por terminar.
+
 
 | Programa | Pruebas |
 |---|---|
@@ -458,7 +465,8 @@ El cliente registra los resultados de sus pruebas en la página, con un enlace p
 - Puede agregar un comentario opcional (hasta 500 caracteres). El formulario le pide no incluir información médica.
 - Después de enviarlos ve sus resultados y puede corregirlos hasta que recibe su plan.
 - El entrenador recibe un correo con la tabla de resultados, el comentario, un botón a la ficha y otro al WhatsApp del cliente. Si el cliente corrige, el correo dice qué cambió.
-- El entrenador crea el enlace desde la ficha de un cliente con un mes pagado vigente. El enlace vence a los 30 días y se puede crear otro, que abre las mismas pruebas. También puede cancelarlo: deja de funcionar, sin borrar lo que el cliente guardó o envió.
+- El entrenador también puede mandarle el enlace por correo, o crearlo para copiarlo, desde la ficha de un cliente con un mes pagado vigente. El enlace vence a los 30 días y se puede crear otro, que abre las mismas pruebas. También puede cancelarlo: deja de funcionar, sin borrar lo que el cliente guardó o envió.
+- Los resultados se borran 12 meses después de que termina el último mes pagado del cliente, o antes si lo pide.
 - Un enlace inválido o vencido no muestra ningún dato. La página nunca muestra el correo ni el WhatsApp del cliente, y no se indexa.
 
 ---
@@ -612,7 +620,7 @@ El sistema deberá guardar información de:
 - Verificaciones de correo electrónico.
 - Eventos de webhook.
 - Envíos del plan por correo: nombre del archivo, fecha y resultado. El PDF y el mensaje no se guardan (RF-26).
-- Pruebas iniciales: resultados, comentario y fechas de envío y corrección (RF-27).
+- Pruebas iniciales: resultados, comentario y fechas de envío, corrección, recordatorio y cancelación, hasta 12 meses después del último mes pagado (RF-27).
 - Registros de auditoría de operaciones sensibles.
 
 La estructura técnica y las relaciones se especifican en el SDD.

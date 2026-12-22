@@ -77,6 +77,7 @@ export const PANEL_API_MESSAGES = {
 
 export const CUSTOMER_FILTER_LABELS = {
   pendientes: "Pendientes de plan",
+  pruebas: "Esperando pruebas",
   activos: "Activos",
   inactivos: "Inactivos",
   todos: "Todos",
@@ -91,6 +92,7 @@ export const PANEL_CUSTOMERS = {
     count === 1 ? "1 cliente encontrado." : `${count} clientes encontrados.`,
   empty: {
     pendientes: "No hay clientes esperando su plan.",
+    pruebas: "No hay clientes con pruebas iniciales por enviar.",
     activos: "No hay clientes con un mes pagado vigente.",
     inactivos: "No hay clientes inactivos.",
     todos: "Todavía no hay clientes con un mes pagado.",
@@ -114,12 +116,17 @@ export const PANEL_CUSTOMERS = {
 
 const businessDays = (days: number) => `${days} ${days === 1 ? "día hábil" : "días hábiles"}`;
 
+/** Etiqueta de un cliente que no ha enviado sus pruebas iniciales (Fase 13). */
+export function testsWaitingLabel(days: number): string {
+  return days === 0 ? "Esperando pruebas · desde hoy" : `Esperando pruebas · ${businessDays(days)}`;
+}
+
 /** Etiqueta del plan de un cliente activo, en la lista y en su ficha. */
 export function planStatusLabel(status: PlanStatus): string {
   switch (status.kind) {
     case "none":
       return status.daysWaiting === 0
-        ? "Sin plan · pagó hoy"
+        ? "Sin plan · desde hoy"
         : `Sin plan · ${businessDays(status.daysWaiting)}`;
     case "ended":
       return status.daysWaiting === 0

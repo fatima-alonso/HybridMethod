@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { addOneBusinessMonth, oneMonthServicePeriod, numberCustomerMonths } from "./service-period";
+import {
+  addBusinessMonths,
+  addOneBusinessMonth,
+  firstMonthOf,
+  numberCustomerMonths,
+  oneMonthServicePeriod,
+} from "./service-period";
 
 /** México centro es UTC-6 todo el año desde 2022 (sin horario de verano). */
 describe("periodo de un mes (DECISIONS A19, A23)", () => {
@@ -71,5 +77,32 @@ describe("número de mes del cliente (DECISIONS A44)", () => {
     // El mes del 10 de enero termina el 10 de febrero: el límite es el 10 de marzo.
     expect(numbers(month("2026-01-10"), month("2026-03-09"))).toEqual([1, 2]);
     expect(numbers(month("2026-01-10"), month("2026-03-10"))).toEqual([1, 1]);
+  });
+});
+
+describe("Mes 1 del que viene un mes pagado (DECISIONS A48)", () => {
+  const month = (id: string, day: string, programId = "run") => {
+    const startDate = new Date(`${day}T16:00:00Z`);
+    return { id, programId, startDate, endDate: addOneBusinessMonth(startDate), paidAt: startDate };
+  };
+
+  it("es el primero sin interrupción, y cambia con el programa o tras un mes sin pagar", () => {
+    const months = [
+      month("a", "2026-01-10"),
+      month("b", "2026-02-10"),
+      month("c", "2026-03-10", "strength"),
+      month("d", "2026-04-10", "strength"),
+      month("e", "2026-06-10", "strength"),
+    ];
+    // En desorden, para comprobar que se ordenan.
+    const first = (id: string) => firstMonthOf([...months].reverse(), id).id;
+    expect(["a", "b", "c", "d", "e"].map(first)).toEqual(["a", "a", "c", "c", "e"]);
+  });
+
+  it("suma y resta meses, ajustando al último día del mes", () => {
+    const date = new Date("2027-03-31T18:00:00Z");
+    expect(addBusinessMonths(date, -1).toISOString()).toBe("2027-02-28T18:00:00.000Z");
+    expect(addBusinessMonths(date, -12).toISOString()).toBe("2026-03-31T18:00:00.000Z");
+    expect(addBusinessMonths(date, 9).toISOString()).toBe("2027-12-31T18:00:00.000Z");
   });
 });

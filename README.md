@@ -411,6 +411,10 @@ Al registrar una entrega también puede enviarle el plan al cliente en PDF (hast
 guarda. Si el correo falla, la entrega queda registrada y la ficha ofrece "Intentar de nuevo"; con 5 PIN incorrectos
 seguidos se bloquean los envíos 15 minutos (DECISIONS A45).
 
+Las pruebas iniciales se piden solas con el pago (cliente nuevo, cambio de programa o regreso tras un mes o más,
+DECISIONS A48) y el cliente queda en "Esperando pruebas" hasta que las envía. Las guías en PDF que se adjuntan van en
+`assets/guias/` (ver su README). Desde la ficha se puede reenviar el enlace por correo.
+
 "Pedir pruebas iniciales" crea el enlace del formulario del cliente (`/pruebas/<token>`), que vence a los 30 días. Los
 resultados llegan a Ferro por correo y quedan en la ficha (DECISIONS A47). Las pruebas de cada programa están en
 `src/content/initial-tests.ts`.

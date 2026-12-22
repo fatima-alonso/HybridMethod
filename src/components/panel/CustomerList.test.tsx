@@ -13,6 +13,8 @@ function entry(
     pendingPlan: false,
     planUrgency: 0,
     planLabel: null,
+    testsWaitingDays: null,
+    testsLabel: null,
     coverageEndTime: 0,
     coverageEndLabel: "31 de diciembre de 2026",
     programName: "Hybrid Athlete",
@@ -97,6 +99,18 @@ describe("CustomerList", () => {
     expect(tab(/Pendientes de plan/).textContent).toContain("1");
     expect(tab(/Inactivos/).textContent).toContain("0");
     expect(tab(/Inactivos/).getAttribute("href")).toBe("/panel/clientes?filtro=inactivos&q=ana");
+  });
+
+  it("resalta a quien lleva 5 días hábiles o más sin enviar sus pruebas", () => {
+    const waiting = [
+      entry({ id: "a", fullName: "Ana", testsWaitingDays: 4, testsLabel: "4 días" }),
+      entry({ id: "b", fullName: "Beto", testsWaitingDays: 5, testsLabel: "5 días" }),
+      entry({ id: "c", fullName: "Carla" }),
+    ];
+    render(<CustomerList customers={waiting} initialFilter="pruebas" initialQuery="" />);
+    expect(names()).toEqual(["Beto", "Ana"]);
+    expect(screen.getByText("5 días").className).toContain("bg-volt");
+    expect(screen.getByText("4 días").className).not.toContain("bg-volt");
   });
 
   it("arranca con el filtro y la búsqueda de la URL", () => {
