@@ -122,7 +122,8 @@ Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155`
 - [ ] **Pago único**: formulario → código por correo → tarjeta → correo de confirmación al cliente y aviso a Ferro.
 - [ ] **Suscripción**: igual, con un cupón; luego "Administrar mi suscripción" → portal → cancelar.
 - [ ] **Transferencia**: formulario → referencia → Ferro abre el enlace del correo → PIN → correo de bienvenida.
-- [ ] **Entrega del plan**: el botón del correo de Ferro registra la entrega con su duración.
+- [ ] **Entrega del plan**: el botón del correo de compra de Ferro abre la ficha del cliente en el panel (sin sesión, pide
+      entrar y luego abre esa ficha) y ahí se registra la entrega con su duración.
 - [ ] **Panel (Fase 9)**: con `PANEL_LOGIN_EMAIL` en Vercel, entrar a `/panel` con el código del correo y el PIN;
       ver Pendientes de plan, Activos, Inactivos y Todos; registrar una entrega desde la ficha; cerrar sesión y
       cerrar todas las sesiones. En celular y en escritorio.

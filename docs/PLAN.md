@@ -401,7 +401,8 @@ Ferro registra la duración de cada plan, desde el panel, y el sistema sabe cuá
 - **Panel:** al registrar la entrega, fecha, duración (3, 4, 5, 6 u "Otra") y cálculo del bloque y del próximo aviso. En la
   ficha, los bloques del cliente; "Corregir entrega" y "Quitar este registro" (con confirmación), solo para el bloque
   más reciente. Filtro "Pendientes de plan" con el criterio de bloques (termina en 3 días hábiles o menos, o ya terminó).
-- **Enlace del correo `/plan/entrega/[token]`:** sigue funcionando con la duración, hasta la Fase 14.
+- **Enlace del correo `/plan/entrega/[token]`:** sigue funcionando con la duración, hasta la Fase 14. Desde
+  DECISIONS A46 (2026-12-22) los correos nuevos ya no lo usan: su botón abre la ficha del cliente en el panel.
 - **Bitácora:** `plan.delivered`, `plan.corrected` y `plan.removed`.
 - **Pruebas:** cálculo de fechas (fin del bloque, entrega adelantada), validaciones, corregir solo el bloque más reciente,
   quitar, carreras entre dos registros y el filtro.
@@ -471,6 +472,8 @@ Menos correos: el panel concentra lo pendiente.
   B20 b). No existe la acción `reject`.
 - **Correos a Ferro (DECISIONS B20 d):** se quedan los avisos de transferencias (Transfer Pending con enlace al panel en
   lugar del token) y de pruebas recibidas, y el resumen diario.
+- **Retirar** la página `/plan/entrega/[token]`, `POST /api/plan-delivery/confirm` y PlanDeliveryLink: los correos ya no
+  los usan (DECISIONS A46).
 - **Pruebas:** quién cuenta en el resumen, días sin pendientes, festivos, que no se duplique y la confirmación con PIN
   desde el panel.
 

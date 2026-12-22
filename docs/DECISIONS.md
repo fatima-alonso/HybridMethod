@@ -1090,6 +1090,17 @@ no puede mandar sin una verificación CORS que la app no permite; además piden 
 una copia del correo con su adjunto**, según sus políticas; el aviso de privacidad ahora lo dice. Las condiciones dicen que
 el plan se entrega por WhatsApp o por correo. Los dos textos llevan fecha del 22 de diciembre de 2026.
 
+### A46. El botón de entrega del correo de compra abre el panel (2026-12-22)
+**Pedido por Fátima:** el botón "Registrar entrega del plan" de Payment Received y Renewal Successful abría la página
+`/plan/entrega/[token]` (A19), que no puede enviar el PDF. Ahora abre la **ficha del cliente en el panel**.
+- **Sin sesión:** pide entrar (código + PIN) y después abre esa misma ficha. A la página de entrada solo se le pasa el id
+  del cliente (`?cliente=<uuid>`), nunca una ruta ni una URL, para que el enlace no pueda mandar a Ferro a otro sitio.
+- **El enlace ya no lleva token ni vence.** El id del cliente no da acceso a nada sin la sesión del panel.
+- **Correos ya enviados:** su botón sigue abriendo la página anterior hasta que vence (7 días). Ya no se crean
+  PlanDeliveryLink nuevos. La página, su ruta y la tabla se retiran en la Fase 14, como estaba previsto (no antes de que
+  venzan los últimos botones).
+- Reemplaza el botón con token de A19 y lo que A44 dice de él. Sin migración.
+
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 
 | # | Decisión | Bloquea | Estado |

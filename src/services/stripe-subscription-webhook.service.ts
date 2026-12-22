@@ -14,7 +14,6 @@ import {
   extendSubscriptionContract,
   markContractPaymentFailed,
 } from "./contract.service";
-import { createPlanDeliveryLink } from "./delivery-link";
 import {
   sendExtraPaymentAlertEmail,
   sendPaymentFailedAlertEmail,
@@ -442,7 +441,6 @@ export async function handleInvoicePaid(
     { contract: updated, payment, paidAt, programId: program.id, ...period },
     tx,
   );
-  const deliveryLink = await createPlanDeliveryLink(servicePeriod.id, tx, now);
   await recordAudit(
     {
       ...auditFor(contract),
@@ -494,7 +492,6 @@ export async function handleInvoicePaid(
     servicePeriod,
     amount: amount.toFixed(2) as `${number}`,
     currency,
-    deliveryUrl: deliveryLink.url,
     discount,
   };
   return {

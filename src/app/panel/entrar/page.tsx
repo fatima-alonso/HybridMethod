@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { PanelLoginForm } from "@/components/panel/PanelLoginForm";
 import { Logo } from "@/components/shared/Logo";
 import { PANEL_LOGIN, PANEL_META } from "@/content/panel";
+import { pathAfterLogin } from "@/utils/panel-links";
 
 import { PANEL_HOME_PATH, readPanelPageSession } from "../_lib/session";
 
@@ -13,9 +14,10 @@ export const metadata: Metadata = { title: PANEL_META.loginTitle };
 
 /**
  * `GET /panel/entrar` (SDD §7.9): correo → código + PIN. Si ya hay una sesión válida, lleva a
- * Clientes.
+ * Clientes. Con `?cliente=<id>` lleva a la ficha de ese cliente (botón del correo de compra,
+ * DECISIONS A46).
  */
-export default function PanelLoginPage() {
+export default function PanelLoginPage({ searchParams }: PageProps<"/panel/entrar">) {
   return (
     <main
       id="main"
@@ -25,16 +27,17 @@ export default function PanelLoginPage() {
       <h1 className="mt-10 text-5xl">{PANEL_LOGIN.title}</h1>
       <div className="mt-8">
         <Suspense fallback={<p className="text-bone/70">Cargando…</p>}>
-          <LoginGate />
+          <LoginGate searchParams={searchParams} />
         </Suspense>
       </div>
     </main>
   );
 }
 
-async function LoginGate() {
+async function LoginGate({ searchParams }: Pick<PageProps<"/panel/entrar">, "searchParams">) {
   await connection();
+  const redirectTo = pathAfterLogin((await searchParams).cliente, PANEL_HOME_PATH);
   const session = await readPanelPageSession().catch(() => null);
-  if (session) redirect(PANEL_HOME_PATH);
-  return <PanelLoginForm redirectTo={PANEL_HOME_PATH} />;
+  if (session) redirect(redirectTo);
+  return <PanelLoginForm redirectTo={redirectTo} />;
 }

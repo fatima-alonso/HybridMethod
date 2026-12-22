@@ -14,7 +14,6 @@ import { getPrisma, type Db } from "@/lib/prisma";
 
 import { recordAudit } from "./audit.service";
 import { effectiveContractStatus, markContractPaid } from "./contract.service";
-import { createPlanDeliveryLink } from "./delivery-link";
 import {
   ContractNotPendingError,
   InvalidApprovalPinError,
@@ -242,7 +241,7 @@ async function reservePinAttempt(approvalId: string, db: Db, now: Date): Promise
  *    adelantado) y su botón de entrega, pasa el contrato a `active` (o `scheduled`) y escribe la
  *    auditoría con IP y user-agent (DECISIONS A19, A20, A23).
  * 4. Después envía Transfer Confirmed y Welcome al cliente y Payment Received a Ferro, con el botón
- *    "Registrar entrega del plan". Un fallo de correo se registra y nunca revierte el pago.
+ *    "Registrar entrega del plan" (abre la ficha del cliente en el panel). Un fallo de correo se registra y nunca revierte el pago.
  */
 export async function confirmTransfer(
   input: ConfirmTransferInput,
@@ -318,7 +317,6 @@ export async function confirmTransfer(
       { contract: paid, payment, paidAt: now, ...period },
       tx,
     );
-    const deliveryLink = await createPlanDeliveryLink(servicePeriod.id, tx, now);
     await recordAudit(
       {
         action: "transfer.approved",
@@ -360,13 +358,11 @@ export async function confirmTransfer(
       payment,
       servicePeriod,
       paidAfterExpiry,
-      deliveryUrl: deliveryLink.url,
     };
   });
 
-  const { deliveryUrl, ...confirmed } = result;
   const full: ConfirmTransferResult = {
-    ...confirmed,
+    ...result,
     customer: contract.customer,
     program: contract.program,
   };
@@ -379,7 +375,6 @@ export async function confirmTransfer(
       method: "transfer",
       amount: full.payment.amount.toFixed(2) as `${number}`,
       currency: full.payment.currency,
-      deliveryUrl,
       failureAuditAction: "transfer.notification_failed",
     },
     db,

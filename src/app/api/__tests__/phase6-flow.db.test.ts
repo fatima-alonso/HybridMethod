@@ -280,14 +280,16 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 6 (suscripciones) con PostgreS
         include: { deliveryLinks: true },
       });
       expect(period).toMatchObject({ sequence: 1, paymentId: payment.id });
-      expect(period.deliveryLinks).toHaveLength(1);
+      expect(period.deliveryLinks).toHaveLength(0);
 
       expect(kinds()).toEqual(["purchase_confirmation", "welcome", "payment_received"]);
       expect(sent[0]!.input).toMatchObject({
         method: "Suscripción mensual con tarjeta",
         renewsMonthly: true,
       });
-      expect(String(sent[2]!.input.deliveryUrl)).toMatch(/\/plan\/entrega\//);
+      expect(new URL(String(sent[2]!.input.deliveryUrl)).pathname).toBe(
+        `/panel/clientes/${contract.customerId}`,
+      );
     });
 
     it("tolera eventos fuera de orden: la factura antes que la sesión y un `created` viejo al final", async () => {
@@ -371,7 +373,7 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 6 (suscripciones) con PostgreS
           stripeInvoiceId: invoice.id,
           status: "succeeded",
         });
-        expect(period.deliveryLinks).toHaveLength(1);
+        expect(period.deliveryLinks).toHaveLength(0);
       }
 
       expect(await prisma.payment.count({ where: { status: "succeeded" } })).toBe(3);
@@ -383,7 +385,9 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 6 (suscripciones) con PostgreS
         "renewal_successful",
       ]);
       expect(sent[1]!.input).toMatchObject({ monthNumber: 2, programName: "HM RUN" });
-      expect(String(sent[1]!.input.deliveryUrl)).toMatch(/\/plan\/entrega\//);
+      expect(new URL(String(sent[1]!.input.deliveryUrl)).pathname).toBe(
+        `/panel/clientes/${contract.customerId}`,
+      );
     });
 
     it("el correo de renovación a Ferro cuenta también los meses pagados antes de suscribirse (A44)", async () => {

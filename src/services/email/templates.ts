@@ -365,7 +365,7 @@ export type PaymentReceivedEmailInput = {
    * cuando termina el mes que el cliente ya tenía pagado.
    */
   prepaid: { from: string; to: string } | null;
-  /** Botón "Registrar entrega del plan" (DECISIONS A19). */
+  /** Botón "Registrar entrega del plan": la ficha del cliente en el panel (DECISIONS A46). */
   deliveryUrl: string;
   /** Cupón aplicado (Fase 7B). */
   discount?: EmailDiscount | null;
@@ -394,9 +394,9 @@ function paidWithDeliveryButton(
     `<h1 style="margin:0 0 12px;font-size:22px;">${escapeHtml(copy.title)}</h1>
 <p style="margin:0;">${escapeHtml(copy.lead)}</p>
 ${rows(details)}
-<p style="margin:0;">Cuando le entregues el plan, regístralo aquí (puedes cambiar la fecha si lo registras después):</p>
+<p style="margin:0;">Cuando le entregues el plan, regístralo en su ficha del panel. Desde ahí también puedes enviárselo por correo en PDF:</p>
 ${button(input.deliveryUrl, DELIVERY_BUTTON)}
-<p style="margin:0;color:${COLORS.muted};font-size:14px;">Al registrar la entrega eliges cuántas semanas dura el plan. Los clientes que necesitan uno nuevo aparecen en «Pendientes de plan» de tu panel; desde su ficha también puedes registrarla si este botón vence.</p>`,
+<p style="margin:0;color:${COLORS.muted};font-size:14px;">Si no tienes la sesión iniciada, primero te pide entrar al panel. Los clientes que necesitan un plan nuevo aparecen en «Pendientes de plan».</p>`,
   );
   const text = [
     copy.title,

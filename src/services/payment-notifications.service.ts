@@ -9,6 +9,7 @@ import {
 import { getConfig, getWhatsAppNumber } from "@/lib/config";
 import { getPrisma, type Db } from "@/lib/prisma";
 import { formatBusinessDate, formatPrice } from "@/utils/format";
+import { panelCustomerPath } from "@/utils/panel-links";
 import { buildWhatsAppLink } from "@/utils/whatsapp";
 
 import { recordAudit } from "./audit.service";
@@ -28,11 +29,17 @@ import { manageSubscriptionUrl } from "./subscription-notifications.service";
 /**
  * Correos después de un pago confirmado (SDD §7.5 paso 6, §7.6 paso 5, DECISIONS A19):
  * - Cliente: la confirmación (Transfer Confirmed o Purchase Confirmation) y Welcome.
- * - Ferro: Payment Received con todos los datos del cliente y el botón "Registrar entrega del plan".
+ * - Ferro: Payment Received con todos los datos del cliente y el botón "Registrar entrega del plan",
+ *   que abre la ficha del cliente en el panel (DECISIONS A46).
  *
  * Se envían después de la transacción. Un fallo se registra en la consola y en AuditLog y nunca
  * revierte el pago (SDD §10).
  */
+
+/** Botón "Registrar entrega del plan": la ficha del cliente, que exige la sesión del panel. */
+function deliveryUrl(customerId: string): string {
+  return `${getConfig().APP_URL}${panelCustomerPath(customerId)}`;
+}
 
 /** Cómo se describe cada método al cliente y a Ferro. */
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, { customer: string; ferro: string }> = {
@@ -59,8 +66,6 @@ export type PaidNotificationInput = {
   /** Importe cobrado (puede venir de Stripe), decimal en texto. */
   amount: `${number}`;
   currency: string;
-  /** URL del botón "Registrar entrega del plan" (token en claro, solo viaja en el correo). */
-  deliveryUrl: string;
   /** Acción de auditoría si un correo falla (p. ej. `transfer.notification_failed`). */
   failureAuditAction: string;
   /** Cupón de Stripe aplicado a este cobro (Fase 7B, DECISIONS A34). */
@@ -170,7 +175,7 @@ export async function sendPaidNotifications(
                 to: formatBusinessDate(contract.serviceEndDate!),
               }
             : null,
-          deliveryUrl: input.deliveryUrl,
+          deliveryUrl: deliveryUrl(customer.id),
           discount,
         }),
     ],
@@ -256,7 +261,7 @@ export async function sendRenewalNotifications(
             serviceStart,
             serviceEnd,
             monthNumber: await customerMonthNumber(servicePeriod, customer.id, db),
-            deliveryUrl: input.deliveryUrl,
+            deliveryUrl: deliveryUrl(customer.id),
             discount,
           }),
       ],

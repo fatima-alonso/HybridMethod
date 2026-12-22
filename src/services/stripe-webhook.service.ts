@@ -13,7 +13,6 @@ import {
   effectiveContractStatus,
   markContractPaid,
 } from "./contract.service";
-import { createPlanDeliveryLink } from "./delivery-link";
 import { sendExtraPaymentAlertEmail, sendPaymentNotCompletedEmail } from "./email.service";
 import { sendPaidNotifications } from "./payment-notifications.service";
 import { recordFailedStripePayment, recordStripePayment } from "./payment.service";
@@ -280,7 +279,6 @@ async function fulfillCheckout(
     { contract: paid, payment, paidAt, ...period },
     tx,
   );
-  const deliveryLink = await createPlanDeliveryLink(servicePeriod.id, tx, now);
   await recordAudit(
     {
       ...auditBase,
@@ -333,7 +331,6 @@ async function fulfillCheckout(
           method: "stripe_one_time",
           amount: amount.toFixed(2) as `${number}`,
           currency,
-          deliveryUrl: deliveryLink.url,
           failureAuditAction: "payment.notification_failed",
           discount,
         },

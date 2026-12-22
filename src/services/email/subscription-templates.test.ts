@@ -22,7 +22,7 @@ describe("plantillas de la suscripción", () => {
     paidAt: "26 dic 2026, 10:00",
     serviceStart: "26 dic 2026, 10:00",
     serviceEnd: "26 ene 2027, 10:00",
-    deliveryUrl: "https://hm.test/plan/entrega/tok",
+    deliveryUrl: "https://hm.test/panel/clientes/tok",
   };
 
   it("Renewal Successful (Ferro) trae el número de mes, los datos y el botón de entrega", () => {
@@ -30,7 +30,7 @@ describe("plantillas de la suscripción", () => {
     expect(email.subject).toBe("Renovación registrada · HM-2026-000077 · Sofía <Ramírez>");
     expect(email.text).toContain("mes 3");
     expect(email.text).toContain("WhatsApp: +525587654321");
-    expect(email.html).toContain("https://hm.test/plan/entrega/tok");
+    expect(email.html).toContain("https://hm.test/panel/clientes/tok");
     expect(email.html).toContain("Sofía &lt;Ramírez&gt;");
     expect(email.html).not.toContain("<Ramírez>");
   });

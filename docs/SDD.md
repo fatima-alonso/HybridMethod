@@ -3,9 +3,9 @@
 
 | | |
 |---|---|
-| **Versión** | 1.25 |
+| **Versión** | 1.26 |
 | **Estado** | Diseño técnico actualizado |
-| **Relacionado con** | SRS v1.15 |
+| **Relacionado con** | SRS v1.16 |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 
 ### Historial de cambios
@@ -20,6 +20,7 @@
 | 1.10 | 2026-11-25 | Fase 4, parte 2 (DECISIONS A25): §4 `contract-request`, `service-period`, `delivery` y `cron` services; §7.3 respuestas (`outcome`, 201/200, 409) y `pendingAction`; §7.8 festivos de la LFT, horario del cron y reintento de recordatorios. |
 | 1.9 | 2026-11-24 | Fase 4, confirmación de transferencias (DECISIONS A23): §4 `transfer-approval.service`; §7.6 conteo de intentos antes de comparar el PIN, respuestas y rate limits de la confirmación y la regeneración; §9.3 PIN de 6 a 12 dígitos solo con bcrypt. |
 | 1.20 | 2026-12-04 | Fase 7C, revisión de seguridad (DECISIONS A36): §4 `security-headers`; §9.5 encabezados de seguridad, CSP en Report-Only, rutas `POST` solo JSON, IP de los rate limits; §9.6 los códigos de verificación se borran un día después de vencer. |
+| 1.26 | 2026-12-22 | El botón de entrega de los correos abre la ficha del panel (DECISIONS A46): §5.3 PlanDeliveryLink ya no se crea; §7.8; §7.9 `?cliente=` al entrar; §8.6; §9.3. |
 | 1.25 | 2026-12-22 | Fase 11, envío del plan en PDF (DECISIONS A45): §4 `plan-email.service`, `plan-file` y rutas `deliveries/email` y `deliveries/resend`; §5.3 entidad PlanEmail; §6.2 Plan Delivery; §7.9; §8.6; §9.5 excepción a "solo JSON"; §9.7 bloqueo temporal del PIN; §10; §12; §13. |
 | 1.24 | 2026-12-21 | Fase 10, bloques de plan (DECISIONS A44): §5.3 entidad PlanBlock (se retiran `planDeliveredOn`, `deliveryRecordedAt` y `lastReminderAt` de ServicePeriod); §7.8 y §7.9 entregas con duración, corrección y retiro; §8.6; §12. |
 | 1.23 | 2026-12-19 | Fase 9, panel de Ferro (DECISIONS A43): §4 grupo `(site)`, `panel`, `api/panel`, `proxy.ts`, `one-time-code`, `session`, `panel-auth` y `panel-customers` services, `session-cookie` y `panel-cookie`; §5.3 entidad AuthSession y `OTPVerification.purpose`; §7.8 el cron ya no envía recordatorios por cliente; §7.9 API del panel; §8.7; §9.1 `PANEL_LOGIN_EMAIL` (se quita `PLAN_DELIVERY_REMINDER_BUSINESS_DAYS`); §9.7 sesión del panel; §12.3. |
@@ -491,7 +492,7 @@ Controla los enlaces privados para confirmar transferencias.
 Un token es válido solo si `usedAt`, `invalidatedAt` son nulos, `expiresAt > now` y `pinAttempts < 5`. Al generar un enlace nuevo para un contrato, los anteriores se invalidan.
 
 #### PlanDeliveryLink
-Los botones "Registrar entrega del plan" (DECISIONS A19): uno en el correo de compra (hasta la Fase 9, también uno en cada recordatorio). Desde la Fase 9 la entrega también se registra desde el panel (§7.9).
+Los botones "Registrar entrega del plan" (DECISIONS A19): uno en cada correo de compra anterior a DECISIONS A46. **Ya no se crean:** el botón ahora abre la ficha del cliente en el panel (§7.9). La tabla se conserva para los correos ya enviados y se retira en la Fase 14.
 
 | Campo | Tipo | Descripción |
 |---|---|---|
@@ -895,7 +896,7 @@ El sistema se entera por `customer.subscription.updated/deleted`: sincroniza Sub
 Avisos de los cambios (DECISIONS A33): cada evento de la suscripción compara la fila Subscription de antes y de después de copiar el estado de Stripe. Si `cancelAtPeriodEnd` pasa a `true` (por `cancel_at_period_end` o `cancel_at`), se avisa la cancelación programada; si vuelve a `false`, la cancelación deshecha; si cambia el programa, el cambio de programa. Solo para contratos `active` o `payment_failed` y nunca en la primera sincronización (el alta). Como el primer evento que ve un cambio lo copia, los siguientes ya no lo ven: un evento repetido o fuera de orden no repite el aviso. El motivo del fin sale de `cancellation_details.reason` (`payment_failed` → texto de cobros fallidos). Los correos se envían después de confirmar la transacción.
 
 ### 7.8 Entrega del plan
-Solo registra un dato de referencia (DECISIONS A19, A44): un PlanBlock por entrega. Cada ServicePeriod crea su primer PlanDeliveryLink en la misma transacción del pago, y el botón va en el correo Payment Received o Renewal Successful.
+Solo registra un dato de referencia (DECISIONS A19, A44): un PlanBlock por entrega. El botón "Registrar entrega del plan" de Payment Received y Renewal Successful abre la ficha del cliente, `${APP_URL}/panel/clientes/[id]` (§7.9, DECISIONS A46). La página y la ruta siguientes solo atienden los botones de correos anteriores, hasta que vencen.
 
 **`GET /plan/entrega/[token]`**: página de **solo lectura**, con los mismos encabezados que `/transfer/confirm/[token]`.
 - Muestra el cliente, el programa, la referencia, la fecha de pago y el periodo, la fecha (hoy por defecto), la duración (3, 4, 5, 6 semanas u otra), los días que cubriría el plan y un botón "Confirmar entrega".
@@ -949,7 +950,7 @@ Las dos, además de los errores de las otras tres: `400`/`422 invalid_file`, `41
 
 Sin una sesión válida (sin cookie, alterada, vencida o cerrada), toda ruta que la exige responde `401 session_required`, sin datos, y borra la cookie.
 
-**Páginas.** `GET /panel/entrar` (si ya hay sesión, lleva a Clientes); `GET /panel` → `/panel/clientes`; `GET /panel/clientes?filtro=pendientes|activos|inactivos|todos&q=…` y `GET /panel/clientes/[id]`. Cada página valida la sesión contra la BD antes de leer datos (`requirePanelPageSession`) y si no hay una válida redirige a `/panel/entrar`; `src/proxy.ts` además responde `307` a esas páginas cuando llegan sin cookie. Definiciones de los filtros y orden en DECISIONS A43 y A44 (`panel-customers.service`, con la lógica pura en `utils/panel-customer-list.ts` y `utils/plan-block.ts`). Clientes manda a todos los clientes que pagaron y `components/panel/CustomerList` filtra y busca en el navegador mientras Ferro escribe, actualizando la URL con `history.replaceState`; `filtro` y `q` solo fijan la vista inicial.
+**Páginas.** `GET /panel/entrar` (si ya hay sesión, lleva a Clientes; con `?cliente=<uuid>`, a la ficha de ese cliente, también después de entrar: `utils/panel-links.ts` ignora cualquier valor que no sea un UUID); `GET /panel` → `/panel/clientes`; `GET /panel/clientes?filtro=pendientes|activos|inactivos|todos&q=…` y `GET /panel/clientes/[id]`. Cada página valida la sesión contra la BD antes de leer datos (`requirePanelPageSession`) y si no hay una válida redirige a `/panel/entrar` (desde una ficha, con su `?cliente=`); `src/proxy.ts` además responde `307` a esas páginas cuando llegan sin cookie. Definiciones de los filtros y orden en DECISIONS A43 y A44 (`panel-customers.service`, con la lógica pura en `utils/panel-customer-list.ts` y `utils/plan-block.ts`). Clientes manda a todos los clientes que pagaron y `components/panel/CustomerList` filtra y busca en el navegador mientras Ferro escribe, actualizando la URL con `history.replaceState`; `filtro` y `q` solo fijan la vista inicial.
 
 ---
 
@@ -1087,12 +1088,10 @@ Pago confirmado (cualquier método) -> ServicePeriod + PlanDeliveryLink
 Ferro entrega el plan por WhatsApp (3 a 5 días hábiles)
   |
   v
-Botón del correo -> GET /plan/entrega/[token] (solo lectura) -> fecha (hoy por defecto) + duración + "Confirmar entrega"
+Botón del correo (o Clientes) -> ficha del cliente en el panel (sin sesión, entrar primero)
   |
   v
-POST /api/plan-delivery/confirm { token, deliveredOn, weeks } -> PlanBlock -> "Fecha de entrega del plan confirmada"
-
-También desde el panel: ficha del cliente -> "Registrar entrega" -> POST /api/panel/deliveries (§7.9).
+"Registrar entrega": fecha (hoy por defecto) + duración -> POST /api/panel/deliveries (§7.9) -> PlanBlock
 Con "Enviar el plan por correo" (Fase 11): PDF + mensaje + PIN -> POST /api/panel/deliveries/email
   -> PlanBlock + PlanEmail -> correo al cliente -> si falla, la ficha avisa y ofrece "Intentar de nuevo".
 El cliente vuelve a "Pendientes de plan" cuando a su último bloque le quedan 3 días hábiles o menos (sin
@@ -1172,7 +1171,7 @@ El PIN de aprobación:
 
 Abrir el enlace es solo lectura; confirmar requiere un POST explícito con el PIN. Los escáneres automáticos de enlaces no pueden aprobar transferencias. Si el enlace expira, el contrato sigue pendiente y se puede regenerar.
 
-El botón de entrega del plan (PlanDeliveryLink) usa el mismo tipo de token (32 bytes, solo el hash, 7 días de vigencia) y deja de servir al registrarse la entrega, pero no pide PIN: solo guarda un dato de referencia. También es solo lectura en el GET y escribe únicamente con un POST explícito, para que los escáneres de correo no registren una fecha falsa.
+El botón de entrega del plan abre el panel, que exige la sesión (DECISIONS A46). Los de correos anteriores (PlanDeliveryLink) usan el mismo tipo de token (32 bytes, solo el hash, 7 días de vigencia) y dejan de servir al registrarse la entrega, pero no piden PIN: solo guardan un dato de referencia. También son de solo lectura en el GET y escriben únicamente con un POST explícito, para que los escáneres de correo no registren una fecha falsa.
 
 ### 9.4 Verificación de correo
 - Códigos de 6 dígitos guardados como hash, 10 minutos de vigencia, máximo 5 intentos, un solo uso.
