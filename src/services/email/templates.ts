@@ -285,6 +285,90 @@ ${outlineButton(input.communityUrl, COMMUNITY_BUTTON)}`
   return { subject, html, text };
 }
 
+// ─── Initial Tests (Ferro, Fase 12) ─────────────────────────────────────────
+
+export type InitialTestsEmailInput = {
+  /** El cliente corrigió unas pruebas que ya había enviado. */
+  correction: boolean;
+  customerName: string;
+  customerEmail: string;
+  customerWhatsapp: string;
+  programName: string;
+  /** Fecha del envío o de la corrección, ya formateada. */
+  submittedOn: string;
+  /** Resultados ya formateados; `previous` solo en los que cambiaron con la corrección. */
+  results: ReadonlyArray<{ label: string; value: string; previous: string | null }>;
+  /** Comentario del cliente (texto libre, puede tener saltos de línea), o `null`. */
+  comment: string | null;
+  /** Ficha del cliente en el panel. */
+  customerUrl: string;
+  /** Enlace `wa.me` con el cliente. */
+  whatsappUrl: string;
+};
+
+export function initialTestsEmail(input: InitialTestsEmailInput): EmailContent {
+  const title = input.correction ? "Pruebas corregidas" : "Pruebas recibidas";
+  const subject = `${title} · ${input.programName} · ${input.customerName}`;
+  const lead = input.correction
+    ? `${input.customerName} corrigió los resultados de sus pruebas iniciales.`
+    : `${input.customerName} envió los resultados de sus pruebas iniciales. Ya puedes preparar su plan.`;
+  const details = [
+    ["Cliente", input.customerName],
+    ["Correo", input.customerEmail],
+    ["WhatsApp", input.customerWhatsapp],
+    ["Programa", input.programName],
+    [input.correction ? "Corregidas el" : "Enviadas el", input.submittedOn],
+  ] as const;
+  const results = input.results.map(
+    ({ label, value, previous }) =>
+      [label, previous ? `${value} (antes: ${previous})` : value] as const,
+  );
+  const html = layout(
+    subject,
+    `<h1 style="margin:0 0 12px;font-size:22px;">${title}</h1>
+<p style="margin:0;">${escapeHtml(lead)}</p>
+${rows(details)}
+<h2 style="margin:0;font-size:18px;">Resultados</h2>
+${resultsTable(results)}
+${
+  input.comment
+    ? `<p style="margin:0 0 6px;font-weight:bold;">Comentario del cliente:</p>
+<p style="margin:0 0 16px;padding:4px 0 4px 14px;border-left:4px solid ${COLORS.volt};">${escapeHtml(input.comment).replaceAll("\n", "<br>")}</p>`
+    : ""
+}
+${button(input.customerUrl, "Ver ficha del cliente")}
+${outlineButton(input.whatsappUrl, "Escribir por WhatsApp")}`,
+  );
+  const text = [
+    title,
+    "",
+    lead,
+    "",
+    ...details.map(([label, value]) => `${label}: ${value}`),
+    "",
+    "Resultados",
+    ...results.map(([label, value]) => `${label}: ${value}`),
+    ...(input.comment ? ["", "Comentario del cliente:", input.comment] : []),
+    "",
+    "Ver ficha del cliente:",
+    input.customerUrl,
+    "",
+    "Escribir por WhatsApp:",
+    input.whatsappUrl,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+/** Como `rows`, pero con etiquetas largas que pueden ocupar varias líneas. */
+function resultsTable(items: ReadonlyArray<readonly [string, string]>): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:12px 0 16px;border-collapse:collapse;">${items
+    .map(
+      ([label, value]) =>
+        `<tr><td style="padding:8px 12px 8px 0;border-bottom:1px solid #e5e2db;color:${COLORS.muted};vertical-align:top;">${escapeHtml(label)}</td><td style="padding:8px 0;border-bottom:1px solid #e5e2db;font-weight:bold;text-align:right;">${escapeHtml(value)}</td></tr>`,
+    )
+    .join("")}</table>`;
+}
+
 // ─── Plan Delivery (cliente, Fase 11) ───────────────────────────────────────
 
 export type PlanDeliveryEmailInput = {

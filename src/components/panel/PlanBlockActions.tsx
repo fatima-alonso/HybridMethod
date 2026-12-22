@@ -88,6 +88,7 @@ export function RegisterDelivery({
   latestBlockId,
   planNotSent,
   highlighted,
+  testResults,
   ...context
 }: FormContext & {
   customerId: string;
@@ -97,6 +98,8 @@ export function RegisterDelivery({
   planNotSent: boolean;
   /** Botón principal si el cliente necesita plan. */
   highlighted: boolean;
+  /** Últimas pruebas iniciales del cliente, para tenerlas a la vista al registrar (Fase 12). */
+  testResults?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [sendsPlan, setSendsPlan] = useState(true);
@@ -107,48 +110,51 @@ export function RegisterDelivery({
 
   if (open) {
     return (
-      <DeliveryEditor
-        {...context}
-        initial={{ deliveredOn: context.range.maxDate, weeks: null }}
-        submitLabel={sendsPlan ? PANEL_DELIVERY.confirmAndSend : PANEL_DELIVERY.confirm}
-        request={request}
-        onCancel={() => {
-          plan.reset();
-          setOpen(false);
-        }}
-        onSubmit={async (values) => {
-          // Los dos se validan siempre, para marcar todos los errores a la vez.
-          const attached = sendsPlan ? plan.validate() : undefined;
-          if (!values || attached === null) return;
-          const body = { customerId, latestBlockId, ...values };
-          const result = await request.send(attached ? "/email" : "", body, attached);
-          plan.clearPin();
-          if (!result) return;
-          setSaved(
-            !attached
-              ? { message: PANEL_DELIVERY.saved }
-              : result.emailed
-                ? { message: PANEL_DELIVERY.savedAndSent(customerEmail) }
-                : { message: PANEL_DELIVERY.savedNotSent, failed: true },
-          );
-          plan.reset();
-          setOpen(false);
-        }}
-      >
-        <label className="flex cursor-pointer items-center gap-3 font-semibold">
-          <input
-            type="checkbox"
-            checked={sendsPlan}
-            onChange={(event) => {
-              request.clearError();
-              setSendsPlan(event.target.checked);
-            }}
-            className="size-5 accent-volt"
-          />
-          {PLAN_EMAIL.checkbox}
-        </label>
-        {sendsPlan ? <PlanEmailFields fields={plan} customerEmail={customerEmail} /> : null}
-      </DeliveryEditor>
+      <>
+        {testResults}
+        <DeliveryEditor
+          {...context}
+          initial={{ deliveredOn: context.range.maxDate, weeks: null }}
+          submitLabel={sendsPlan ? PANEL_DELIVERY.confirmAndSend : PANEL_DELIVERY.confirm}
+          request={request}
+          onCancel={() => {
+            plan.reset();
+            setOpen(false);
+          }}
+          onSubmit={async (values) => {
+            // Los dos se validan siempre, para marcar todos los errores a la vez.
+            const attached = sendsPlan ? plan.validate() : undefined;
+            if (!values || attached === null) return;
+            const body = { customerId, latestBlockId, ...values };
+            const result = await request.send(attached ? "/email" : "", body, attached);
+            plan.clearPin();
+            if (!result) return;
+            setSaved(
+              !attached
+                ? { message: PANEL_DELIVERY.saved }
+                : result.emailed
+                  ? { message: PANEL_DELIVERY.savedAndSent(customerEmail) }
+                  : { message: PANEL_DELIVERY.savedNotSent, failed: true },
+            );
+            plan.reset();
+            setOpen(false);
+          }}
+        >
+          <label className="flex cursor-pointer items-center gap-3 font-semibold">
+            <input
+              type="checkbox"
+              checked={sendsPlan}
+              onChange={(event) => {
+                request.clearError();
+                setSendsPlan(event.target.checked);
+              }}
+              className="size-5 accent-volt"
+            />
+            {PLAN_EMAIL.checkbox}
+          </label>
+          {sendsPlan ? <PlanEmailFields fields={plan} customerEmail={customerEmail} /> : null}
+        </DeliveryEditor>
+      </>
     );
   }
   return (
