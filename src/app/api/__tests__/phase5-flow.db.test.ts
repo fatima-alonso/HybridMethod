@@ -441,7 +441,7 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 5 (Stripe) con PostgreSQL", ()
       });
       expect(after.payments[0]!.amount.toFixed(2)).toBe("1200.00");
       expect(after.servicePeriods).toHaveLength(1);
-      expect(after.servicePeriods[0]!.deliveryLinks).toHaveLength(1);
+      expect(after.servicePeriods[0]!.deliveryLinks).toHaveLength(0);
       expect(after.serviceEndDate!.getTime()).toBeGreaterThan(after.serviceStartDate!.getTime());
 
       expect(sent.map((s) => s.kind)).toEqual([
@@ -454,7 +454,9 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 5 (Stripe) con PostgreSQL", ()
         reference: contract.reference,
         method: "Pago único con tarjeta (Stripe)",
       });
-      expect(String(received.deliveryUrl)).toMatch(/\/plan\/entrega\//);
+      expect(new URL(String(received.deliveryUrl)).pathname).toBe(
+        `/panel/clientes/${contract.customerId}`,
+      );
       // Fechas sin hora en los correos (DECISIONS A39): "25 de diciembre de 2026".
       const dateOnly = /^\d{1,2} de [a-z]+ de \d{4}$/;
       for (const field of ["paidAt", "serviceStart", "serviceEnd"]) {

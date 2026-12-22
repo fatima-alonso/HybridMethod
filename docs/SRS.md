@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.15 |
+| **Versión** | 1.16 |
 | **Estado** | Actualizado para desarrollo |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 | **Tipo de sistema** | Landing page informativa y plataforma básica de contratación y pagos |
@@ -15,6 +15,7 @@
 | 1.4 | 2026-11-23 | Se incorporan las decisiones de `docs/DECISIONS.md` (A1–A8): verificación de correo obligatoria antes de contratar, confirmación de transferencias con enlace + PIN, eliminación de la acción de rechazo, mismo precio para el pago único y la suscripción, y expiración de enlaces definida. |
 | 1.5 | 2026-11-23 | RF-05: se define el formato permitido del número de WhatsApp (DECISIONS A11). |
 | 1.6 | 2026-11-23 | RF-04/RF-05: WhatsApp de cualquier país con selector de lada (México por defecto), validado por país y guardado en E.164 (DECISIONS A15, reemplaza a A11). |
+| 1.16 | 2026-12-22 | El botón del correo de compra abre la ficha del cliente en el panel (DECISIONS A46): RF-20, RF-23, §2 y §10. |
 | 1.15 | 2026-12-22 | Fase 11 (DECISIONS B20, B21, A45): RF-26 envío del plan en PDF por correo desde el panel, con el PIN; RF-14, RF-25, RN-07, §1, §2, §3.3 y §10. |
 | 1.14 | 2026-12-21 | Fase 10 (DECISIONS B21, A44): RF-23 la entrega del plan lleva duración (1 a 12 semanas) y forma bloques, con corrección y retiro del más reciente; RF-25 "Pendientes de plan" según los bloques y ficha con los planes entregados; RN-07 y §10. |
 | 1.13 | 2026-12-19 | Fase 9 (DECISIONS B20, A43): RF-24 inicio de sesión de Ferro con código de un solo uso y PIN; RF-25 panel de clientes (pendientes de plan, activos, inactivos, búsqueda, ficha y registro de la entrega); RF-23 sin el recordatorio diario por cliente; §2 y §3.3: el panel solo para Ferro deja de estar fuera del alcance. |
@@ -132,7 +133,7 @@ Recibe notificaciones sobre:
 - Pagos fallidos.
 - Cancelaciones de suscripciones.
 
-Entra a su panel (RF-24) para ver a sus clientes activos, inactivos y pendientes de plan, y registra en el sistema la fecha en que entrega cada plan con el botón del correo de compra o desde la ficha del cliente (RF-23, RF-25).
+Entra a su panel (RF-24) para ver a sus clientes activos, inactivos y pendientes de plan, y registra en el sistema la fecha en que entrega cada plan desde la ficha del cliente, que también se abre con el botón del correo de compra (RF-23, RF-25).
 
 En el caso de las transferencias, verifica manualmente que recibió el dinero y confirma el pago con el enlace privado que recibe por correo y su PIN personal.
 
@@ -378,7 +379,7 @@ Los enlaces para confirmar transferencias deberán:
 
 Si un enlace expira o se invalida, el contrato no se elimina ni se cancela: sigue en `pending_payment` y se puede generar un enlace nuevo.
 
-El botón de entrega del plan (RF-23) tiene sus propias reglas: token seguro guardado solo como hash, vence a los 7 días, no pide PIN y deja de servir en cuanto se registra la entrega.
+El botón de entrega del plan (RF-23) no usa un enlace seguro: abre la ficha del cliente en el panel, que exige la sesión del entrenador (DECISIONS A46).
 
 ### RF-21. Contrataciones posteriores
 Reglas para un cliente que vuelve a contratar (DECISIONS A20):
@@ -401,9 +402,8 @@ El entrenador entrega el primer plan de 3 a 5 días hábiles después del pago. 
 - El bloque empieza el día de la entrega. Si el plan se entrega antes de que termine el bloque anterior, empieza al día siguiente de que ese termine.
 - La fecha no puede ser futura, anterior al día del pago ni anterior a la entrega del bloque previo.
 - **Desde el panel** (RF-25): registra la entrega en la ficha del cliente. Solo en el bloque más reciente puede **corregir** la fecha o la duración, o **quitar** el registro, con una confirmación. Todo queda en la bitácora.
-- **Desde el correo de compra:** después de cada pago confirmado, el entrenador recibe un correo con todos los datos del cliente y de la compra, y un botón **"Registrar entrega del plan"**. El botón abre una pantalla con los datos de ese plan, los mismos campos y un botón para confirmar. Al confirmar, muestra **"Fecha de entrega del plan confirmada"**.
-- Se pide esa confirmación explícita porque algunos programas de correo abren los enlaces automáticamente. Si bastara con abrir el enlace, se registraría una fecha falsa en cuanto llega el correo.
-- Con el botón se registra una sola entrega por mes pagado. Si ese mes ya tiene una, el botón la muestra.
+- **Desde el correo de compra:** después de cada pago confirmado, el entrenador recibe un correo con todos los datos del cliente y de la compra, y un botón **"Registrar entrega del plan"**. El botón abre la ficha de ese cliente en el panel (DECISIONS A46); si no hay una sesión iniciada, primero pide entrar y después abre esa ficha. Abrirlo no registra nada.
+- Los botones de los correos anteriores a ese cambio siguen abriendo la página con enlace de un solo mes hasta que vencen, a los 7 días.
 - Ya no se envía un recordatorio diario por correo (DECISIONS A43): los pendientes se ven en el panel.
 
 ### RF-24. Inicio de sesión del entrenador
@@ -526,7 +526,7 @@ El sistema deberá pedir solo la información necesaria para completar la contra
 12. El sistema cambia el contrato a `active`: un mes desde la fecha de pago.
 13. Se envía el correo de bienvenida al cliente.
 14. El entrenador recibe el correo de compra con el botón para registrar la entrega del plan.
-15. Cuando entrega el plan, registra la fecha y la duración con ese botón. Mientras no lo haga, el cliente aparece en "Pendientes de plan" de su panel, donde también puede registrarla.
+15. Cuando entrega el plan, abre con ese botón la ficha del cliente en su panel y registra la fecha y la duración. Mientras no lo haga, el cliente aparece en "Pendientes de plan".
 
 ### 9.2 Flujo de suscripción mensual
 1. El visitante selecciona un programa.

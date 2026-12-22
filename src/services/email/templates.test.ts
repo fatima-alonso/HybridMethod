@@ -141,7 +141,7 @@ describe("plantillas de correo (SDD §6.2)", () => {
       paidAt: "24 de noviembre de 2026, 10:00 a.m.",
       ...period,
       prepaid: null,
-      deliveryUrl: "https://example.com/plan/entrega/abc",
+      deliveryUrl: "https://example.com/panel/clientes/abc",
     });
     for (const part of [
       "ana@example.com",
@@ -152,12 +152,12 @@ describe("plantillas de correo (SDD §6.2)", () => {
       "HM-2026-000001",
       "24 de noviembre de 2026, 10:00 a.m.",
       period.serviceEnd,
-      "https://example.com/plan/entrega/abc",
+      "https://example.com/panel/clientes/abc",
     ]) {
       expect(email.text).toContain(part);
     }
     expect(email.html).toContain("Registrar entrega del plan");
-    expect(email.html).toContain('href="https://example.com/plan/entrega/abc"');
+    expect(email.html).toContain('href="https://example.com/panel/clientes/abc"');
     expect(email.html).not.toContain("<img");
   });
 
@@ -173,7 +173,7 @@ describe("plantillas de correo (SDD §6.2)", () => {
       paidAt: "24 de noviembre de 2026, 11:13 a.m.",
       ...period,
       prepaid: { from: "24 de diciembre de 2026", to: "24 de enero de 2027" },
-      deliveryUrl: "https://example.com/plan/entrega/abc",
+      deliveryUrl: "https://example.com/panel/clientes/abc",
     });
     const sentence =
       "Este cliente ya tiene un mes pagado hasta el 24 de diciembre de 2026, así que este pago cubre del 24 de diciembre de 2026 al 24 de enero de 2027.";

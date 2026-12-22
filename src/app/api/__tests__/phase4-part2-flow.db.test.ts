@@ -6,6 +6,7 @@ import { resetConfigCache } from "@/lib/config";
 import { createVerificationSessionToken } from "@/lib/verification-session";
 import { syncProgramCatalog } from "@/services/program.service";
 import { createTestPrisma, testDatabaseUrl, truncateAll } from "@/test/db";
+import { createPlanDeliveryLink } from "@/test/delivery-link";
 
 /**
  * Fase 4, parte 2 a través de las rutas: reglas de contratación (A20), pendiente de la sesión,
@@ -20,7 +21,6 @@ vi.mock("next/server", async (importOriginal) => ({
 }));
 
 const sentLinks: string[] = [];
-const deliveryLinks: string[] = [];
 vi.mock("@/services/email.service", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/email.service")>()),
   sendTransferPendingEmail: async (input: { confirmUrl: string }) => {
@@ -29,10 +29,7 @@ vi.mock("@/services/email.service", async (importOriginal) => ({
   },
   sendTransferConfirmedEmail: async () => ({ mode: "console" }),
   sendWelcomeEmail: async () => ({ mode: "console" }),
-  sendPaymentReceivedEmail: async (input: { deliveryUrl: string }) => {
-    deliveryLinks.push(input.deliveryUrl);
-    return { mode: "console" };
-  },
+  sendPaymentReceivedEmail: async () => ({ mode: "console" }),
 }));
 
 const transfersRoute = await import("../transfers/route");
@@ -84,7 +81,6 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 4 (parte 2) con PostgreSQL", (
     await truncateAll(prisma);
     await syncProgramCatalog(prisma);
     sentLinks.length = 0;
-    deliveryLinks.length = 0;
   });
   afterAll(async () => {
     delete process.env.DATABASE_URL;
@@ -163,7 +159,8 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 4 (parte 2) con PostgreSQL", (
       request("POST", "/api/transfers/confirm", { body: { token, pin: PIN } }),
     );
     expect(res.status).toBe(200);
-    return deliveryLinks.at(-1)!.split("/plan/entrega/")[1]!;
+    const period = await prisma.servicePeriod.findFirstOrThrow();
+    return createPlanDeliveryLink(period.id, prisma, new Date());
   }
 
   describe("POST /api/plan-delivery/confirm", () => {

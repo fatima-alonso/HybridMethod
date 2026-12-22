@@ -332,7 +332,7 @@ describe.skipIf(!testDatabaseUrl)(
     describe("meses pagados y entrega del plan (DECISIONS A19, A20)", () => {
       const day = 24 * 3600_000;
 
-      it("crea el ServicePeriod y el botón de entrega, y se lo manda a Ferro", async () => {
+      it("crea el ServicePeriod y le manda a Ferro el botón a la ficha del cliente (A46)", async () => {
         const { token, contract } = await pendingTransfer();
         const result = await confirm(token, PIN);
 
@@ -348,14 +348,13 @@ describe.skipIf(!testDatabaseUrl)(
           startDate: now,
           endDate: new Date("2026-12-25T16:30:00Z"),
         });
-        expect(period.deliveryLinks).toHaveLength(1);
+        expect(period.deliveryLinks).toHaveLength(0);
         const email = sendPaymentReceivedEmail.mock.calls[0]?.[0] as {
           deliveryUrl: string;
           prepaid: unknown;
         };
         expect(email.prepaid).toBeNull();
-        const deliveryToken = email.deliveryUrl.split("/plan/entrega/")[1]!;
-        expect(period.deliveryLinks[0]!.tokenHash).toBe(hashToken(deliveryToken));
+        expect(new URL(email.deliveryUrl).pathname).toBe(`/panel/clientes/${contract.customerId}`);
       });
 
       it("pago tardío: confirma un contrato vencido y lo audita", async () => {

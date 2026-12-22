@@ -10,6 +10,12 @@ describe("proxy del panel (Fase 9)", () => {
     expect(without.status).toBe(307);
     expect(without.headers.get("location")).toBe("http://localhost:3000/panel/entrar");
 
+    const id = "3f0c2a52-6d3e-4b0a-9a53-0d6f1f0f7a11";
+    const customer = proxy(new NextRequest(`http://localhost:3000/panel/clientes/${id}`));
+    expect(customer.headers.get("location")).toBe(
+      `http://localhost:3000/panel/entrar?cliente=${id}`,
+    );
+
     const withCookie = proxy(
       new NextRequest("http://localhost:3000/panel/clientes", {
         headers: { cookie: `${panelCookieName(false)}=cualquier-valor` },
