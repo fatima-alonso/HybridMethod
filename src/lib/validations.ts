@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+import {
+  TEST_COMMENT_MAX_LENGTH,
+  TEST_FIELD_ERRORS,
+  TEST_FIELD_KEYS,
+} from "@/content/initial-tests";
 import { PROGRAM_SLUGS } from "@/content/programs";
 import { isE164, isPhoneCountry, toE164, type CountryCode } from "@/lib/phone";
 import { isValidDateString, type DateString } from "@/utils/business-calendar";
@@ -233,4 +238,25 @@ export const panelDeliveryCorrectSchema = z.object({
 /** `POST /api/panel/deliveries/remove`. */
 export const panelDeliveryRemoveSchema = z.object({
   blockId: z.uuid({ error: "Falta el bloque." }),
+});
+
+/** `POST /api/panel/initial-tests/link` y `/cancel` (Fase 12, DECISIONS A47). */
+export const panelInitialTestsSchema = z.object({
+  customerId: z.uuid({ error: "Falta el cliente." }),
+});
+
+/**
+ * `POST /api/initial-tests/save` y `/submit`: lo que escribió el cliente, como texto. El formato, los
+ * límites y los campos obligatorios de cada programa los valida `parseTestInput` en el servicio.
+ */
+export const initialTestsSchema = z.object({
+  token: z.string({ error: "Falta el enlace." }).min(1, "Falta el enlace.").max(128),
+  results: z.partialRecord(z.enum(TEST_FIELD_KEYS), z.string().max(20, "Revisa este dato."), {
+    error: "Revisa los resultados.",
+  }),
+  comment: z
+    .string({ error: "Revisa el comentario." })
+    .transform((value) => value.replace(/\r\n?/g, "\n").trim())
+    .pipe(z.string().max(TEST_COMMENT_MAX_LENGTH, TEST_FIELD_ERRORS.commentTooLong))
+    .transform((value) => value || null),
 });

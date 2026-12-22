@@ -221,6 +221,36 @@ export class PlanBlockWithoutDurationError extends ServiceError {
   }
 }
 
+// ─── Pruebas iniciales (Fase 12, DECISIONS A47) ─────────────────────────────
+
+/** El enlace de las pruebas no existe o venció (al cliente se le dice lo mismo). */
+export class TestsLinkUnavailableError extends ServiceError {
+  constructor() {
+    super("El enlace de las pruebas no se puede usar.", "tests_link_unavailable");
+  }
+}
+
+/** Los resultados no son válidos o están incompletos; `fields` trae un mensaje por campo. */
+export class InvalidTestResultsError extends ServiceError {
+  constructor(public readonly fields: Record<string, string>) {
+    super("Los resultados de las pruebas no son válidos.", "invalid_test_results");
+  }
+}
+
+/** Ya no se pueden cambiar: el cliente recibió su plan, o el avance llegó después del envío. */
+export class InitialTestsClosedError extends ServiceError {
+  constructor(public readonly reason: "plan_delivered" | "already_submitted") {
+    super(`Las pruebas ya no se pueden cambiar así (${reason}).`, "tests_closed");
+  }
+}
+
+/** Las pruebas se piden para el programa del mes vigente, y el cliente no tiene uno. */
+export class NoCurrentMonthError extends ServiceError {
+  constructor() {
+    super("El cliente no tiene un mes pagado vigente.", "no_current_month");
+  }
+}
+
 /**
  * La sesión de Checkout del pendiente ya se pagó (o el pago asíncrono sigue en proceso) y Stripe
  * todavía no avisa: no se abre otra para no cobrar dos veces.

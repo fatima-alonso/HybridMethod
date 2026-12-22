@@ -111,7 +111,7 @@ export async function purgeRateLimitBuckets(
   return count;
 }
 
-/** Límites de las Fases 3 a 11 (DECISIONS A16, A23, A26, A43, A45). */
+/** Límites de las Fases 3 a 12 (DECISIONS A16, A23, A26, A43, A45, A47). */
 export const RATE_LIMITS = {
   /** Pedir código: por IP. */
   otpRequestIp: { scope: "otp-request:ip", limit: 20, windowMs: 60 * 60 * 1000 },
@@ -163,4 +163,12 @@ export const RATE_LIMITS = {
   panelPlanEmailIp: { scope: "panel-plan-email:ip", limit: 40, windowMs: 15 * 60 * 1000 },
   /** PIN incorrectos seguidos al enviar un plan, en total: con 5, envíos bloqueados 15 minutos. */
   panelPlanEmailPin: { scope: "panel-plan-email:pin", limit: 5, windowMs: 15 * 60 * 1000 },
+  /** Guardar o enviar las pruebas iniciales: por IP (Fase 12, DECISIONS A47). */
+  initialTestsIp: { scope: "initial-tests:ip", limit: 60, windowMs: 15 * 60 * 1000 },
+  /** Enviarlas o corregirlas: por enlace, porque cada vez le llega un correo a Ferro. */
+  initialTestsSubmitLink: {
+    scope: "initial-tests-submit:link",
+    limit: 10,
+    windowMs: 60 * 60 * 1000,
+  },
 } as const satisfies Record<string, RateLimitRule>;

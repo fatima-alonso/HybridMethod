@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.16 |
+| **Versión** | 1.17 |
 | **Estado** | Actualizado para desarrollo |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 | **Tipo de sistema** | Landing page informativa y plataforma básica de contratación y pagos |
@@ -15,6 +15,7 @@
 | 1.4 | 2026-11-23 | Se incorporan las decisiones de `docs/DECISIONS.md` (A1–A8): verificación de correo obligatoria antes de contratar, confirmación de transferencias con enlace + PIN, eliminación de la acción de rechazo, mismo precio para el pago único y la suscripción, y expiración de enlaces definida. |
 | 1.5 | 2026-11-23 | RF-05: se define el formato permitido del número de WhatsApp (DECISIONS A11). |
 | 1.6 | 2026-11-23 | RF-04/RF-05: WhatsApp de cualquier país con selector de lada (México por defecto), validado por país y guardado en E.164 (DECISIONS A15, reemplaza a A11). |
+| 1.17 | 2026-12-22 | Fase 12 (DECISIONS B21, A47): RF-27 formulario de pruebas iniciales por programa; RF-13, RF-25, RN-06, §2, §3, §10 y §12. |
 | 1.16 | 2026-12-22 | El botón del correo de compra abre la ficha del cliente en el panel (DECISIONS A46): RF-20, RF-23, §2 y §10. |
 | 1.15 | 2026-12-22 | Fase 11 (DECISIONS B20, B21, A45): RF-26 envío del plan en PDF por correo desde el panel, con el PIN; RF-14, RF-25, RN-07, §1, §2, §3.3 y §10. |
 | 1.14 | 2026-12-21 | Fase 10 (DECISIONS B21, A44): RF-23 la entrega del plan lleva duración (1 a 12 semanas) y forma bloques, con corrección y retiro del más reciente; RF-25 "Pendientes de plan" según los bloques y ficha con los planes entregados; RN-07 y §10. |
@@ -77,6 +78,7 @@ La comunicación posterior a la contratación y la entrega de los planes de entr
 17. Registro informativo de la fecha de entrega y la duración de cada plan por parte del entrenador; los pendientes se ven en su panel.
 16. Acceso directo a WhatsApp para contactar al entrenador.
 18. Panel solo para el entrenador, con inicio de sesión sin contraseña (código de un solo uso a su correo y su PIN), para ver a sus clientes y registrar la entrega de los planes (RF-24, RF-25), y enviarles el plan en PDF por correo (RF-26).
+19. Formulario de pruebas iniciales por programa, que el cliente llena con un enlace personal y el entrenador ve en su panel (RF-27).
 
 ### 2.2 Funcionalidades fuera del alcance
 El sistema no incluirá:
@@ -84,7 +86,7 @@ El sistema no incluirá:
 - Cuentas tradicionales con contraseña.
 - Seguimiento del rendimiento deportivo.
 - Calendarios de entrenamiento.
-- Cuestionarios deportivos durante la contratación.
+- Cuestionarios deportivos durante la contratación. Las pruebas iniciales se registran después del pago, en su propio formulario (RF-27).
 - Aprobación manual de clientes.
 - Generación o almacenamiento de archivos PDF con rutinas. El entrenador sube el PDF que él preparó y el sistema solo lo envía por correo (RF-26).
 - Automatización de la comunicación por WhatsApp.
@@ -93,7 +95,7 @@ El sistema no incluirá:
 - Cuentas o inicio de sesión para clientes. El único inicio de sesión es el del panel del entrenador (RF-24).
 - Administración de varios usuarios del panel: solo entra el entrenador.
 
-Ferro recopilará directamente por WhatsApp, después del pago, los cuestionarios deportivos, objetivos, experiencia, lesiones, disponibilidad y demás información necesaria para preparar el entrenamiento.
+Salvo los resultados de las pruebas iniciales (RF-27), Ferro recopilará directamente por WhatsApp, después del pago, los cuestionarios deportivos, objetivos, experiencia, lesiones, disponibilidad y demás información necesaria para preparar el entrenamiento.
 
 ---
 
@@ -119,6 +121,7 @@ Puede:
 - Completar el pago.
 - Recibir confirmaciones por correo.
 - Contactar al entrenador por WhatsApp.
+- Registrar y corregir los resultados de sus pruebas iniciales (RF-27).
 - Administrar su suscripción (cancelar, cambiar de programa, actualizar su tarjeta) en el Stripe Customer Portal.
 
 ### 3.3 Entrenador (Ferro)
@@ -132,6 +135,7 @@ Recibe notificaciones sobre:
 - Renovaciones exitosas.
 - Pagos fallidos.
 - Cancelaciones de suscripciones.
+- Pruebas iniciales recibidas o corregidas.
 
 Entra a su panel (RF-24) para ver a sus clientes activos, inactivos y pendientes de plan, y registra en el sistema la fecha en que entrega cada plan desde la ficha del cliente, que también se abre con el botón del correo de compra (RF-23, RF-25).
 
@@ -326,6 +330,7 @@ El sistema deberá enviar un correo al entrenador cuando ocurra alguno de estos 
 - Cancelación de suscripción: cuando el cliente la pide y cuando termina (DECISIONS A33).
 - Cambio de programa de una suscripción y cancelación deshecha (DECISIONS A33).
 - Confirmación manual de una transferencia.
+- Pruebas iniciales enviadas o corregidas por un cliente (RF-27).
 
 La dirección de correo definitiva ya está disponible y deberá agregarse a la configuración del sistema.
 
@@ -423,6 +428,7 @@ En el panel, el entrenador ve a sus clientes sin depender del correo (DECISIONS 
 - Búsqueda por nombre o correo mientras se escribe, sin botón de buscar (palabras a medias, sin importar acentos). Cada cliente muestra programa, modalidad, fin del mes pagado, cómo va su plan (días hábiles esperándolo o cuándo termina) y un botón de WhatsApp.
 - **Ficha del cliente:** contacto, planes entregados (fecha, duración y días que cubre cada uno), estado de la suscripción, meses pagados (numerados seguidos aunque cada pago único o transferencia sea otra contratación; la cuenta vuelve a 1 si el cliente cambia de programa o regresa después de un mes o más sin mes pagado), pagos y contratos esperando pago.
 - Desde la ficha registra las entregas del plan, y corrige o quita la más reciente (RF-23). También envía el plan en PDF (RF-26).
+- La ficha muestra los resultados de las pruebas iniciales, con el historial de las anteriores, también al registrar una entrega (RF-27).
 - Funciona en celular y en escritorio.
 
 ### RF-26. Envío del plan en PDF
@@ -436,6 +442,24 @@ Al registrar una entrega en la ficha, el entrenador puede enviarle el plan al cl
 - El archivo debe ser un PDF por su contenido, no solo por su nombre.
 - Con un PIN incorrecto no se registra ni se envía nada. Tras 5 seguidos, los envíos se bloquean 15 minutos; el resto del panel sigue funcionando.
 - Los envíos, los fallos y los PIN incorrectos quedan en la bitácora.
+
+### RF-27. Pruebas iniciales
+El cliente registra los resultados de sus pruebas en la página, con un enlace personal y sin cuenta (DECISIONS B21, A47).
+
+| Programa | Pruebas |
+|---|---|
+| HM RUN | Tiempo de 5 km y fecha de la marca |
+| HM STRENGTH | Carga en 5 repeticiones de sentadilla, press de banca, peso muerto con barra hexagonal y overhead press |
+| HM COMPLETE | Las de HM RUN, RowErg y SkiErg (1,000 m) y las cuatro cargas |
+
+- Todos los campos son obligatorios para enviar. Los tiempos van en minutos y segundos, y las cargas en libras, con un convertidor opcional desde kilos. El sistema calcula el ritmo medio de los 5 km.
+- La marca de 5 km puede tener como máximo 2 semanas.
+- El cliente puede guardar su avance y volver con el mismo enlace. El entrenador solo recibe los resultados completos.
+- Puede agregar un comentario opcional (hasta 500 caracteres). El formulario le pide no incluir información médica.
+- Después de enviarlos ve sus resultados y puede corregirlos hasta que recibe su plan.
+- El entrenador recibe un correo con la tabla de resultados, el comentario, un botón a la ficha y otro al WhatsApp del cliente. Si el cliente corrige, el correo dice qué cambió.
+- El entrenador crea el enlace desde la ficha de un cliente con un mes pagado vigente. El enlace vence a los 30 días y se puede crear otro, que abre las mismas pruebas. También puede cancelarlo: deja de funcionar, sin borrar lo que el cliente guardó o envió.
+- Un enlace inválido o vencido no muestra ningún dato. La página nunca muestra el correo ni el WhatsApp del cliente, y no se indexa.
 
 ---
 
@@ -451,7 +475,7 @@ Al registrar una entrega en la ficha, el entrenador puede enviarle el plan al cl
 
 **RN-05. Activación del servicio.** El servicio solo podrá activarse después de confirmar un pago exitoso, ya sea por Stripe o por la confirmación manual de una transferencia.
 
-**RN-06. Comunicación deportiva.** Ferro recopilará la información deportiva del cliente por WhatsApp después de la contratación.
+**RN-06. Comunicación deportiva.** Ferro recopilará la información deportiva del cliente por WhatsApp después de la contratación, salvo los resultados de las pruebas iniciales, que el cliente registra en la página (RF-27).
 
 **RN-07. Entrega del entrenamiento.** Ferro preparará y enviará los planes de entrenamiento directamente por WhatsApp, o en PDF por correo desde su panel (RF-26), de 3 a 5 días hábiles después del pago, y registrará en el sistema la fecha de entrega y la duración de cada plan como dato de referencia (RF-23).
 
@@ -588,6 +612,7 @@ El sistema deberá guardar información de:
 - Verificaciones de correo electrónico.
 - Eventos de webhook.
 - Envíos del plan por correo: nombre del archivo, fecha y resultado. El PDF y el mensaje no se guardan (RF-26).
+- Pruebas iniciales: resultados, comentario y fechas de envío y corrección (RF-27).
 - Registros de auditoría de operaciones sensibles.
 
 La estructura técnica y las relaciones se especifican en el SDD.
@@ -631,6 +656,7 @@ La primera versión se considerará funcional cuando:
 15. Los datos se guarden correctamente.
 16. La interfaz funcione en celulares y computadoras.
 17. No haga falta crear una cuenta tradicional para contratar.
+18. El cliente pueda registrar y corregir sus pruebas iniciales hasta recibir su plan, y Ferro las reciba por correo y las vea en su panel.
 
 ---
 

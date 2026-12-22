@@ -430,7 +430,7 @@ Ferro sube el plan en la ficha del cliente y el cliente lo recibe por correo.
   migración `20261222120000_plan_emails` solo agrega una tabla. **Antes de publicar:** probar en staging con un PDF real
   (checklist en `docs/LANZAMIENTO.md` §7).
 
-## Fase 12 — Formulario de pruebas iniciales ⬜ (requisitos nuevos en el SRS)
+## Fase 12 — Formulario de pruebas iniciales ✅ (RF-13, RF-25, RF-27, RN-06)
 El cliente registra sus resultados en la página; Ferro los ve en el panel y recibe un aviso por correo.
 - **Configuración de pruebas por programa:** HM RUN (5 km y fecha de la marca; el ritmo se calcula), HM STRENGTH
   (cuatro cargas en libras) y HM COMPLETE (5 km, RowErg, SkiErg y las cuatro cargas). Todos los campos obligatorios;
@@ -447,6 +447,11 @@ El cliente registra sus resultados en la página; Ferro los ve en el panel y rec
   rate limit y escape del comentario en el correo.
 - **Guías en PDF:** las que ya mandó Ferro son las definitivas (2026-12-21); "HM RUNNING" en la de HM RUN es el mismo
   programa y se queda así. Falta agregar los tres archivos al repositorio antes de la Fase 13, que los adjunta.
+- **Hecho (2026-12-22, DECISIONS A47):** todo lo anterior. Como el correo con el enlace llega en la Fase 13, la ficha tiene
+  "Pedir pruebas iniciales", que crea el enlace para copiarlo. La migración `20261222180000_initial_tests` solo agrega dos
+  tablas. **No mandar enlaces a clientes reales hasta publicar la Fase 13:** el aviso de privacidad todavía dice que la
+  información deportiva no se guarda en el sitio, y falta el borrado a los 12 meses. En staging sí se prueba
+  (checklist en `docs/LANZAMIENTO.md` §7).
 
 ## Fase 13 — Cuándo se piden las pruebas, recordatorio y lista de espera ⬜
 Se conecta el formulario con el resto del flujo.

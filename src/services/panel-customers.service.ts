@@ -26,6 +26,7 @@ import {
   type DeliveryDateRange,
   type PlanBlockSummary,
 } from "./delivery.service";
+import { summarizeInitialTests, type PanelInitialTests } from "./initial-tests.service";
 import { planEmailStatus, type PlanEmailStatus } from "./plan-email.service";
 
 /**
@@ -254,6 +255,8 @@ export type PanelCustomerDetail = {
   plan: PlanStatus | null;
   /** Bloques de plan, el más reciente primero. */
   blocks: PanelPlanBlock[];
+  /** Pruebas iniciales: las enviadas y si se están esperando otras (Fase 12). */
+  tests: PanelInitialTests;
   /** Para registrar la siguiente entrega. */
   newDelivery: PanelDeliveryForm;
   periods: PanelPeriod[];
@@ -284,6 +287,9 @@ export async function getPanelCustomer(
           },
           emails: { orderBy: { createdAt: "desc" } },
         },
+      },
+      initialTests: {
+        include: { program: { select: { name: true } }, links: { select: { expiresAt: true } } },
       },
       contracts: {
         include: {
@@ -397,6 +403,12 @@ export async function getPanelCustomer(
     pendingPlan: Boolean(plan && needsPlan(plan)),
     plan,
     blocks,
+    tests: summarizeInitialTests(
+      customer.initialTests,
+      customer.planBlocks,
+      current?.programId ?? null,
+      now,
+    ),
     newDelivery: deliveryFormAfter(summaries[0]),
     periods: panelPeriods,
     payments,
