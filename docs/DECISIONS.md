@@ -1047,6 +1047,10 @@ se le vuelven a pedir las pruebas (B21 d). Una pausa más corta no reinicia. Ant
 pago único o transferencia siempre decía "Mes 1". Lo usan la ficha y el correo de renovación a Ferro. Se calcula al
 momento (`numberCustomerMonths`); `ServicePeriod.sequence` y las referencias no cambian.
 
+**Botón de la ficha con un plan en curso (pedido por Fátima, 2026-12-22).** "Registrar entrega" solo sale como botón cuando
+toca un plan (o el cliente está inactivo). Si el plan sigue en curso, debajo de él queda el enlace "Adelantar siguiente plan",
+que abre el mismo formulario. Es solo visual: las reglas no cambian.
+
 ### A45. Fase 11: envío del plan en PDF desde el panel (2026-12-22)
 Implementa el punto 5 de B21 y B20 (b) y (e). Integrada en **SRS v1.15** (RF-14, RF-25, RF-26, RN-07, §3.3, §10) y
 **SDD v1.25** (§4, §5.3 PlanEmail, §6.2, §7.9, §8.6, §9.5, §9.7, §10, §12).

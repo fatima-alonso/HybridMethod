@@ -405,6 +405,7 @@ El entrenador entrega el primer plan de 3 a 5 días hábiles después del pago. 
 
 - Al registrar una entrega, el entrenador indica la fecha (hoy por defecto) y la duración: 3, 4, 5, 6 semanas u otra. Antes de guardar, el sistema le muestra qué días cubre el plan y cuándo aparecerá el cliente en "Pendientes de plan".
 - El bloque empieza el día de la entrega. Si el plan se entrega antes de que termine el bloque anterior, empieza al día siguiente de que ese termine.
+- Con un plan en curso que todavía no está por terminar, la ficha ofrece "Adelantar siguiente plan" en lugar del botón "Registrar entrega".
 - La fecha no puede ser futura, anterior al día del pago ni anterior a la entrega del bloque previo.
 - **Desde el panel** (RF-25): registra la entrega en la ficha del cliente. Solo en el bloque más reciente puede **corregir** la fecha o la duración, o **quitar** el registro, con una confirmación. Todo queda en la bitácora.
 - **Desde el correo de compra:** después de cada pago confirmado, el entrenador recibe un correo con todos los datos del cliente y de la compra, y un botón **"Registrar entrega del plan"**. El botón abre la ficha de ese cliente en el panel (DECISIONS A46); si no hay una sesión iniciada, primero pide entrar y después abre esa ficha. Abrirlo no registra nada.
