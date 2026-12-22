@@ -22,6 +22,7 @@ import {
 } from "./email.service";
 import type { AppliedDiscount } from "./discount.service";
 import type { EmailDiscount } from "./email/templates";
+import { customerMonthNumber } from "./service-period.service";
 import { manageSubscriptionUrl } from "./subscription-notifications.service";
 
 /**
@@ -242,7 +243,7 @@ export async function sendRenewalNotifications(
       ],
       [
         "renewal_successful",
-        () =>
+        async () =>
           sendRenewalSuccessfulEmail({
             reference: contract.reference,
             customerName: customer.fullName,
@@ -254,7 +255,7 @@ export async function sendRenewalNotifications(
             paidAt: formatBusinessDate(servicePeriod.paidAt),
             serviceStart,
             serviceEnd,
-            monthNumber: servicePeriod.sequence,
+            monthNumber: await customerMonthNumber(servicePeriod, customer.id, db),
             deliveryUrl: input.deliveryUrl,
             discount,
           }),

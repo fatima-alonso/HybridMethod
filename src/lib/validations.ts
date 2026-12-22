@@ -3,6 +3,7 @@ import { z } from "zod";
 import { PROGRAM_SLUGS } from "@/content/programs";
 import { isE164, isPhoneCountry, toE164, type CountryCode } from "@/lib/phone";
 import { isValidDateString, type DateString } from "@/utils/business-calendar";
+import { MAX_PLAN_WEEKS, MIN_PLAN_WEEKS } from "@/utils/plan-block";
 
 /**
  * Esquemas Zod compartidos entre cliente y servidor (SDD §9.5).
@@ -159,13 +160,25 @@ export const transferRegenerateSchema = z.object({
 
 // ─── Entrega del plan (Fase 4, DECISIONS A19) ───────────────────────────────
 
-/** `POST /api/plan-delivery/confirm`. */
-export const planDeliveryConfirmSchema = z.object({
-  token: z.string({ error: "Falta el enlace." }).min(1, "Falta el enlace.").max(128),
+const WEEKS_MESSAGE = `La duración va de ${MIN_PLAN_WEEKS} a ${MAX_PLAN_WEEKS} semanas.`;
+
+/** Lo que Ferro escribe de un bloque: día de entrega y duración (Fase 10, DECISIONS A44). */
+const planBlockFields = {
   deliveredOn: z
     .string({ error: "Elige la fecha de entrega." })
     .refine(isValidDateString, "Elige una fecha válida.")
     .transform((value) => value as DateString),
+  weeks: z
+    .number({ error: "Elige cuántas semanas dura el plan." })
+    .int(WEEKS_MESSAGE)
+    .min(MIN_PLAN_WEEKS, WEEKS_MESSAGE)
+    .max(MAX_PLAN_WEEKS, WEEKS_MESSAGE),
+};
+
+/** `POST /api/plan-delivery/confirm`. */
+export const planDeliveryConfirmSchema = z.object({
+  token: z.string({ error: "Falta el enlace." }).min(1, "Falta el enlace.").max(128),
+  ...planBlockFields,
 });
 
 // ─── Panel de Ferro (Fase 9, DECISIONS A43) ─────────────────────────────────
@@ -180,11 +193,23 @@ export const panelLoginSchema = z.object({
   pin: approvalPinSchema,
 });
 
-/** `POST /api/panel/deliveries`: registrar la entrega de un mes desde la ficha del cliente. */
+/**
+ * `POST /api/panel/deliveries`: registrar un bloque desde la ficha del cliente. `latestBlockId` es
+ * el bloque más reciente que veía Ferro (`null` si no había): si ya no lo es, se rechaza.
+ */
 export const panelDeliverySchema = z.object({
-  servicePeriodId: z.uuid({ error: "Falta el mes." }),
-  deliveredOn: z
-    .string({ error: "Elige la fecha de entrega." })
-    .refine(isValidDateString, "Elige una fecha válida.")
-    .transform((value) => value as DateString),
+  customerId: z.uuid({ error: "Falta el cliente." }),
+  latestBlockId: z.uuid({ error: "Vuelve a cargar la ficha." }).nullable(),
+  ...planBlockFields,
+});
+
+/** `POST /api/panel/deliveries/correct`. */
+export const panelDeliveryCorrectSchema = z.object({
+  blockId: z.uuid({ error: "Falta el bloque." }),
+  ...planBlockFields,
+});
+
+/** `POST /api/panel/deliveries/remove`. */
+export const panelDeliveryRemoveSchema = z.object({
+  blockId: z.uuid({ error: "Falta el bloque." }),
 });

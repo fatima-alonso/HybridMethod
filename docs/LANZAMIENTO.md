@@ -122,10 +122,17 @@ Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155`
 - [ ] **Pago único**: formulario → código por correo → tarjeta → correo de confirmación al cliente y aviso a Ferro.
 - [ ] **Suscripción**: igual, con un cupón; luego "Administrar mi suscripción" → portal → cancelar.
 - [ ] **Transferencia**: formulario → referencia → Ferro abre el enlace del correo → PIN → correo de bienvenida.
-- [ ] **Entrega del plan**: el botón del correo de Ferro registra la entrega.
+- [ ] **Entrega del plan**: el botón del correo de Ferro registra la entrega con su duración.
 - [ ] **Panel (Fase 9)**: con `PANEL_LOGIN_EMAIL` en Vercel, entrar a `/panel` con el código del correo y el PIN;
       ver Pendientes de plan, Activos, Inactivos y Todos; registrar una entrega desde la ficha; cerrar sesión y
       cerrar todas las sesiones. En celular y en escritorio.
+- [ ] **Bloques de plan (Fase 10)**: en la ficha, registrar una entrega con duración, registrar otra adelantada (empieza
+      al terminar la anterior), "Corregir entrega" y "Quitar este registro". Las entregas que ya existían salen en
+      Pendientes de plan con "Falta la duración del plan": completarlas con "Corregir entrega".
+- [ ] **Publicar la Fase 10** en un momento tranquilo: la migración corre antes del build y quita columnas que usa la
+      versión anterior, así que durante esos minutos una confirmación de pago puede fallar (Stripe la reintenta sola; una
+      transferencia se vuelve a confirmar). Si el build falla, no se puede volver a la versión anterior sin restaurar las
+      columnas: se corrige y se publica de nuevo.
 - [ ] Página 404 (`/no-existe`), privacidad y condiciones se ven bien en el celular.
 - [ ] Vista previa del enlace en WhatsApp (pegar `https://staging.<dominio>` en un chat): sale la imagen y el título.
 

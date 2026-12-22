@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.13 |
+| **Versión** | 1.14 |
 | **Estado** | Actualizado para desarrollo |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 | **Tipo de sistema** | Landing page informativa y plataforma básica de contratación y pagos |
@@ -15,6 +15,7 @@
 | 1.4 | 2026-11-23 | Se incorporan las decisiones de `docs/DECISIONS.md` (A1–A8): verificación de correo obligatoria antes de contratar, confirmación de transferencias con enlace + PIN, eliminación de la acción de rechazo, mismo precio para el pago único y la suscripción, y expiración de enlaces definida. |
 | 1.5 | 2026-11-23 | RF-05: se define el formato permitido del número de WhatsApp (DECISIONS A11). |
 | 1.6 | 2026-11-23 | RF-04/RF-05: WhatsApp de cualquier país con selector de lada (México por defecto), validado por país y guardado en E.164 (DECISIONS A15, reemplaza a A11). |
+| 1.14 | 2026-12-21 | Fase 10 (DECISIONS B21, A44): RF-23 la entrega del plan lleva duración (1 a 12 semanas) y forma bloques, con corrección y retiro del más reciente; RF-25 "Pendientes de plan" según los bloques y ficha con los planes entregados; RN-07 y §10. |
 | 1.13 | 2026-12-19 | Fase 9 (DECISIONS B20, A43): RF-24 inicio de sesión de Ferro con código de un solo uso y PIN; RF-25 panel de clientes (pendientes de plan, activos, inactivos, búsqueda, ficha y registro de la entrega); RF-23 sin el recordatorio diario por cliente; §2 y §3.3: el panel solo para Ferro deja de estar fuera del alcance. |
 | 1.12 | 2026-12-11 | RF-14 y §11: el correo de bienvenida invita al grupo de WhatsApp de la comunidad HM cuando el enlace está configurado (DECISIONS A42). |
 | 1.11 | 2026-11-27 | Fase 7B (DECISIONS A34): RN-16 cupones de descuento de Stripe en el pago único y la suscripción, incluidas las cortesías del 100 %; RF-07 y RF-08 los mencionan; avisos de descuento terminado. |
@@ -71,7 +72,7 @@ La comunicación posterior a la contratación y la entrega de los planes de entr
 13. Notificaciones por correo electrónico.
 14. Reconocimiento de clientes recurrentes mediante verificación de correo.
 15. Cancelación de suscripciones y cambio de programa en el Stripe Customer Portal, con acceso por OTP.
-17. Registro informativo de la fecha de entrega de cada plan por parte del entrenador; los pendientes se ven en su panel.
+17. Registro informativo de la fecha de entrega y la duración de cada plan por parte del entrenador; los pendientes se ven en su panel.
 16. Acceso directo a WhatsApp para contactar al entrenador.
 18. Panel solo para el entrenador, con inicio de sesión sin contraseña (código de un solo uso a su correo y su PIN), para ver a sus clientes y registrar la entrega de los planes (RF-24, RF-25).
 
@@ -391,15 +392,17 @@ No se paga por adelantado (RF-21). Solo si se confirma un pago tardío mientras 
 
 La fecha de entrega del plan no cambia el periodo ni los cobros.
 
-### RF-23. Registro de la fecha de entrega del plan
-El entrenador entrega el plan de 3 a 5 días hábiles después del pago. El sistema guardará la fecha de entrega **solo como dato de referencia** (DECISIONS A19).
+### RF-23. Registro de la entrega del plan
+El entrenador entrega el primer plan de 3 a 5 días hábiles después del pago. Cada plan cubre un **bloque** de 1 a 12 semanas, que no tiene que coincidir con el mes pagado. El sistema guardará la fecha de entrega y la duración **solo como dato de referencia** (DECISIONS A19, A44): no cambian el periodo ni los cobros.
 
-- Después de cada pago confirmado, el entrenador recibe un correo de compra con todos los datos del cliente y de la compra, y un botón **"Registrar entrega del plan"**.
-- El botón abre una pantalla con los datos de ese plan, un campo de fecha (hoy por defecto, se puede cambiar) y un botón para confirmar. La fecha no puede ser futura ni anterior al día del pago. Al confirmar, el sistema guarda la fecha y muestra **"Fecha de entrega del plan confirmada"**. No hace nada más.
+- Al registrar una entrega, el entrenador indica la fecha (hoy por defecto) y la duración: 3, 4, 5, 6 semanas u otra. Antes de guardar, el sistema le muestra qué días cubre el plan y cuándo aparecerá el cliente en "Pendientes de plan".
+- El bloque empieza el día de la entrega. Si el plan se entrega antes de que termine el bloque anterior, empieza al día siguiente de que ese termine.
+- La fecha no puede ser futura, anterior al día del pago ni anterior a la entrega del bloque previo.
+- **Desde el panel** (RF-25): registra la entrega en la ficha del cliente. Solo en el bloque más reciente puede **corregir** la fecha o la duración, o **quitar** el registro, con una confirmación. Todo queda en la bitácora.
+- **Desde el correo de compra:** después de cada pago confirmado, el entrenador recibe un correo con todos los datos del cliente y de la compra, y un botón **"Registrar entrega del plan"**. El botón abre una pantalla con los datos de ese plan, los mismos campos y un botón para confirmar. Al confirmar, muestra **"Fecha de entrega del plan confirmada"**.
 - Se pide esa confirmación explícita porque algunos programas de correo abren los enlaces automáticamente. Si bastara con abrir el enlace, se registraría una fecha falsa en cuanto llega el correo.
-- La fecha se registra una sola vez. Si se abre un botón de ese plan después, muestra la fecha ya registrada.
-- La fecha también se puede registrar desde la ficha del cliente en el panel (RF-25), con las mismas reglas.
-- Mientras no se registre la fecha, el cliente aparece en "Pendientes de plan" del panel. Desde la Fase 9 ya no se envía un recordatorio diario por correo (DECISIONS A43).
+- Con el botón se registra una sola entrega por mes pagado. Si ese mes ya tiene una, el botón la muestra.
+- Ya no se envía un recordatorio diario por correo (DECISIONS A43): los pendientes se ven en el panel.
 
 ### RF-24. Inicio de sesión del entrenador
 Solo el entrenador entra al panel (`/panel`), sin contraseña (DECISIONS B20, A43).
@@ -414,10 +417,10 @@ Solo el entrenador entra al panel (`/panel`), sin contraseña (DECISIONS B20, A4
 ### RF-25. Panel de clientes
 En el panel, el entrenador ve a sus clientes sin depender del correo (DECISIONS B20, A43).
 
-- **Filtros:** Pendientes de plan (mes pagado vigente sin entrega registrada), Activos (mes pagado vigente; incluye a los pendientes), Inactivos (pagaron alguna vez y hoy no tienen un mes vigente) y Todos. Quien nunca pagó no aparece.
-- Búsqueda por nombre o correo mientras se escribe, sin botón de buscar (palabras a medias, sin importar acentos). Cada cliente muestra programa, modalidad, fin del mes pagado, días hábiles esperando el plan y un botón de WhatsApp.
-- **Ficha del cliente:** contacto, estado de la suscripción, meses pagados con su fecha de entrega, pagos y contratos esperando pago.
-- Desde la ficha registra la fecha de entrega del plan de un mes (RF-23).
+- **Filtros:** Pendientes de plan (con un mes pagado vigente y sin ningún plan, o cuyo último plan ya terminó o termina en 3 días hábiles o menos), Activos (mes pagado vigente; incluye a los pendientes), Inactivos (pagaron alguna vez y hoy no tienen un mes vigente) y Todos. Quien nunca pagó no aparece.
+- Búsqueda por nombre o correo mientras se escribe, sin botón de buscar (palabras a medias, sin importar acentos). Cada cliente muestra programa, modalidad, fin del mes pagado, cómo va su plan (días hábiles esperándolo o cuándo termina) y un botón de WhatsApp.
+- **Ficha del cliente:** contacto, planes entregados (fecha, duración y días que cubre cada uno), estado de la suscripción, meses pagados (numerados seguidos aunque cada pago único o transferencia sea otra contratación; la cuenta vuelve a 1 si el cliente cambia de programa o regresa después de un mes o más sin mes pagado), pagos y contratos esperando pago.
+- Desde la ficha registra las entregas del plan, y corrige o quita la más reciente (RF-23).
 - Funciona en celular y en escritorio.
 
 ---
@@ -436,7 +439,7 @@ En el panel, el entrenador ve a sus clientes sin depender del correo (DECISIONS 
 
 **RN-06. Comunicación deportiva.** Ferro recopilará la información deportiva del cliente por WhatsApp después de la contratación.
 
-**RN-07. Entrega del entrenamiento.** Ferro preparará y enviará los planes de entrenamiento directamente por WhatsApp, de 3 a 5 días hábiles después del pago, y registrará en el sistema la fecha de entrega como dato de referencia (RF-23).
+**RN-07. Entrega del entrenamiento.** Ferro preparará y enviará los planes de entrenamiento directamente por WhatsApp, de 3 a 5 días hábiles después del pago, y registrará en el sistema la fecha de entrega y la duración de cada plan como dato de referencia (RF-23).
 
 **RN-08. Cambios de programa.** Los cambios de programa respetan el periodo ya pagado: con pago único o transferencia, al terminar su mes el cliente paga el siguiente con el nuevo programa; con suscripción, el cambio se hace en el portal y aplica en la siguiente renovación (RF-21).
 
@@ -509,7 +512,7 @@ El sistema deberá pedir solo la información necesaria para completar la contra
 12. El sistema cambia el contrato a `active`: un mes desde la fecha de pago.
 13. Se envía el correo de bienvenida al cliente.
 14. El entrenador recibe el correo de compra con el botón para registrar la entrega del plan.
-15. Cuando entrega el plan, registra la fecha con ese botón. Mientras no lo haga, el cliente aparece en "Pendientes de plan" de su panel, donde también puede registrarla.
+15. Cuando entrega el plan, registra la fecha y la duración con ese botón. Mientras no lo haga, el cliente aparece en "Pendientes de plan" de su panel, donde también puede registrarla.
 
 ### 9.2 Flujo de suscripción mensual
 1. El visitante selecciona un programa.
@@ -564,7 +567,8 @@ El sistema deberá guardar información de:
 - Programas.
 - Contratos.
 - Pagos.
-- Periodos de servicio (fecha de pago, inicio y fin de cada mes, y fecha de entrega del plan como referencia).
+- Periodos de servicio (fecha de pago, inicio y fin de cada mes).
+- Planes entregados (fecha de entrega, duración y días que cubre cada uno, como referencia).
 - Suscripciones.
 - Confirmaciones manuales de transferencia.
 - Verificaciones de correo electrónico.
@@ -606,7 +610,7 @@ La primera versión se considerará funcional cuando:
 9. Las transferencias se puedan registrar como pendientes.
 10. Ferro pueda confirmar transferencias con el enlace privado, su PIN y una acción explícita.
 11. Los clientes reciban los correos de confirmación y bienvenida.
-12. Ferro pueda registrar la fecha de entrega de cada plan y vea en su panel los planes pendientes.
+12. Ferro pueda registrar la fecha de entrega y la duración de cada plan y vea en su panel los planes pendientes.
 13. Solo Ferro pueda entrar a su panel, con un código de un solo uso a su correo y su PIN, y sin sesión no se muestre ningún dato de clientes.
 14. Ferro reciba notificaciones de nuevas contrataciones y renovaciones exitosas.
 15. Los datos se guarden correctamente.
@@ -670,6 +674,7 @@ La primera versión se considerará funcional cuando:
 | Pago único | Transacción que se hace una sola vez. |
 | Transferencia pendiente | Pago que espera la confirmación manual. |
 | Entrega del plan | Día en que Ferro entrega el plan de entrenamiento. Se guarda como referencia. |
+| Bloque de plan | Semanas que cubre un plan entregado (de 1 a 12). |
 | Periodo de servicio | Un mes pagado, desde la fecha de pago hasta el mismo día del mes siguiente. |
 | Webhook | Notificación que un servicio externo envía a nuestro backend. |
 | OTP | Código temporal para verificar la identidad mediante el correo electrónico. |

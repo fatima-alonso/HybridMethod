@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { CustomerList, type CustomerListEntry } from "@/components/panel/CustomerList";
-import { PANEL_CUSTOMERS, PANEL_META } from "@/content/panel";
+import { PANEL_CUSTOMERS, PANEL_META, planStatusLabel } from "@/content/panel";
 import {
   listPanelCustomers,
   parseCustomerFilter,
@@ -65,7 +65,8 @@ async function Customers({
     email: row.email,
     active: row.active,
     pendingPlan: row.pendingPlan,
-    businessDaysWaiting: row.businessDaysWaiting,
+    planUrgency: row.planUrgency,
+    planLabel: row.plan ? planStatusLabel(row.plan) : null,
     coverageEndTime: row.coverageEndTime,
     coverageEndLabel: formatBusinessDate(row.coverageEnd),
     programName: row.programName,

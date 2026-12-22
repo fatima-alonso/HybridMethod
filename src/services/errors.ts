@@ -190,8 +190,18 @@ export class DeliveryLinkUnavailableError extends ServiceError {
 }
 
 export class InvalidDeliveryDateError extends ServiceError {
-  constructor(public readonly reason: "future" | "before_payment") {
+  constructor(public readonly reason: "future" | "before_payment" | "before_previous") {
     super(`Fecha de entrega inválida (${reason}).`, "invalid_delivery_date");
+  }
+}
+
+/**
+ * El bloque sobre el que se quiso actuar ya no es el más reciente del cliente (se registró otro o
+ * se quitó desde otra pestaña): hay que volver a cargar la ficha (DECISIONS A44).
+ */
+export class StalePlanBlockError extends ServiceError {
+  constructor() {
+    super("El bloque ya no es el más reciente del cliente.", "stale_block");
   }
 }
 

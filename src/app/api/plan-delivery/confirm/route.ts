@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 
-import { DELIVERY_API_MESSAGES } from "@/content/plan-delivery";
+import { DELIVERY_API_MESSAGES, DELIVERY_DATE_MESSAGES } from "@/content/plan-delivery";
 import {
   getClientIp,
   getUserAgent,
@@ -16,8 +16,8 @@ import { confirmDelivery } from "@/services/delivery.service";
 import { DeliveryLinkUnavailableError, InvalidDeliveryDateError } from "@/services/errors";
 
 /**
- * `POST /api/plan-delivery/confirm` con `{ token, deliveredOn }` (SDD §7.8, DECISIONS A19).
- * Guarda la fecha de entrega del plan como dato de referencia. Sin PIN: no mueve dinero ni estados.
+ * `POST /api/plan-delivery/confirm` con `{ token, deliveredOn, weeks }` (SDD §7.8, DECISIONS A19,
+ * A44). Registra la entrega del plan y su duración como dato de referencia. Sin PIN: no mueve dinero ni estados.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -41,13 +41,7 @@ export async function POST(request: NextRequest) {
           });
     }
     if (error instanceof InvalidDeliveryDateError) {
-      return jsonError(
-        422,
-        "invalid_date",
-        error.reason === "future"
-          ? DELIVERY_API_MESSAGES.future
-          : DELIVERY_API_MESSAGES.beforePayment,
-      );
+      return jsonError(422, "invalid_date", DELIVERY_DATE_MESSAGES[error.reason]);
     }
     return unexpectedError("plan-delivery.confirm", error);
   }

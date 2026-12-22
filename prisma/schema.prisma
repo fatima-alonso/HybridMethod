@@ -85,6 +85,7 @@ model Customer {
   contracts        Contract[]
   subscriptions    Subscription[]
   otpVerifications OTPVerification[]
+  planBlocks       PlanBlock[]
 
   @@map("customers")
 }
@@ -113,6 +114,7 @@ model Program {
   contracts      Contract[]
   subscriptions  Subscription[]
   servicePeriods ServicePeriod[]
+  planBlocks     PlanBlock[]
 
   @@map("programs")
 }
@@ -182,37 +184,64 @@ model Payment {
   @@map("payments")
 }
 
-/// Un mes pagado (DECISIONS A19): fecha de pago, inicio y fin, y la fecha de entrega del plan, que
-/// es solo referencia y no cambia ningún estado.
+/// Un mes pagado (DECISIONS A19): fecha de pago, inicio y fin. Las entregas del plan viven en
+/// PlanBlock (Fase 10, DECISIONS A44).
 model ServicePeriod {
-  id                 String    @id @default(uuid()) @db.Uuid
-  contractId         String    @db.Uuid
-  paymentId          String    @unique @db.Uuid
+  id         String   @id @default(uuid()) @db.Uuid
+  contractId String   @db.Uuid
+  paymentId  String   @unique @db.Uuid
   /// Programa de ese mes (en suscripciones puede cambiar desde el portal).
-  programId          String    @db.Uuid
+  programId  String   @db.Uuid
   /// Número de mes dentro del contrato (1, 2, …).
-  sequence           Int
-  paidAt             DateTime
-  startDate          DateTime
-  endDate            DateTime
-  /// Día de entrega del plan, registrado por Ferro (solo referencia).
-  planDeliveredOn    DateTime? @db.Date
-  deliveryRecordedAt DateTime?
-  /// Último recordatorio por cliente a Ferro. Sin uso desde la Fase 9 (DECISIONS A43): el
-  /// recordatorio se quitó porque los pendientes se ven en el panel. Se conserva el histórico.
-  lastReminderAt     DateTime?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  sequence   Int
+  paidAt     DateTime
+  startDate  DateTime
+  endDate    DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   contract      Contract           @relation(fields: [contractId], references: [id], onDelete: Restrict)
   payment       Payment            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   program       Program            @relation(fields: [programId], references: [id], onDelete: Restrict)
   deliveryLinks PlanDeliveryLink[]
+  planBlocks    PlanBlock[]
 
   @@unique([contractId, sequence])
   @@index([programId])
-  @@index([planDeliveredOn, paidAt])
   @@map("service_periods")
+}
+
+/// Bloque de plan entregado a un cliente (Fase 10, DECISIONS A44): cuándo se entregó, cuántas
+/// semanas dura y qué días cubre. Es de referencia: no cambia estados, periodos ni cobros.
+/// Cuenta mientras `removedAt` sea nulo; solo el más reciente se corrige o se quita.
+model PlanBlock {
+  id              String    @id @default(uuid()) @db.Uuid
+  customerId      String    @db.Uuid
+  /// Programa del mes pagado en que se entregó.
+  programId       String    @db.Uuid
+  /// Mes pagado en que se entregó.
+  servicePeriodId String    @db.Uuid
+  deliveredOn     DateTime  @db.Date
+  /// Duración en semanas (1 a 12). Nula solo en las entregas anteriores a la Fase 10, hasta que
+  /// Ferro la complete.
+  weeks           Int?
+  /// Primer día: el de la entrega, o el siguiente al fin del bloque anterior si se adelantó.
+  startsOn        DateTime  @db.Date
+  /// Último día, inclusive: `startsOn` + `weeks` × 7 − 1. Nulo si falta la duración.
+  endsOn          DateTime? @db.Date
+  recordedAt      DateTime  @default(now())
+  correctedAt     DateTime?
+  removedAt       DateTime?
+  updatedAt       DateTime  @updatedAt
+
+  customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  program       Program       @relation(fields: [programId], references: [id], onDelete: Restrict)
+  servicePeriod ServicePeriod @relation(fields: [servicePeriodId], references: [id], onDelete: Restrict)
+
+  @@index([customerId, deliveredOn])
+  @@index([programId])
+  @@index([servicePeriodId])
+  @@map("plan_blocks")
 }
 
 /// Copia local del estado de la suscripción en Stripe (sincronizada por webhooks).
@@ -263,8 +292,8 @@ model TransferApproval {
   @@map("transfer_approvals")
 }
 
-/// Botón "Registrar entrega del plan" (DECISIONS A19): uno en el correo de compra y uno por
-/// recordatorio. Válido si `expiresAt > now` y su mes no tiene `planDeliveredOn`. Sin PIN.
+/// Botón "Registrar entrega del plan" del correo de compra (DECISIONS A19). Válido si
+/// `expiresAt > now` y su mes no tiene un PlanBlock vigente (sin quitar). Sin PIN.
 model PlanDeliveryLink {
   id              String    @id @default(uuid()) @db.Uuid
   servicePeriodId String    @db.Uuid
@@ -289,9 +318,9 @@ model OTPVerification {
   email      String
   codeHash   String
   expiresAt  DateTime
-  attempts   Int       @default(0)
+  attempts   Int                @default(0)
   verifiedAt DateTime?
-  createdAt  DateTime  @default(now())
+  createdAt  DateTime           @default(now())
 
   customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
 

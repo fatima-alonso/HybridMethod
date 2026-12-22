@@ -3,9 +3,9 @@
 
 | | |
 |---|---|
-| **Versión** | 1.23 |
+| **Versión** | 1.24 |
 | **Estado** | Diseño técnico actualizado |
-| **Relacionado con** | SRS v1.13 |
+| **Relacionado con** | SRS v1.14 |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 
 ### Historial de cambios
@@ -20,6 +20,7 @@
 | 1.10 | 2026-11-25 | Fase 4, parte 2 (DECISIONS A25): §4 `contract-request`, `service-period`, `delivery` y `cron` services; §7.3 respuestas (`outcome`, 201/200, 409) y `pendingAction`; §7.8 festivos de la LFT, horario del cron y reintento de recordatorios. |
 | 1.9 | 2026-11-24 | Fase 4, confirmación de transferencias (DECISIONS A23): §4 `transfer-approval.service`; §7.6 conteo de intentos antes de comparar el PIN, respuestas y rate limits de la confirmación y la regeneración; §9.3 PIN de 6 a 12 dígitos solo con bcrypt. |
 | 1.20 | 2026-12-04 | Fase 7C, revisión de seguridad (DECISIONS A36): §4 `security-headers`; §9.5 encabezados de seguridad, CSP en Report-Only, rutas `POST` solo JSON, IP de los rate limits; §9.6 los códigos de verificación se borran un día después de vencer. |
+| 1.24 | 2026-12-21 | Fase 10, bloques de plan (DECISIONS A44): §5.3 entidad PlanBlock (se retiran `planDeliveredOn`, `deliveryRecordedAt` y `lastReminderAt` de ServicePeriod); §7.8 y §7.9 entregas con duración, corrección y retiro; §8.6; §12. |
 | 1.23 | 2026-12-19 | Fase 9, panel de Ferro (DECISIONS A43): §4 grupo `(site)`, `panel`, `api/panel`, `proxy.ts`, `one-time-code`, `session`, `panel-auth` y `panel-customers` services, `session-cookie` y `panel-cookie`; §5.3 entidad AuthSession y `OTPVerification.purpose`; §7.8 el cron ya no envía recordatorios por cliente; §7.9 API del panel; §8.7; §9.1 `PANEL_LOGIN_EMAIL` (se quita `PLAN_DELIVERY_REMINDER_BUSINESS_DAYS`); §9.7 sesión del panel; §12.3. |
 | 1.22 | 2026-12-11 | Comunidad HM (DECISIONS A42): §6.2 Welcome Email con el botón del grupo de WhatsApp; §6.4 y §9.1 `WHATSAPP_COMMUNITY_URL`, opcional en cualquier entorno. |
 | 1.21 | 2026-12-04 | Fase 8 (DECISIONS A37): §4 `sitemap`, `robots`, `not-found`, `opengraph-image` y `scripts/og-image.sh`; §9.1 `CSP_MODE`, `DIRECT_DATABASE_URL` y clave restringida de Stripe; §9.5 CSP configurable; §11 migraciones en el deploy (`vercel-build`), cron solo en producción y guía `docs/LANZAMIENTO.md`. |
@@ -171,7 +172,7 @@ the-hybrid-method/
 │   │       ├── transfers/
 │   │       ├── portal/
 │   │       ├── plan-delivery/
-│   │       ├── panel/            # login/request, login/confirm, logout, logout-all, deliveries (Fase 9)
+│   │       ├── panel/            # login/request, login/confirm, logout, logout-all, deliveries, deliveries/correct, deliveries/remove (Fases 9 y 10)
 │   │       ├── cron/
 │   │       ├── verification/
 │   │       └── webhooks/
@@ -247,6 +248,7 @@ Entidades principales:
 - ServicePeriod
 - Subscription
 - TransferApproval
+- PlanBlock
 - PlanDeliveryLink
 - OTPVerification
 - AuthSession
@@ -269,6 +271,9 @@ Contract ──1:N──> TransferApproval  (un enlace vigente a la vez; los ant
 
 Payment  ──1:0..1──> ServicePeriod  (cada pago exitoso abre un mes)
 Program  ──1:N──> ServicePeriod     (programa de ese mes; en suscripciones puede cambiar)
+Customer ──1:N──> PlanBlock         (planes entregados, uno detrás de otro)
+Program  ──1:N──> PlanBlock
+ServicePeriod ──1:N──> PlanBlock    (mes pagado en que se entregó)
 ServicePeriod ──1:N──> PlanDeliveryLink (el botón del correo de compra; antes de la Fase 9, uno por recordatorio)
 
 Subscription ──1:N──> Payment       (un Payment por cada factura pagada)
@@ -390,7 +395,7 @@ Estados: `pending`, `succeeded`, `failed`, `refunded`.
 Cada renovación crea un Payment nuevo; los existentes nunca se sobrescriben. Cada intento de cobro fallido también es un Payment (`failed`); como los reintentos cobran la misma factura con el mismo Payment Intent, las restricciones UNIQUE sobre `stripeInvoiceId` y `stripePaymentIntentId` son índices parciales `WHERE status = 'succeeded'` (DECISIONS A31): siguen siendo una segunda barrera contra pagos exitosos duplicados.
 
 #### ServicePeriod
-Un mes pagado (DECISIONS A19). Guarda las tres fechas que pide Ferro.
+Un mes pagado (DECISIONS A19). Las entregas del plan están en PlanBlock.
 
 | Campo | Tipo | Descripción |
 |---|---|---|
@@ -398,17 +403,34 @@ Un mes pagado (DECISIONS A19). Guarda las tres fechas que pide Ferro.
 | contractId | String (FK) | Contrato |
 | paymentId | String (FK, UNIQUE) | Pago que abrió el mes |
 | programId | String (FK) | Programa de ese mes (en suscripciones puede cambiar desde el portal) |
-| sequence | Integer | Número de mes dentro del contrato (1, 2, …); UNIQUE con `contractId` |
+| sequence | Integer | Número de mes dentro del contrato (1, 2, …); UNIQUE con `contractId`. La ficha del panel y el correo de renovación a Ferro no lo usan: numeran los meses por cliente (DECISIONS A44) |
 | paidAt | DateTime | Fecha de pago |
-| planDeliveredOn | Date? | Día de entrega del plan, registrado por Ferro. Solo referencia |
 | startDate | DateTime | Inicio del mes: la fecha de pago, o el fin del periodo vigente del cliente si el pago tardío llegó con un mes vigente (en suscripciones, el inicio del periodo de la factura) |
 | endDate | DateTime | Mismo día del mes siguiente (último día del mes si no existe) |
-| deliveryRecordedAt | DateTime? | Cuándo se registró la entrega |
-| lastReminderAt | DateTime? | Último recordatorio enviado a Ferro. Sin uso desde la Fase 9 (A43); se conserva el histórico |
 | createdAt | DateTime | Creación |
 | updatedAt | DateTime | Última actualización |
 
-Restricciones: `endDate > startDate`; `planDeliveredOn` ≥ día de `paidAt`. Una vez registrada, la entrega no se cambia desde la web; una corrección es un cambio manual con AuditLog.
+Restricciones: `endDate > startDate`.
+
+#### PlanBlock
+Un plan entregado y las semanas que cubre (Fase 10, DECISIONS A44). Solo referencia: no cambia estados, periodos ni cobros.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| id | String / UUID | Identificador |
+| customerId | String (FK) | Cliente |
+| servicePeriodId | String (FK) | Mes pagado en que se entregó |
+| programId | String (FK) | Programa de ese mes |
+| deliveredOn | Date | Día de la entrega |
+| weeks | Integer? | Duración, de 1 a 12. Nula solo en las entregas anteriores a la Fase 10, hasta que Ferro la complete |
+| startsOn | Date | Primer día: el de la entrega, o el siguiente al fin del bloque anterior si se adelantó |
+| endsOn | Date? | Último día, inclusive: `startsOn` + `weeks` × 7 − 1 |
+| recordedAt | DateTime | Cuándo se registró |
+| correctedAt | DateTime? | Última corrección |
+| removedAt | DateTime? | Cuándo se quitó; un bloque quitado se conserva pero no cuenta |
+| updatedAt | DateTime | Última actualización |
+
+Restricciones (CHECK): `weeks` de 1 a 12; `startsOn ≥ deliveredOn`; `endsOn` coincide con la duración. El bloque más reciente es el de mayor `deliveredOn` (y `recordedAt` si empatan) entre los no quitados. `services/delivery.service.ts` bloquea la fila del cliente (`FOR UPDATE`) antes de cada cambio, porque los bloques se encadenan.
 
 #### Subscription
 Guarda la información de las suscripciones recurrentes.
@@ -462,7 +484,7 @@ Los botones "Registrar entrega del plan" (DECISIONS A19): uno en el correo de co
 | usedAt | DateTime? | Si con este botón se registró la entrega |
 | createdAt | DateTime | Creación |
 
-Un botón es válido si `expiresAt > now` y su ServicePeriod no tiene `planDeliveredOn`. Varios botones del mismo mes pueden estar vigentes a la vez; registrar la entrega con uno deja sin efecto a todos. No pide PIN: solo registra un dato de referencia.
+Un botón es válido si `expiresAt > now` y su ServicePeriod no tiene un PlanBlock sin quitar. Varios botones del mismo mes pueden estar vigentes a la vez; registrar la entrega con uno deja sin efecto a todos. No pide PIN: solo registra un dato de referencia.
 
 #### OTPVerification
 Códigos de un solo uso enviados a un correo: la verificación de los clientes y el inicio de sesión del panel (A43).
@@ -517,7 +539,7 @@ Registra las operaciones sensibles (confirmación de transferencias, intentos fa
 | Campo | Tipo | Descripción |
 |---|---|---|
 | id | String / UUID | Identificador |
-| action | String | Acción (`transfer.approved`, `transfer.pin_failed`, `transfer.link_regenerated`, `plan.delivered`, `admin.login`, `admin.login_failed`, `admin.logout`, …) |
+| action | String | Acción (`transfer.approved`, `transfer.pin_failed`, `transfer.link_regenerated`, `plan.delivered`, `plan.corrected`, `plan.removed`, `admin.login`, `admin.login_failed`, `admin.logout`, …) |
 | actor | String | Quién la hizo (`ferro`, `customer:<id>`, `system`, `stripe`) |
 | entityType | String | Entidad afectada |
 | entityId | String | ID de la entidad |
@@ -855,23 +877,23 @@ El sistema se entera por `customer.subscription.updated/deleted`: sincroniza Sub
 Avisos de los cambios (DECISIONS A33): cada evento de la suscripción compara la fila Subscription de antes y de después de copiar el estado de Stripe. Si `cancelAtPeriodEnd` pasa a `true` (por `cancel_at_period_end` o `cancel_at`), se avisa la cancelación programada; si vuelve a `false`, la cancelación deshecha; si cambia el programa, el cambio de programa. Solo para contratos `active` o `payment_failed` y nunca en la primera sincronización (el alta). Como el primer evento que ve un cambio lo copia, los siguientes ya no lo ven: un evento repetido o fuera de orden no repite el aviso. El motivo del fin sale de `cancellation_details.reason` (`payment_failed` → texto de cobros fallidos). Los correos se envían después de confirmar la transacción.
 
 ### 7.8 Entrega del plan
-Solo registra un dato de referencia (DECISIONS A19). Cada ServicePeriod crea su primer PlanDeliveryLink en la misma transacción del pago, y el botón va en el correo Payment Received o Renewal Successful. Cada recordatorio crea otro.
+Solo registra un dato de referencia (DECISIONS A19, A44): un PlanBlock por entrega. Cada ServicePeriod crea su primer PlanDeliveryLink en la misma transacción del pago, y el botón va en el correo Payment Received o Renewal Successful.
 
 **`GET /plan/entrega/[token]`**: página de **solo lectura**, con los mismos encabezados que `/transfer/confirm/[token]`.
-- Muestra el cliente, el programa, la referencia, la fecha de pago y el periodo, un campo de fecha (hoy por defecto) y un botón "Confirmar entrega".
-- Si la entrega ya se registró, muestra la fecha registrada.
+- Muestra el cliente, el programa, la referencia, la fecha de pago y el periodo, la fecha (hoy por defecto), la duración (3, 4, 5, 6 semanas u otra), los días que cubriría el plan y un botón "Confirmar entrega".
+- Si ese mes ya tiene una entrega (también desde el panel), la muestra.
 - Si el token no existe o venció, muestra "Enlace no válido o vencido" y que la entrega se puede registrar desde la ficha del cliente en el panel (§7.9).
 
 **`POST /api/plan-delivery/confirm`**
 ```json
-{ "token": "secure_random_token", "deliveredOn": "2026-11-27" }
+{ "token": "secure_random_token", "deliveredOn": "2026-11-27", "weeks": 4 }
 ```
 1. Calcula el hash del token y busca un PlanDeliveryLink vigente.
-2. Valida `deliveredOn`: no puede ser futuro (en `America/Mexico_City`) ni anterior al día de `paidAt`.
-3. En una transacción con compare-and-set sobre el ServicePeriod (`WHERE planDeliveredOn IS NULL`): guarda `planDeliveredOn` y `deliveryRecordedAt`, marca `usedAt` en el botón usado y escribe `plan.delivered` en AuditLog (IP, user-agent).
-4. Responde con la fecha. La página muestra "Fecha de entrega del plan confirmada".
+2. Valida `deliveredOn`: no puede ser futuro (en `America/Mexico_City`) ni anterior al día de `paidAt` ni a la entrega del bloque previo; `weeks`, de 1 a 12.
+3. En una transacción con la fila del cliente bloqueada: si el mes sigue sin entrega, crea el PlanBlock (los días los calcula `utils/plan-block.ts`), marca `usedAt` en el botón usado y escribe `plan.delivered` en AuditLog (IP, user-agent).
+4. Responde con el bloque. La página muestra "Fecha de entrega del plan confirmada".
 
-No cambia estados, periodos ni cobros, y no envía correos. Si la entrega ya estaba registrada, responde con la fecha existente sin cambiar nada. Rate limit por IP.
+No cambia estados, periodos ni cobros, y no envía correos. Si el mes ya tenía una entrega, responde con ella (`alreadyRecorded: true`) sin cambiar nada. Rate limit por IP.
 
 **`GET /api/cron/daily`**: lo llama Vercel Cron una vez al día. Exige `Authorization: Bearer ${CRON_SECRET}`. Ejecuta tareas idempotentes:
 - Vencer los pendientes (`pending_payment → expired`).
@@ -882,7 +904,7 @@ No cambia estados, periodos ni cobros, y no envía correos. Si la entrega ya est
 
 Los días hábiles (sin sábados, domingos ni los días de descanso obligatorio de la LFT, art. 74) están en `src/utils/business-calendar.ts`; el panel los usa para contar los días que un cliente lleva esperando su plan. `vercel.json` programa el cron a las 14:05 UTC (8:05 en Ciudad de México) (DECISIONS A25).
 
-### 7.9 Panel de Ferro (Fase 9, DECISIONS B20, A43)
+### 7.9 Panel de Ferro (Fases 9 y 10, DECISIONS B20, A43, A44)
 Solo Ferro. Todas las respuestas llevan `Cache-Control: no-store`; `/panel` y `/api/panel` además `X-Robots-Tag: noindex, nofollow` y `Referrer-Policy: no-referrer` (`next.config.ts`). Todas las rutas `POST` exigen `application/json`.
 
 **`POST /api/panel/login/request`** `{ "email": "…" }` → `200 { message }` para cualquier correo, también si el correo no se pudo enviar (queda en el log). Solo `PANEL_LOGIN_EMAIL` recibe un código (`OTPVerification.purpose = panel_login`, 10 minutos, 5 intentos). Rate limit: 10 por hora por IP; por correo, 1 cada 60 s y 5 por hora, contados igual para cualquier correo (`429`).
@@ -893,11 +915,17 @@ Solo Ferro. Todas las respuestas llevan `Cache-Control: no-store`; `/panel` y `/
 
 **`POST /api/panel/logout-all`** (exige sesión) → cierra todas las sesiones del panel (`admin.logout`, `all_devices`, cuántas) y borra la cookie → `200 { closed }`.
 
-**`POST /api/panel/deliveries`** (exige sesión) `{ "servicePeriodId": "uuid", "deliveredOn": "2026-12-18" }` → registra la entrega con las reglas de §7.8 (no futura ni antes del pago, compare-and-set, una sola vez) y `plan.delivered` con `source: "panel"`. Sin PIN: solo es un dato de referencia. `200 { deliveredOn, alreadyRecorded }`, `404` si el mes no existe, `422 invalid_date`. Rate limit: 120 por IP cada 15 minutos.
+**`POST /api/panel/deliveries`** (exige sesión) `{ "customerId": "uuid", "latestBlockId": "uuid" | null, "deliveredOn": "2026-12-18", "weeks": 4 }` → crea un PlanBlock con las reglas de §7.8 y `plan.delivered` con `source: "panel"`. El mes pagado (y su programa) es el último que ya había empezado el día de la entrega. `latestBlockId` es el bloque más reciente que mostraba la ficha: si ya no lo es (doble clic, otra pestaña, el botón del correo), responde `409 stale_block` y no registra nada. `200` con el bloque.
+
+**`POST /api/panel/deliveries/correct`** (exige sesión) `{ "blockId", "deliveredOn", "weeks" }` → corrige el bloque más reciente, recalcula sus días y escribe `plan.corrected` con los valores de antes y después. También completa la duración de las entregas anteriores a la Fase 10.
+
+**`POST /api/panel/deliveries/remove`** (exige sesión) `{ "blockId" }` → marca `removedAt` en el bloque más reciente y escribe `plan.removed`.
+
+Las tres: sin PIN (solo guardan un dato de referencia); `404` si el cliente o el bloque no existe, `409 stale_block` si el bloque no es el más reciente, `422 invalid_date`. Rate limit compartido: 120 por IP cada 15 minutos.
 
 Sin una sesión válida (sin cookie, alterada, vencida o cerrada), toda ruta que la exige responde `401 session_required`, sin datos, y borra la cookie.
 
-**Páginas.** `GET /panel/entrar` (si ya hay sesión, lleva a Clientes); `GET /panel` → `/panel/clientes`; `GET /panel/clientes?filtro=pendientes|activos|inactivos|todos&q=…` y `GET /panel/clientes/[id]`. Cada página valida la sesión contra la BD antes de leer datos (`requirePanelPageSession`) y si no hay una válida redirige a `/panel/entrar`; `src/proxy.ts` además responde `307` a esas páginas cuando llegan sin cookie. Definiciones de los filtros y orden en DECISIONS A43 (`panel-customers.service`, con la lógica pura en `utils/panel-customer-list.ts`). Clientes manda a todos los clientes que pagaron y `components/panel/CustomerList` filtra y busca en el navegador mientras Ferro escribe, actualizando la URL con `history.replaceState`; `filtro` y `q` solo fijan la vista inicial.
+**Páginas.** `GET /panel/entrar` (si ya hay sesión, lleva a Clientes); `GET /panel` → `/panel/clientes`; `GET /panel/clientes?filtro=pendientes|activos|inactivos|todos&q=…` y `GET /panel/clientes/[id]`. Cada página valida la sesión contra la BD antes de leer datos (`requirePanelPageSession`) y si no hay una válida redirige a `/panel/entrar`; `src/proxy.ts` además responde `307` a esas páginas cuando llegan sin cookie. Definiciones de los filtros y orden en DECISIONS A43 y A44 (`panel-customers.service`, con la lógica pura en `utils/panel-customer-list.ts` y `utils/plan-block.ts`). Clientes manda a todos los clientes que pagaron y `components/panel/CustomerList` filtra y busca en el navegador mientras Ferro escribe, actualizando la URL con `history.replaceState`; `filtro` y `q` solo fijan la vista inicial.
 
 ---
 
@@ -1035,14 +1063,14 @@ Pago confirmado (cualquier método) -> ServicePeriod + PlanDeliveryLink
 Ferro entrega el plan por WhatsApp (3 a 5 días hábiles)
   |
   v
-Botón del correo -> GET /plan/entrega/[token] (solo lectura) -> fecha (hoy por defecto) + "Confirmar entrega"
+Botón del correo -> GET /plan/entrega/[token] (solo lectura) -> fecha (hoy por defecto) + duración + "Confirmar entrega"
   |
   v
-POST /api/plan-delivery/confirm { token, deliveredOn } -> "Fecha de entrega del plan confirmada"
+POST /api/plan-delivery/confirm { token, deliveredOn, weeks } -> PlanBlock -> "Fecha de entrega del plan confirmada"
 
 También desde el panel: ficha del cliente -> "Registrar entrega" -> POST /api/panel/deliveries (§7.9).
-Mientras no se registre, el cliente aparece en "Pendientes de plan" del panel (sin recordatorio por correo
-desde la Fase 9). Nada de esto cambia periodos ni cobros.
+El cliente vuelve a "Pendientes de plan" cuando a su último bloque le quedan 3 días hábiles o menos (sin
+recordatorio por correo desde la Fase 9). Nada de esto cambia periodos ni cobros.
 ```
 
 ### 8.7 Inicio de sesión del panel (Fase 9)
@@ -1172,7 +1200,8 @@ Se pide y guarda solo la información necesaria para prestar el servicio y proce
 | Token ya usado | Rechazar una nueva confirmación |
 | PIN incorrecto | Rechazar, registrar en auditoría e incrementar intentos; con 5, invalidar el token |
 | Contrato ya activo | Evitar una nueva activación |
-| Entrega ya registrada | Mostrar la fecha registrada, sin cambios |
+| Entrega ya registrada | Mostrar la entrega registrada, sin cambios |
+| Bloque que ya no es el más reciente | `409 stale_block`; volver a cargar la ficha |
 | Cliente con suscripción activa intenta contratar | `409 subscription_active`; ofrecer el portal |
 | Cliente con otro pendiente | `409 pending_contract_exists`; preguntar si continúa o cambia |
 | Cliente con un mes pagado que todavía no termina | `409 active_period` con la fecha en que termina (DECISIONS A28) |
@@ -1234,7 +1263,7 @@ El dominio se compra en GoDaddy (DECISIONS A17). Sus DNS se apuntan a Vercel y s
 - Transiciones válidas e inválidas de estados del contrato.
 - Periodos: un mes desde la fecha de pago, fin de mes en meses cortos, pago tardío con un mes vigente (`scheduled`).
 - Registro de la entrega: GET sin efectos, fecha por defecto hoy, fecha futura o anterior al pago rechazada, botón vencido, varios botones del mismo mes, doble registro sin cambios.
-- Recordatorios: solo días hábiles, uno por cliente y por día, cada uno con botón nuevo, se detienen al registrar la entrega.
+- Bloques de plan: fin del bloque, entrega adelantada, día del aviso con fines de semana y festivos, corregir y quitar solo el más reciente, dos registros a la vez, y qué cliente está pendiente de plan.
 - Transferencia confirmada sobre un contrato vencido (pago tardío).
 - Pendiente reutilizado, cambiado y vencido; pago tardío; mes vigente (sin pagos por adelantado); suscripción activa.
 - Precio de suscripción con 10 % de descuento.

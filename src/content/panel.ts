@@ -4,6 +4,9 @@ import type {
   PaymentType,
   SubscriptionStatus,
 } from "@/generated/prisma/client";
+import type { PlanStatus } from "@/utils/plan-block";
+
+import { DELIVERY_FIELDS, formatDateString } from "./plan-delivery";
 
 /**
  * Textos del panel de Ferro (Fase 9, DECISIONS B20, A43): inicio de sesión, Clientes y ficha del
@@ -52,9 +55,10 @@ export const PANEL_API_MESSAGES = {
     "El código o el PIN no son correctos, o el código venció. Después de varios intentos, pide un código nuevo.",
   sessionRequired: "Tu sesión terminó. Vuelve a entrar.",
   pinNotConfigured: "El PIN no está configurado en el servidor.",
-  periodNotFound: "No se encontró ese mes.",
-  future: "La fecha de entrega no puede ser futura.",
-  beforePayment: "La fecha de entrega no puede ser anterior al día del pago.",
+  customerNotFound: "No se encontró ese cliente.",
+  blockNotFound: "No se encontró esa entrega.",
+  staleBlock:
+    "Las entregas de este cliente cambiaron. Vuelve a cargar la página para ver las últimas.",
 } as const;
 
 export const CUSTOMER_FILTER_LABELS = {
@@ -88,16 +92,33 @@ export const PANEL_CUSTOMERS = {
   },
   coverageEnded: (date: string) => `Terminó el ${date}`,
   coverageEnds: (date: string) => `Termina el ${date}`,
-  waiting: (days: number) =>
-    days === 0
-      ? "Sin plan · pagó hoy"
-      : `Sin plan · ${days} ${days === 1 ? "día hábil" : "días hábiles"}`,
-  delivered: "Plan registrado",
   inactive: "Inactivo",
   openWhatsApp: (name: string) => `Abrir WhatsApp con ${name}`,
   viewCustomer: (name: string) => `Ver ficha de ${name}`,
   unavailable: "No se pudo cargar la información. Intenta de nuevo en unos minutos.",
 } as const;
+
+const businessDays = (days: number) => `${days} ${days === 1 ? "día hábil" : "días hábiles"}`;
+
+/** Etiqueta del plan de un cliente activo, en la lista y en su ficha. */
+export function planStatusLabel(status: PlanStatus): string {
+  switch (status.kind) {
+    case "none":
+      return status.daysWaiting === 0
+        ? "Sin plan · pagó hoy"
+        : `Sin plan · ${businessDays(status.daysWaiting)}`;
+    case "ended":
+      return status.daysWaiting === 0
+        ? "Su plan ya terminó"
+        : `Su plan ya terminó · ${businessDays(status.daysWaiting)}`;
+    case "ending":
+      return `Su plan termina el ${formatDateString(status.endsOn)}`;
+    case "no_duration":
+      return "Falta la duración del plan";
+    case "covered":
+      return `Plan hasta el ${formatDateString(status.endsOn)}`;
+  }
+}
 
 export const PANEL_CUSTOMER = {
   back: "Volver a clientes",
@@ -111,15 +132,21 @@ export const PANEL_CUSTOMER = {
   },
   whatsappButton: "Escribir por WhatsApp",
   periodsTitle: "Meses pagados",
-  periodLabel: (sequence: number, reference: string) => `Mes ${sequence} · ${reference}`,
+  periodLabel: (month: number, reference: string) => `Mes ${month} · ${reference}`,
   current: "Vigente",
   upcoming: "Por empezar",
   period: (start: string, end: string) => `Del ${start} al ${end}`,
   paidAt: (date: string) => `Pagado el ${date}`,
   discount: (discount: string, code: string | null) =>
     code ? `Descuento ${discount} (código ${code})` : `Descuento ${discount}`,
-  deliveredOn: (date: string) => `Plan entregado el ${date}`,
-  deliveryPending: "Plan sin registrar",
+  blocksTitle: "Planes entregados",
+  noBlocks: "Todavía no hay entregas registradas.",
+  blockPhase: { current: "En curso", upcoming: "Por empezar", ended: "Terminado" },
+  blockWeeks: (weeks: number) => `${weeks} ${weeks === 1 ? "semana" : "semanas"}`,
+  blockNoDuration: "Sin duración registrada",
+  blockCompleteDuration: "Completa la duración con «Corregir entrega» para saber cuándo termina.",
+  blockDeliveredOn: (date: string) => `Entregado el ${date}`,
+  blockNotice: (date: string) => `Pendiente de plan desde el ${date}`,
   paymentsTitle: "Pagos",
   noPayments: "Sin pagos registrados.",
   subscriptionsTitle: "Suscripción",
@@ -132,15 +159,20 @@ export const PANEL_CUSTOMER = {
 
 export const PANEL_DELIVERY = {
   open: "Registrar entrega",
-  dateLabel: "Fecha de entrega",
-  dateHint: "Hoy por defecto. Es solo de referencia: no cambia el periodo ni los cobros.",
   confirm: "Guardar entrega",
+  correct: "Corregir entrega",
+  confirmCorrection: "Guardar corrección",
   confirming: "Guardando…",
   cancel: "Cancelar",
-  saved: (date: string) => `Entrega registrada el ${date}.`,
-  alreadySaved: (date: string) => `La entrega ya estaba registrada el ${date}.`,
-  networkError: PANEL_LOGIN.networkError,
-  genericError: PANEL_LOGIN.genericError,
+  saved: "Entrega registrada.",
+  corrected: "Entrega corregida.",
+  remove: "Quitar este registro",
+  removeQuestion:
+    "¿Quitar esta entrega? Dejará de contar y el cliente volverá a su plan anterior, si tenía. No cambia su mes pagado ni sus cobros.",
+  confirmRemove: "Sí, quitar",
+  removing: "Quitando…",
+  networkError: DELIVERY_FIELDS.networkError,
+  genericError: DELIVERY_FIELDS.genericError,
 } as const;
 
 export const PAYMENT_TYPE_LABELS: Record<PaymentType, string> = {

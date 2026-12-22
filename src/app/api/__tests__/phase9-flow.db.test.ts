@@ -41,6 +41,8 @@ const confirmRoute = await import("../panel/login/confirm/route");
 const logoutRoute = await import("../panel/logout/route");
 const logoutAllRoute = await import("../panel/logout-all/route");
 const deliveriesRoute = await import("../panel/deliveries/route");
+const correctRoute = await import("../panel/deliveries/correct/route");
+const removeRoute = await import("../panel/deliveries/remove/route");
 const { requirePanelPageSession } = await import("@/app/panel/_lib/session");
 
 const FERRO = "ferro@example.com";
@@ -75,7 +77,7 @@ function sessionCookieFrom(response: Response): { value: string; header: string 
 
 describe.skipIf(!testDatabaseUrl)("API de la Fase 9 (panel de Ferro) con PostgreSQL", () => {
   const prisma = testDatabaseUrl ? createTestPrisma() : (undefined as never);
-  let periodId: string;
+  let customerId: string;
 
   beforeAll(async () => {
     process.env.DATABASE_URL = testDatabaseUrl;
@@ -121,7 +123,7 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 9 (panel de Ferro) con Postgre
         paidAt,
       },
     });
-    const period = await prisma.servicePeriod.create({
+    await prisma.servicePeriod.create({
       data: {
         contractId: contract.id,
         paymentId: payment.id,
@@ -132,7 +134,7 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 9 (panel de Ferro) con Postgre
         endDate: addOneBusinessMonth(paidAt),
       },
     });
-    periodId = period.id;
+    customerId = customer.id;
   });
   afterAll(async () => {
     delete process.env.PANEL_LOGIN_EMAIL;
@@ -152,6 +154,14 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 9 (panel de Ferro) con Postgre
     return sessionCookieFrom(res)!.value;
   }
 
+  const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
+  const delivery = (overrides: Record<string, unknown> = {}) => ({
+    customerId,
+    latestBlockId: null,
+    deliveredOn: today(),
+    weeks: 4,
+    ...overrides,
+  });
   const today = () =>
     new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());
 
@@ -212,11 +222,13 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 9 (panel de Ferro) con Postgre
     for (const cookie of [undefined, "", altered, "no-es-un-token"]) {
       for (const [route, path, body] of [
         [logoutAllRoute, "/api/panel/logout-all", {}],
+        [deliveriesRoute, "/api/panel/deliveries", delivery()],
         [
-          deliveriesRoute,
-          "/api/panel/deliveries",
-          { servicePeriodId: periodId, deliveredOn: today() },
+          correctRoute,
+          "/api/panel/deliveries/correct",
+          { blockId: UNKNOWN_ID, deliveredOn: today(), weeks: 4 },
         ],
+        [removeRoute, "/api/panel/deliveries/remove", { blockId: UNKNOWN_ID }],
       ] as const) {
         const res = await route.POST(post(path, { body, cookie }));
         const raw = await res.text();
@@ -235,51 +247,58 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 9 (panel de Ferro) con Postgre
     });
     const expired = await deliveriesRoute.POST(
       post("/api/panel/deliveries", {
-        body: { servicePeriodId: periodId, deliveredOn: today() },
+        body: delivery(),
         cookie: token,
       }),
     );
     expect(expired.status).toBe(401);
     expect(sessionCookieFrom(expired)?.header).toMatch(/Max-Age=0/);
-    expect(
-      (await prisma.servicePeriod.findUniqueOrThrow({ where: { id: periodId } })).planDeliveredOn,
-    ).toBeNull();
+    expect(await prisma.planBlock.count()).toBe(0);
   });
 
-  it("con sesión registra la entrega; valida el body y exige JSON", async () => {
+  it("con sesión registra, corrige y quita una entrega; valida el body y exige JSON (Fase 10)", async () => {
     const token = await signIn();
-    const invalid = await json(
-      await deliveriesRoute.POST(
-        post("/api/panel/deliveries", { body: { servicePeriodId: "x" }, cookie: token }),
-      ),
-    );
-    expect(invalid.status).toBe(400);
+    const send = (route: { POST: typeof deliveriesRoute.POST }, path: string, body: unknown) =>
+      route
+        .POST(post(`/api/panel/deliveries${path}`, { body, cookie: token }))
+        .then((response) => json(response));
+
+    for (const bad of [{ customerId: "x" }, delivery({ weeks: 0 }), delivery({ weeks: 13 })]) {
+      expect((await send(deliveriesRoute, "", bad)).status).toBe(400);
+    }
     const notJson = await deliveriesRoute.POST(
       post("/api/panel/deliveries", { body: {}, cookie: token, contentType: "text/plain" }),
     );
     expect(notJson.status).toBe(415);
-
-    const ok = await json(
-      await deliveriesRoute.POST(
-        post("/api/panel/deliveries", {
-          body: { servicePeriodId: periodId, deliveredOn: today() },
-          cookie: token,
-        }),
-      ),
-    );
-    expect(ok).toEqual({
-      status: 200,
-      body: { success: true, deliveredOn: today(), alreadyRecorded: false },
+    expect(await send(deliveriesRoute, "", delivery({ deliveredOn: "2099-01-01" }))).toMatchObject({
+      status: 422,
+      body: { error: "invalid_date" },
     });
-    const unknown = await json(
-      await deliveriesRoute.POST(
-        post("/api/panel/deliveries", {
-          body: { servicePeriodId: "00000000-0000-4000-8000-000000000000", deliveredOn: today() },
-          cookie: token,
-        }),
-      ),
+    expect((await send(deliveriesRoute, "", delivery({ customerId: UNKNOWN_ID }))).status).toBe(
+      404,
     );
-    expect(unknown.status).toBe(404);
+
+    const ok = await send(deliveriesRoute, "", delivery());
+    expect(ok).toMatchObject({
+      status: 200,
+      body: { success: true, deliveredOn: today(), weeks: 4, startsOn: today() },
+    });
+    // Un doble clic: el bloque más reciente ya no es el que veía la página.
+    expect(await send(deliveriesRoute, "", delivery())).toMatchObject({
+      status: 409,
+      body: { error: "stale_block" },
+    });
+
+    const { id: blockId } = await prisma.planBlock.findFirstOrThrow();
+    expect(
+      await send(correctRoute, "/correct", { blockId, deliveredOn: today(), weeks: 6 }),
+    ).toMatchObject({ status: 200, body: { weeks: 6 } });
+    expect(await send(removeRoute, "/remove", { blockId })).toEqual({
+      status: 200,
+      body: { success: true },
+    });
+    expect((await send(removeRoute, "/remove", { blockId })).status).toBe(409);
+    expect((await send(removeRoute, "/remove", { blockId: UNKNOWN_ID })).status).toBe(404);
   });
 
   it("cerrar sesión borra la cookie e invalida el token; cerrar todas deja fuera a todos", async () => {
