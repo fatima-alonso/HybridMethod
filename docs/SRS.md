@@ -15,7 +15,7 @@
 | 1.4 | 2026-11-23 | Se incorporan las decisiones de `docs/DECISIONS.md` (A1–A8): verificación de correo obligatoria antes de contratar, confirmación de transferencias con enlace + PIN, eliminación de la acción de rechazo, mismo precio para el pago único y la suscripción, y expiración de enlaces definida. |
 | 1.5 | 2026-11-23 | RF-05: se define el formato permitido del número de WhatsApp (DECISIONS A11). |
 | 1.6 | 2026-11-23 | RF-04/RF-05: WhatsApp de cualquier país con selector de lada (México por defecto), validado por país y guardado en E.164 (DECISIONS A15, reemplaza a A11). |
-| 1.18 | 2026-12-22 | Fase 13 (DECISIONS B21, A48): RF-27 cuándo se piden las pruebas, recordatorio y borrado a los 12 meses; RF-14 correos con el enlace; RF-25 "Esperando pruebas". |
+| 1.18 | 2026-12-22 | Fase 13 (DECISIONS B21, A48): RF-27 cuándo se piden las pruebas, recordatorio y borrado a los 12 meses; RF-14 correos con el enlace; RF-25 "Esperando pruebas"; RF-23 y RN-07 desde cuándo cuenta la entrega del plan. |
 | 1.17 | 2026-12-22 | Fase 12 (DECISIONS B21, A47): RF-27 formulario de pruebas iniciales por programa; RF-13, RF-25, RN-06, §2, §3, §10 y §12. |
 | 1.16 | 2026-12-22 | El botón del correo de compra abre la ficha del cliente en el panel (DECISIONS A46): RF-20, RF-23, §2 y §10. |
 | 1.15 | 2026-12-22 | Fase 11 (DECISIONS B20, B21, A45): RF-26 envío del plan en PDF por correo desde el panel, con el PIN; RF-14, RF-25, RN-07, §1, §2, §3.3 y §10. |
@@ -339,7 +339,7 @@ La dirección de correo definitiva ya está disponible y deberá agregarse a la 
 El sistema deberá enviar:
 - El código de verificación de correo.
 - La confirmación de compra.
-- El correo de bienvenida, con el aviso de que Ferro entregará el plan en 3 a 5 días hábiles y, si está configurado, el botón para unirse al grupo de WhatsApp de la comunidad HM (DECISIONS A42). Si se le piden pruebas iniciales, también los siguientes pasos, la guía en PDF de su programa y el botón "Registrar mis pruebas" (RF-27).
+- El correo de bienvenida, con el aviso de que Ferro entregará el plan en 3 a 5 días hábiles (desde el pago o, si se piden pruebas, desde que las envía; RN-07) y, si está configurado, el botón para unirse al grupo de WhatsApp de la comunidad HM (DECISIONS A42). Si se le piden pruebas iniciales, también los siguientes pasos, la guía en PDF de su programa y el botón "Registrar mis pruebas" (RF-27).
 - Las pruebas iniciales de su programa nuevo, si cambió de programa al renovar su suscripción, y un solo recordatorio si no las ha enviado (RF-27).
 - Su plan de entrenamiento en PDF, cuando el entrenador lo envía desde el panel (RF-26).
 - La confirmación de pago.
@@ -403,7 +403,7 @@ No se paga por adelantado (RF-21). Solo si se confirma un pago tardío mientras 
 La fecha de entrega del plan no cambia el periodo ni los cobros.
 
 ### RF-23. Registro de la entrega del plan
-El entrenador entrega el primer plan de 3 a 5 días hábiles después del pago. Cada plan cubre un **bloque** de 1 a 12 semanas, que no tiene que coincidir con el mes pagado. El sistema guardará la fecha de entrega y la duración **solo como dato de referencia** (DECISIONS A19, A44): no cambian el periodo ni los cobros.
+El entrenador entrega el primer plan de 3 a 5 días hábiles después del pago o, si se pidieron pruebas iniciales (RF-27), después de que el cliente las envía (DECISIONS A48). Cada plan cubre un **bloque** de 1 a 12 semanas, que no tiene que coincidir con el mes pagado. El sistema guardará la fecha de entrega y la duración **solo como dato de referencia** (DECISIONS A19, A44): no cambian el periodo ni los cobros.
 
 - Al registrar una entrega, el entrenador indica la fecha (hoy por defecto) y la duración: 3, 4, 5, 6 semanas u otra. Antes de guardar, el sistema le muestra qué días cubre el plan y cuándo aparecerá el cliente en "Pendientes de plan".
 - El bloque empieza el día de la entrega. Si el plan se entrega antes de que termine el bloque anterior, empieza al día siguiente de que ese termine.
@@ -485,7 +485,7 @@ El cliente registra los resultados de sus pruebas en la página, con un enlace p
 
 **RN-06. Comunicación deportiva.** Ferro recopilará la información deportiva del cliente por WhatsApp después de la contratación, salvo los resultados de las pruebas iniciales, que el cliente registra en la página (RF-27).
 
-**RN-07. Entrega del entrenamiento.** Ferro preparará y enviará los planes de entrenamiento directamente por WhatsApp, o en PDF por correo desde su panel (RF-26), de 3 a 5 días hábiles después del pago, y registrará en el sistema la fecha de entrega y la duración de cada plan como dato de referencia (RF-23).
+**RN-07. Entrega del entrenamiento.** Ferro preparará y enviará los planes de entrenamiento directamente por WhatsApp, o en PDF por correo desde su panel (RF-26), de 3 a 5 días hábiles después del pago o, si se pidieron pruebas iniciales (RF-27), después de que el cliente las envía, y registrará en el sistema la fecha de entrega y la duración de cada plan como dato de referencia (RF-23).
 
 **RN-08. Cambios de programa.** Los cambios de programa respetan el periodo ya pagado: con pago único o transferencia, al terminar su mes el cliente paga el siguiente con el nuevo programa; con suscripción, el cambio se hace en el portal y aplica en la siguiente renovación (RF-21).
 

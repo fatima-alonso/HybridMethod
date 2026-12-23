@@ -234,8 +234,13 @@ ${rows(details)}
 
 // ─── Welcome (cliente) ──────────────────────────────────────────────────────
 
-/** Plazo de entrega del plan (RN-07, SDD §6.2, DECISIONS A19). */
-export const PLAN_DELIVERY_NOTICE = "Ferro te entregará tu plan en 3 a 5 días hábiles.";
+/** Plazo de entrega del plan (RN-07, SDD §6.2, DECISIONS A19, A48): depende de si se piden pruebas. */
+const PLAN_DELIVERY_NOTICE = {
+  fromPayment:
+    "Ferro te entregará tu plan en 3 a 5 días hábiles a partir de la confirmación de tu pago.",
+  fromTests:
+    "Ferro te entregará tu plan en 3 a 5 días hábiles a partir de que envíes los resultados de tus pruebas.",
+} as const;
 
 /** Enlace personal del cliente a sus pruebas iniciales (Fase 13, DECISIONS A48). */
 export type TestsInvite = {
@@ -300,6 +305,7 @@ const NEXT_STEPS = "Tus siguientes pasos";
 export function welcomeEmail(input: WelcomeEmailInput): EmailContent {
   const subject = `Bienvenido a ${input.programName} · THE HYBRID METHOD`;
   const { tests } = input;
+  const deliveryNotice = tests ? PLAN_DELIVERY_NOTICE.fromTests : PLAN_DELIVERY_NOTICE.fromPayment;
   // Una sola acción principal en naranja: registrar las pruebas, si se piden.
   const whatsappButton = tests ? outlineButton : button;
   const html = layout(
@@ -313,7 +319,7 @@ ${
 ${testsHtml(tests, input.programName)}`
     : ""
 }
-<p style="margin:0 0 16px;"><strong>${PLAN_DELIVERY_NOTICE}</strong></p>
+<p style="margin:0 0 16px;"><strong>${deliveryNotice}</strong></p>
 <p style="margin:0;">Ferro te va a escribir por WhatsApp para conocer tus objetivos y arrancar con tu programa.${input.whatsappUrl ? " Si quieres adelantarte, escríbele tú:" : ""}</p>
 ${input.whatsappUrl ? whatsappButton(input.whatsappUrl, "Escribirle a Ferro") : ""}
 ${
@@ -332,7 +338,7 @@ ${outlineButton(input.communityUrl, COMMUNITY_BUTTON)}`
     `Periodo de pago: del ${input.serviceStart} al ${input.serviceEnd}`,
     "",
     ...(tests ? [NEXT_STEPS, ...testsText(tests, input.programName), ""] : []),
-    PLAN_DELIVERY_NOTICE,
+    deliveryNotice,
     "",
     "Ferro te va a escribir por WhatsApp para conocer tus objetivos y arrancar con tu programa.",
     ...(input.whatsappUrl ? ["Si quieres adelantarte, escríbele tú:", input.whatsappUrl] : []),
@@ -384,6 +390,7 @@ export function testsRequestEmail(input: TestsRequestEmailInput): EmailContent {
     `<h1 style="margin:0 0 12px;font-size:22px;">${copy.title}</h1>
 <p style="margin:0 0 16px;">${escapeHtml(lead)}</p>
 ${testsHtml(input.tests, input.programName)}
+<p style="margin:0 0 16px;"><strong>${PLAN_DELIVERY_NOTICE.fromTests}</strong></p>
 <p style="margin:0;color:${COLORS.muted};font-size:14px;">Si tienes dudas, escríbele a Ferro por WhatsApp.</p>`,
   );
   const text = [
@@ -392,6 +399,8 @@ ${testsHtml(input.tests, input.programName)}
     lead,
     "",
     ...testsText(input.tests, input.programName),
+    "",
+    PLAN_DELIVERY_NOTICE.fromTests,
     "",
     "Si tienes dudas, escríbele a Ferro por WhatsApp.",
   ].join("\n");

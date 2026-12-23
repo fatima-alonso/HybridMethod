@@ -23,11 +23,14 @@ describe("correos que piden las pruebas iniciales (Fase 13, DECISIONS A48)", () 
       expect(body).toContain("guía en PDF adjunta");
       expect(body).toContain(tests.url);
       expect(body).toContain("21 de enero de 2027");
-      expect(body).toContain("Ferro te entregará tu plan en 3 a 5 días hábiles.");
+      expect(body).toContain(
+        "Ferro te entregará tu plan en 3 a 5 días hábiles a partir de que envíes los resultados",
+      );
     }
     expect(html).toContain("Ana &lt;b&gt;");
     const without = welcomeEmail({ ...welcome, tests: null });
     expect(without.html + without.text).not.toMatch(/pruebas|guía/i);
+    expect(without.text).toContain("a partir de la confirmación de tu pago.");
   });
 
   it("sin el archivo de la guía no la menciona", () => {
@@ -44,5 +47,9 @@ describe("correos que piden las pruebas iniciales (Fase 13, DECISIONS A48)", () 
     expect(email("request").text).toContain("Ferro necesita los resultados");
     expect(email("request").html).toContain("Ana &lt;b&gt;");
     expect(email("request").html).toContain(tests.url);
+    for (const kind of ["program_change", "reminder", "request"] as const) {
+      expect(email(kind).text).toContain("a partir de que envíes los resultados de tus pruebas.");
+      expect(email(kind).html).toContain("a partir de que envíes los resultados de tus pruebas.");
+    }
   });
 });

@@ -4,8 +4,12 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { PROGRAM_TESTS } from "@/content/initial-tests";
+import type { ProgramSlug } from "@/content/programs";
+
 import { readTestGuide } from "./test-guides";
 
+const repoRoot = process.cwd();
 let root: string;
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "guias-"));
@@ -22,4 +26,12 @@ it("lee la guía del programa; si falta, devuelve null y avisa en el log", async
   expect(Buffer.from(guide!.content).toString()).toBe("%PDF-1.7");
   expect(await readTestGuide("hm-strength")).toBeNull();
   expect(warn).toHaveBeenCalledTimes(1);
+});
+
+it("el repositorio trae la guía de cada programa", async () => {
+  vi.spyOn(process, "cwd").mockReturnValue(repoRoot);
+  for (const slug of Object.keys(PROGRAM_TESTS) as ProgramSlug[]) {
+    const guide = await readTestGuide(slug);
+    expect(Buffer.from(guide!.content.subarray(0, 5)).toString()).toBe("%PDF-");
+  }
 });

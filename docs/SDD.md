@@ -663,8 +663,8 @@ Resend envía los correos electrónicos.
 |---|---|---|
 | Verification Code | Cliente | Solicitud de verificación de correo |
 | Purchase Confirmation | Cliente | Pago inicial exitoso |
-| Welcome Email | Cliente | Activación del servicio (incluye "Ferro te entregará tu plan en 3 a 5 días hábiles" y, si `WHATSAPP_COMMUNITY_URL` está configurada, el botón "Unirme a la comunidad HM", DECISIONS A42). Si con ese pago se piden pruebas: siguientes pasos, guía adjunta y botón "Registrar mis pruebas" (DECISIONS A48) |
-| Tests Request | Cliente | Enlace a sus pruebas y guía adjunta: cambio de programa al renovar, recordatorio único o envío desde el panel (Fase 13, DECISIONS A48) |
+| Welcome Email | Cliente | Activación del servicio (incluye "Ferro te entregará tu plan en 3 a 5 días hábiles", a partir del pago o, si se piden pruebas, de que las envía, y, si `WHATSAPP_COMMUNITY_URL` está configurada, el botón "Unirme a la comunidad HM", DECISIONS A42). Si con ese pago se piden pruebas: siguientes pasos, guía adjunta y botón "Registrar mis pruebas" (DECISIONS A48) |
+| Tests Request | Cliente | Enlace a sus pruebas y guía adjunta: cambio de programa al renovar, recordatorio único o envío desde el panel; con el plazo de entrega a partir de que envía sus resultados (Fase 13, DECISIONS A48) |
 | Plan Delivery | Cliente | Ferro envía o reenvía el plan desde el panel: fechas del bloque, mensaje, PDF adjunto y botón "Contactar a Ferro por WhatsApp" (Fase 11, DECISIONS A45) |
 | Initial Tests | Entrenador | El cliente envió o corrigió sus pruebas: tabla de resultados (con el valor anterior de lo que cambió), comentario, ficha del panel y WhatsApp del cliente (Fase 12, DECISIONS A47) |
 | Transfer Pending | Entrenador | Nueva transferencia pendiente (incluye el enlace privado) |
@@ -1151,7 +1151,7 @@ Cliente -> /suscripcion -> verificación OTP -> POST /api/portal -> Stripe Custo
 Pago confirmado (cualquier método) -> ServicePeriod + PlanDeliveryLink
   |--> Payment Received / Renewal Successful (Ferro): datos del cliente + botón "Registrar entrega del plan"
   v
-Ferro entrega el plan por WhatsApp (3 a 5 días hábiles)
+Ferro entrega el plan por WhatsApp o correo (3 a 5 días hábiles desde el pago o, si se pidieron, desde que llegan las pruebas)
   |
   v
 Botón del correo (o Clientes) -> ficha del cliente en el panel (sin sesión, entrar primero)

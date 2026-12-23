@@ -134,7 +134,7 @@ export const TERMS: LegalDocument = {
       heading: "Tu mes de servicio",
       paragraphs: [
         "Tu mes de servicio empieza el día en que se confirma tu pago y termina el mismo día del mes siguiente. Tu siguiente pago corresponde al cumplirse ese mes. Si pagas por adelantado tu siguiente mes, este empieza cuando termina el actual.",
-        "Tu entrenador te entrega el plan de entrenamiento por WhatsApp o por correo de 3 a 5 días hábiles después de que se confirma tu pago.",
+        "Tu entrenador te entrega el plan de entrenamiento por WhatsApp o por correo de 3 a 5 días hábiles después de que se confirma tu pago. Si te pedimos pruebas iniciales (al empezar, al cambiar de programa o al regresar después de un mes o más), ese plazo cuenta desde que envías tus resultados.",
         "Una transferencia se considera pagada cuando tu entrenador confirma que la recibió.",
       ],
     },

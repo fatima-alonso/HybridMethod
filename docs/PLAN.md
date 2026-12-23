@@ -467,9 +467,9 @@ Se conecta el formulario con el resto del flujo.
   recomendada).
 - **Pruebas:** cada caso en que se piden o no, el recordatorio único, los filtros con y sin pruebas, y el borrado.
 - **Hecho (2026-12-22, DECISIONS A48):** todo lo anterior. La migración `20261223120000_tests_requests` solo agrega columnas.
-  **Falta antes de publicar:** subir las tres guías en PDF a `assets/guias/` (`hm-run.pdf`, `hm-strength.pdf` y
-  `hm-complete.pdf`). Sin ellas todo funciona, pero los correos salen sin la guía. Probar en staging con la checklist de
-  `docs/LANZAMIENTO.md` §7. Queda por decidir con Ferro desde cuándo cuentan los 3 a 5 días hábiles (DECISIONS B24).
+  Las tres guías en PDF ya están en `assets/guias/`, y los 3 a 5 días hábiles de la entrega cuentan desde que llegan las
+  pruebas, si se pidieron (DECISIONS B24). **Falta antes de publicar:** probar en staging con la checklist de
+  `docs/LANZAMIENTO.md` §7.
 
 ## Fase 14 — Resumen diario y transferencias en el panel ⬜ (RF-12, RF-22, RF-23)
 Menos correos: el panel concentra lo pendiente.
