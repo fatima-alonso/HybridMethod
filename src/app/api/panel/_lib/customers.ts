@@ -17,7 +17,7 @@ import {
   EmailInUseError,
   InvalidEmailError,
   NotFoundError,
-  StripeEmailUpdateError,
+  StripeCustomerUpdateError,
 } from "@/services/errors";
 import type { RequestContext } from "@/services/transfer.service";
 
@@ -30,7 +30,7 @@ import { requirePanelSession } from "./session";
  */
 export async function handleCustomerEdit<Schema extends z.ZodType>(
   request: NextRequest,
-  options: { schema: Schema; scope: string; limit?: RateLimitRule },
+  options: { schema: Schema; scope: string; stripeFailed?: string; limit?: RateLimitRule },
   action: (body: z.output<Schema>, context: RequestContext) => Promise<object | NextResponse>,
 ): Promise<NextResponse> {
   try {
@@ -59,9 +59,13 @@ export async function handleCustomerEdit<Schema extends z.ZodType>(
     if (error instanceof EmailDeliveryError) {
       return jsonError(502, "email_failed", PANEL_API_MESSAGES.emailCodeNotSent);
     }
-    if (error instanceof StripeEmailUpdateError) {
-      console.error(`[${options.scope}] Stripe no cambió el correo:`, error.stripeErrorName);
-      return jsonError(502, "stripe_failed", PANEL_API_MESSAGES.stripeEmailFailed);
+    if (error instanceof StripeCustomerUpdateError) {
+      console.error(`[${options.scope}] Stripe no cambió los datos:`, error.stripeErrorName);
+      return jsonError(
+        502,
+        "stripe_failed",
+        options.stripeFailed ?? PANEL_API_MESSAGES.stripeEmailFailed,
+      );
     }
     const pinError = pinErrorResponse(error, options.scope, {
       locked: PANEL_API_MESSAGES.emailChangePinLocked,

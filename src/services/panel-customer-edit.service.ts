@@ -9,7 +9,8 @@ import { recordAudit } from "./audit.service";
 import {
   applyEmailChange,
   assertEmailAvailable,
-  EMAIL_CHANGE_TRANSACTION,
+  STRIPE_SYNC_TRANSACTION,
+  updateStripeCustomer,
 } from "./customer.service";
 import { sendEmailChangeCodeEmail } from "./email.service";
 import { NotFoundError } from "./errors";
@@ -27,18 +28,24 @@ import type { RequestContext } from "./transfer.service";
  *
  * - **Nombre y WhatsApp**: solo con la sesión.
  * - **Correo**: es la identidad del cliente (RF-15), así que pide el PIN y un código enviado al correo
- *   nuevo. También cambia en Stripe.
+ *   nuevo.
+ *
+ * Si el cliente tiene un cliente de Stripe, los datos cambian en los dos lados o en ninguno.
  *
  * Pagos, importes, contratos y fechas no se editan. La bitácora dice qué cambió, nunca los valores.
  */
 
 type CustomerField = "fullName" | "whatsapp";
 
-/** Guarda el nombre y el WhatsApp (en E.164). Devuelve qué cambió; sin cambios no escribe nada. */
+/**
+ * Guarda el nombre y el WhatsApp (en E.164), también en Stripe. Devuelve qué cambió; sin cambios no
+ * escribe nada ni llama a Stripe.
+ */
 export async function updateCustomerContact(
   input: { customerId: string } & Record<CustomerField, string>,
   context: RequestContext = {},
   db = getPrisma(),
+  stripe: Pick<Stripe, "customers"> | null = getStripe(),
 ): Promise<{ changed: CustomerField[] }> {
   const { customerId, fullName, whatsapp } = input;
   return db.$transaction(async (tx) => {
@@ -59,12 +66,20 @@ export async function updateCustomerContact(
         entityId: customerId,
         ip: context.ip,
         userAgent: context.userAgent,
-        metadata: { source: "panel", fields: changed },
+        metadata: {
+          source: "panel",
+          fields: changed,
+          stripeUpdated: Boolean(customer.stripeCustomerId),
+        },
       },
       tx,
     );
+    if (customer.stripeCustomerId) {
+      const { stripeCustomerId } = customer;
+      await updateStripeCustomer(stripeCustomerId, { name: fullName, phone: whatsapp }, stripe);
+    }
     return { changed };
-  });
+  }, STRIPE_SYNC_TRANSACTION);
 }
 
 /**
@@ -163,5 +178,5 @@ export async function confirmCustomerEmailChange(
       tx,
     );
     return { status: "changed", email: to };
-  }, EMAIL_CHANGE_TRANSACTION);
+  }, STRIPE_SYNC_TRANSACTION);
 }

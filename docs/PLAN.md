@@ -496,7 +496,7 @@ Propuesta del 2026-12-23 (DECISIONS B25). Dos partes, cada una con su PR; la seg
 integra como decisión en A y en el SRS/SDD.
 
 **Parte 1: editar** ✅
-- **Nombre y WhatsApp** desde la ficha, con la sesión del panel y las mismas validaciones del formulario.
+- **Nombre y WhatsApp** desde la ficha, con la sesión del panel y las mismas validaciones del formulario. También en Stripe.
 - **Correo** con el PIN y un código enviado al correo nuevo, para comprobar que es del cliente. Reutiliza
   `changeCustomerEmail` (DECISIONS A35): también lo cambia en Stripe y, si Stripe falla, no cambia nada.
 - Pagos, importes, contratos y fechas del mes pagado no se editan.
@@ -516,6 +516,8 @@ integra como decisión en A y en el SRS/SDD.
   casos en que no se permite eliminar, que no queden datos personales en ninguna tabla y que los pagos se conserven.
 
 ## Para después (sin fase)
+- Actualizar también en Stripe el nombre y el WhatsApp que un cliente cambia al volver a contratar; un fallo de Stripe ahí no
+  debe impedir la contratación (DECISIONS A50).
 - Retirar `/transfer/confirm/[token]`, `POST /api/transfers/confirm` y TransferApproval, 7 días o más después de publicar la
   Fase 14: sus enlaces ya no se crean (DECISIONS A49).
 - Números del negocio en el panel (ingresos por mes, cupones usados, renovaciones y cancelaciones programadas).

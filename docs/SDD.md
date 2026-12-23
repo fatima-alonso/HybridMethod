@@ -989,7 +989,7 @@ Las dos, además de los errores de las otras tres: `400`/`422 invalid_file`, `41
 
 **`POST /api/panel/transfers/confirm`** (exige sesión y PIN, Fase 14) `{ "contractId", "programSlug", "amount": "1200.00", "pin" }` → registra el pago de una transferencia pendiente o vencida. `programSlug` y `amount` son los que mostraba la lista y solo se comparan con la BD: si ya no coinciden, `409 stale_transfer`. Todo se comprueba antes de contar el intento de PIN y otra vez dentro de la transacción, con el contrato bloqueado. La transacción es la de §7.6 (Payment, ServicePeriod, estado, `transfer.approved` con `source: "panel"`) e invalida los enlaces que tuviera el contrato; después salen los mismos correos. `200` con `reference`, `status`, `serviceStartDate` y `serviceEndDate`; `404`; `409 contract_not_pending`; `403 invalid_pin` con `remainingAttempts`; `429 pin_locked` (§9.7); `503` sin hash del PIN. Usa el rate limit compartido del panel. No existe `reject`.
 
-**`POST /api/panel/customers/update`** (exige sesión, Fase 15) `{ "customerId", "fullName", "whatsapp": { "country": "MX", "number": "55 1234 5678" } }` → guarda el nombre y el WhatsApp (E.164) con las validaciones del formulario y escribe `customer.updated` con los campos que cambiaron, sin los valores. Sin PIN. `200 { changed }`; sin cambios no escribe nada. Cualquier otro campo se ignora. Usa el rate limit compartido del panel. No cambia el nombre ni el teléfono en Stripe.
+**`POST /api/panel/customers/update`** (exige sesión, Fase 15) `{ "customerId", "fullName", "whatsapp": { "country": "MX", "number": "55 1234 5678" } }` → guarda el nombre y el WhatsApp (E.164) con las validaciones del formulario y escribe `customer.updated` con los campos que cambiaron, sin los valores. Sin PIN. `200 { changed }`; sin cambios no escribe nada. Cualquier otro campo se ignora. Usa el rate limit compartido del panel. Si el cliente tiene `stripeCustomerId`, al final de la transacción cambia `name` y `phone` en Stripe; si falla, no se guarda nada: `502 stripe_failed`.
 
 **`POST /api/panel/customers/email/request`** (exige sesión, Fase 15) `{ "customerId", "email" }` → manda un código al correo nuevo (`purpose = customer_email_change`, 10 minutos, 5 intentos). `422 invalid_email` si es igual al actual, `409 email_in_use` si es de otro cliente, `502 email_failed` si no salió. Rate limit: 20 por hora por IP; por correo nuevo, 1 cada 60 s y 5 por hora.
 
@@ -1333,7 +1333,7 @@ Se pide y guarda solo la información necesaria para prestar el servicio y proce
 | 5 PIN incorrectos en el panel | `429 pin_locked`: esa operación (enviar planes, confirmar transferencias o cambiar correos) se bloquea 15 minutos; el resto del panel sigue |
 | El cliente cambió la transferencia que Ferro iba a confirmar | `409 stale_transfer`; volver a cargar la lista |
 | El correo nuevo de un cliente ya es de otro | `409 email_in_use`; no cambia nada |
-| Stripe falla al cambiar el correo de un cliente | `502 stripe_failed`; tampoco cambia en la BD y el código sigue sirviendo |
+| Stripe falla al editar los datos de un cliente | `502 stripe_failed`; tampoco cambian en la BD. Si era el correo, el código sigue sirviendo |
 | Falla el resumen diario | Se registra; las demás tareas del cron siguen |
 | PDF no válido o de más de 4 MB | Rechazar sin registrar la entrega ni gastar un intento de PIN |
 | Pruebas iniciales incompletas o no válidas | Rechazar con el error de cada campo, sin guardar nada |

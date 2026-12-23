@@ -1221,8 +1221,9 @@ campo cambió (`customer.updated`, `customer.email_changed`), sin los valores.
   uso. Solo vale para el cliente y el correo con que se pidió. Si Stripe falla no se gasta: sirve para reintentar.
 - **"Ya tengo el código":** si el celular recarga la página al ir a WhatsApp, Ferro escribe el código sin mandar otro.
 - **El correo con el código** no lleva el nombre ni otros datos del cliente, por si la dirección se escribió mal.
-- **Nombre y WhatsApp no se cambian en Stripe,** igual que cuando el cliente los actualiza al contratar (A4). Si el cliente
-  contrata otra vez, valen los que escriba en el formulario.
+- **Nombre y WhatsApp también cambian en Stripe** (decisión de la dueña del proyecto, 2026-12-23), si el cliente está ahí. Igual
+  que el correo: si Stripe falla, no se guarda nada y se reintenta. Si el cliente contrata otra vez, valen los que escriba en
+  el formulario; esos se guardan en la BD (A4) pero **no** llegan a Stripe (PLAN, "Para después").
 - **No se avisa al correo anterior** ni se cambian los correos ya enviados.
 - **El script de A35 se queda** para quien no tiene ficha (nunca ha pagado un mes) o ya no puede dar el código.
 

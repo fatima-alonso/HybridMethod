@@ -98,6 +98,7 @@ export const PANEL_API_MESSAGES = {
       : `El código no es correcto. Te quedan ${remaining} intentos.`,
   emailCodeExpired: "El código venció o ya no es válido. Envía otro.",
   emailCodeAttempts: "Demasiados intentos con este código. Envía otro.",
+  stripeContactFailed: "Stripe no respondió y no se guardó nada. Intenta de nuevo en unos minutos.",
   stripeEmailFailed:
     "Stripe no respondió y el correo no se cambió. Intenta de nuevo en unos minutos; si el código ya venció, envía otro.",
   planEmailFailed: "El correo no salió. El plan no se envió: intenta de nuevo en unos minutos.",

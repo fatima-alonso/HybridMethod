@@ -426,7 +426,7 @@ En el panel, el entrenador ve a sus clientes sin depender del correo (DECISIONS 
 - **Ficha del cliente:** contacto, planes entregados (fecha, duración y días que cubre cada uno), estado de la suscripción, meses pagados (numerados seguidos aunque cada pago único o transferencia sea otra contratación; la cuenta vuelve a 1 si el cliente cambia de programa o regresa después de un mes o más sin mes pagado), pagos y contratos esperando pago.
 - Desde la ficha registra las entregas del plan, y corrige o quita la más reciente (RF-23). También envía el plan en PDF (RF-26).
 - La ficha muestra los resultados de las pruebas iniciales, con el historial de las anteriores, también al registrar una entrega (RF-27).
-- **Editar datos de contacto** (DECISIONS A50): el nombre y el WhatsApp, con las mismas validaciones del formulario. El correo pide el PIN y un código de un solo uso enviado al correo nuevo, que el cliente le da al entrenador; también cambia en Stripe y, si algo falla, no cambia nada. No se puede usar el correo de otro cliente. Queda registrado qué dato cambió, sin los valores.
+- **Editar datos de contacto** (DECISIONS A50): el nombre y el WhatsApp, con las mismas validaciones del formulario, y el correo. El correo pide el PIN y un código de un solo uso enviado al correo nuevo, que el cliente le da al entrenador. Los tres cambian también en Stripe, si el cliente está ahí; si Stripe falla, no cambia nada. No se puede usar el correo de otro cliente. Queda registrado qué dato cambió, sin los valores.
 - Funciona en celular y en escritorio.
 
 ### RF-26. Envío del plan en PDF

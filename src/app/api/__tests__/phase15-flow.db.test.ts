@@ -163,7 +163,7 @@ describe.skipIf(!testDatabaseUrl)("Fase 15 (editar clientes) con PostgreSQL", ()
       expect(audit).toMatchObject({
         actor: "ferro",
         entityId: customerId,
-        metadata: { source: "panel", fields: ["fullName", "whatsapp"] },
+        metadata: { source: "panel", fields: ["fullName", "whatsapp"], stripeUpdated: true },
       });
       expect(JSON.stringify(audit)).not.toMatch(/López|Secreta|4155552671/);
     });
@@ -175,6 +175,36 @@ describe.skipIf(!testDatabaseUrl)("Fase 15 (editar clientes) con PostgreSQL", ()
         body: { changed: [] },
       });
       expect(await prisma.auditLog.count()).toBe(0);
+      expect(stripeUpdate).not.toHaveBeenCalled();
+    });
+
+    it("también cambia el nombre y el teléfono en Stripe, si el cliente está ahí", async () => {
+      await post("update", contact());
+      expect(stripeUpdate).toHaveBeenCalledTimes(1);
+      expect(stripeUpdate.mock.calls[0]!.slice(0, 2)).toEqual([
+        "cus_ana",
+        { name: "Ana López", phone: "+14155552671" },
+      ]);
+      const other = await createCustomer("beto");
+      expect((await post("update", contact({ customerId: other }))).status).toBe(200);
+      expect(await customer(other)).toMatchObject({ fullName: "Ana López" });
+      expect(stripeUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it("si Stripe falla no guarda nada, y se puede reintentar", async () => {
+      stripeUpdate.mockRejectedValueOnce(new Error("falló con Ana López"));
+      expect(await post("update", contact())).toMatchObject({
+        status: 502,
+        body: { error: "stripe_failed", message: expect.stringContaining("no se guardó nada") },
+      });
+      expect(await customer()).toMatchObject({
+        fullName: "ana Secreta",
+        whatsapp: "+525512345678",
+      });
+      expect(await prisma.auditLog.count()).toBe(0);
+      expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("López");
+      expect((await post("update", contact())).status).toBe(200);
+      expect((await customer()).fullName).toBe("Ana López");
     });
 
     it("valida como el formulario e ignora cualquier otro campo", async () => {

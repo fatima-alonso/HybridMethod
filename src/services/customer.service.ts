@@ -14,7 +14,7 @@ import {
   EmailInUseError,
   InvalidEmailError,
   NotFoundError,
-  StripeEmailUpdateError,
+  StripeCustomerUpdateError,
 } from "./errors";
 
 /**
@@ -98,11 +98,11 @@ export type EmailChangeResult = {
 };
 
 /**
- * Tiempo máximo de la transacción que cambia el correo: espera a Stripe adentro. Debe ser mayor que
- * los dos intentos de `STRIPE_EMAIL_UPDATE`, para no cancelar la BD con Stripe ya cambiado.
+ * Tiempo máximo de una transacción que también cambia los datos en Stripe: espera a Stripe adentro. Debe ser mayor que
+ * los dos intentos de `STRIPE_UPDATE_OPTIONS`, para no cancelar la BD con Stripe ya cambiado.
  */
-export const EMAIL_CHANGE_TRANSACTION = { timeout: 25_000 } as const;
-const STRIPE_EMAIL_UPDATE = { timeout: 8_000, maxNetworkRetries: 1 } as const;
+export const STRIPE_SYNC_TRANSACTION = { timeout: 25_000 } as const;
+const STRIPE_UPDATE_OPTIONS = { timeout: 8_000, maxNetworkRetries: 1 } as const;
 
 /**
  * Cambia el correo de un cliente desde `npm run customer:change-email` (DECISIONS A35), que corre
@@ -126,7 +126,7 @@ export async function changeCustomerEmail(
       stripe,
       tx,
     );
-  }, EMAIL_CHANGE_TRANSACTION);
+  }, STRIPE_SYNC_TRANSACTION);
 }
 
 /**
@@ -172,22 +172,32 @@ export async function applyEmailChange(
     },
     tx,
   );
-  if (stripeCustomerId) {
-    if (!stripe) {
-      throw new StripeEmailUpdateError(
-        "el cliente tiene un cliente de Stripe y STRIPE_SECRET_KEY no está definida.",
-      );
-    }
-    try {
-      // Los recibos y facturas de Stripe van a este correo.
-      await stripe.customers.update(stripeCustomerId, { email: to }, STRIPE_EMAIL_UPDATE);
-    } catch (error) {
-      throw error instanceof Error
-        ? new StripeEmailUpdateError(error.message, error.name)
-        : new StripeEmailUpdateError("Stripe falló.", "unknown");
-    }
-  }
+  // Los recibos y facturas de Stripe van a este correo.
+  if (stripeCustomerId) await updateStripeCustomer(stripeCustomerId, { email: to }, stripe);
   return { customerId, from: customer.email, to, stripeCustomerId };
+}
+
+/**
+ * Cambia los datos del cliente en Stripe. Va al final de una transacción con
+ * `STRIPE_SYNC_TRANSACTION`: si falla, lanza `StripeCustomerUpdateError` y la BD tampoco cambia.
+ */
+export async function updateStripeCustomer(
+  stripeCustomerId: string,
+  data: Pick<Stripe.CustomerUpdateParams, "email" | "name" | "phone">,
+  stripe: Pick<Stripe, "customers"> | null,
+): Promise<void> {
+  if (!stripe) {
+    throw new StripeCustomerUpdateError(
+      "el cliente tiene un cliente de Stripe y STRIPE_SECRET_KEY no está definida.",
+    );
+  }
+  try {
+    await stripe.customers.update(stripeCustomerId, data, STRIPE_UPDATE_OPTIONS);
+  } catch (error) {
+    throw error instanceof Error
+      ? new StripeCustomerUpdateError(error.message, error.name)
+      : new StripeCustomerUpdateError("Stripe falló.", "unknown");
+  }
 }
 
 const SAME_EMAIL = "El correo nuevo es igual al actual.";
