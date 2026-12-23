@@ -237,6 +237,27 @@ export const panelTransferConfirmSchema = z.object({
   pin: approvalPinSchema,
 });
 
+const panelCustomerId = z.uuid({ error: "Falta el cliente." });
+
+/** `POST /api/panel/customers/update` (Fase 15, DECISIONS A50): lo mismo que valida el formulario. */
+export const panelCustomerUpdateSchema = z.object({
+  customerId: panelCustomerId,
+  fullName: fullNameSchema,
+  whatsapp: whatsappInputSchema,
+});
+
+/** `POST /api/panel/customers/email/request`: el correo nuevo, a donde va el código. */
+export const panelEmailChangeRequestSchema = z.object({
+  customerId: panelCustomerId,
+  email: emailSchema,
+});
+
+/** `POST /api/panel/customers/email/confirm`. */
+export const panelEmailChangeConfirmSchema = panelEmailChangeRequestSchema.extend({
+  code: otpCodeSchema,
+  pin: approvalPinSchema,
+});
+
 /** `POST /api/panel/initial-tests/link` y `/cancel` (Fase 12, DECISIONS A47). */
 export const panelInitialTestsSchema = z.object({
   customerId: z.uuid({ error: "Falta el cliente." }),

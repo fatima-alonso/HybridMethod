@@ -84,6 +84,23 @@ export const PANEL_API_MESSAGES = {
   transferNotPending: "Esta transferencia ya no está pendiente de pago: no hay nada que confirmar.",
   staleTransfer:
     "El cliente cambió esta contratación y no se confirmó nada. Revisa los datos actualizados antes de confirmar.",
+  invalidEmailChangePin: (remaining: number) =>
+    remaining === 1
+      ? "PIN incorrecto. Te queda 1 intento antes de que se bloqueen los cambios de correo por un rato."
+      : `PIN incorrecto. Te quedan ${remaining} intentos.`,
+  emailChangePinLocked: (minutes: number) =>
+    `Demasiados PIN incorrectos. Podrás cambiar correos en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}. Mientras, el resto del panel funciona igual.`,
+  emailInUse: "Ese correo ya es de otro cliente. No se cambió nada.",
+  emailCodeNotSent: "El código no salió. Revisa el correo e intenta de nuevo en un minuto.",
+  invalidEmailCode: (remaining: number) =>
+    remaining === 1
+      ? "El código no es correcto. Te queda 1 intento."
+      : `El código no es correcto. Te quedan ${remaining} intentos.`,
+  emailCodeExpired: "El código venció o ya no es válido. Envía otro.",
+  emailCodeAttempts: "Demasiados intentos con este código. Envía otro.",
+  stripeContactFailed: "Stripe no respondió y no se guardó nada. Intenta de nuevo en unos minutos.",
+  stripeEmailFailed:
+    "Stripe no respondió y el correo no se cambió. Intenta de nuevo en unos minutos; si el código ya venció, envía otro.",
   planEmailFailed: "El correo no salió. El plan no se envió: intenta de nuevo en unos minutos.",
 } as const;
 
@@ -195,6 +212,43 @@ export const PANEL_CUSTOMER = {
   withDiscount: "Con cupón",
   pendingContractsTitle: "Esperando pago",
   pendingContract: (reference: string, program: string) => `${reference} · ${program}`,
+} as const;
+
+/** Editar los datos de contacto (Fase 15, DECISIONS A50). */
+export const PANEL_EDIT = {
+  open: "Editar nombre y WhatsApp",
+  nameLabel: "Nombre completo",
+  whatsappLabel: "WhatsApp",
+  countryLabel: "País del número de WhatsApp",
+  submit: "Guardar cambios",
+  submitting: "Guardando…",
+  saved: "Datos guardados.",
+  cancel: "Cancelar",
+  networkError: DELIVERY_FIELDS.networkError,
+  genericError: DELIVERY_FIELDS.genericError,
+} as const;
+
+export const PANEL_EMAIL_CHANGE = {
+  open: "Cambiar correo",
+  intro:
+    "Le llegará un código al correo nuevo para comprobar que es suyo. Vence en 10 minutos: avísale antes por WhatsApp para que te lo mande.",
+  emailLabel: "Correo nuevo",
+  sendCode: "Enviar código",
+  sending: "Enviando…",
+  haveCode: "Ya tengo el código",
+  codeSent: (email: string) => `Enviamos un código a ${email}. Pídeselo al cliente.`,
+  codeFor: (email: string) => `Escribe el código que llegó a ${email}.`,
+  codeLabel: "Código que recibió el cliente",
+  pinLabel: "Tu PIN",
+  consequence:
+    "Con el correo nuevo se inscribirá, recibirá sus correos y administrará su suscripción. El anterior deja de servir.",
+  submit: "Cambiar correo",
+  submitting: "Cambiando…",
+  resend: "Enviar otro código",
+  back: "Usar otro correo",
+  changed: (email: string) => `Correo cambiado a ${email}.`,
+  networkError:
+    "No hubo conexión con el servidor. Vuelve a cargar la página para ver si el correo cambió.",
 } as const;
 
 export const PANEL_DELIVERY = {

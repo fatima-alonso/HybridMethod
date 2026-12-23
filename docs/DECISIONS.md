@@ -1,7 +1,7 @@
 # Decisiones — THE HYBRID METHOD
 
 Registro de decisiones y temas pendientes. Las decisiones A1–A8 ya están integradas en
-**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; A42 en **SRS v1.12** y **SDD v1.22**; A43 en **SRS v1.13** y **SDD v1.23**; A44 en **SRS v1.14** y **SDD v1.24**; A45 en **SRS v1.15** y **SDD v1.25**; A46 en **SRS v1.16** y **SDD v1.26**; A47 en **SRS v1.17** y **SDD v1.27**; A48 en **SRS v1.18** y **SDD v1.28**; A49 en **SRS v1.19** y **SDD v1.29**; A38, A39 y A40 son de contenido; A41 es de configuración de los servicios; este archivo conserva el porqué de cada una. Cuando se tome una
+**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; A42 en **SRS v1.12** y **SDD v1.22**; A43 en **SRS v1.13** y **SDD v1.23**; A44 en **SRS v1.14** y **SDD v1.24**; A45 en **SRS v1.15** y **SDD v1.25**; A46 en **SRS v1.16** y **SDD v1.26**; A47 en **SRS v1.17** y **SDD v1.27**; A48 en **SRS v1.18** y **SDD v1.28**; A49 en **SRS v1.19** y **SDD v1.29**; A50 en **SRS v1.20** y **SDD v1.30**; A38, A39 y A40 son de contenido; A41 es de configuración de los servicios; este archivo conserva el porqué de cada una. Cuando se tome una
 decisión nueva, se anota aquí y se actualizan el SRS/SDD en el mismo cambio.
 
 ## A. Decisiones tomadas (2026-11-23)
@@ -1205,6 +1205,30 @@ resolver: planes, transferencias o, si solo falta eso, las pruebas.
 `20261224120000_daily_summary` la borra; solo guardaba enlaces, y las entregas están en PlanBlock. **Publicar 7 días o más
 después de publicar A46,** para que ya no quede ningún botón vigente.
 
+### A50. Fase 15, parte 1: editar los datos de un cliente desde el panel (2026-12-23)
+Implementa la primera parte de B25. Integrada en **SRS v1.20** (RF-15, RF-16, RF-25, §3.3, §12) y **SDD v1.30** (§4, §5.3,
+§6.2, §7.9, §8.10, §9.7, §10, §12).
+
+**Nombre y WhatsApp.** "Editar nombre y WhatsApp" en la ficha, con la sesión y las validaciones del formulario. **Correo.**
+"Cambiar correo" manda un código al correo nuevo; el cliente se lo da a Ferro, que lo escribe con su PIN. Cambia en la BD y
+en Stripe y, si Stripe falla, no cambia nada (A35). Pagos, importes, contratos y fechas no se editan. La bitácora guarda qué
+campo cambió (`customer.updated`, `customer.email_changed`), sin los valores.
+
+**Lo que el plan no definía y se resolvió así:**
+- **Cuándo se pide el PIN:** al confirmar, junto con el código, como al entrar al panel. Se comprueba primero, así que uno
+  incorrecto no gasta el código. Con 5 seguidos se bloquean los cambios de correo 15 minutos, en su propia cuenta.
+- **El código** tiene su propio propósito (`customer_email_change`) y las reglas de siempre: 10 minutos, 5 intentos, un solo
+  uso. Solo vale para el cliente y el correo con que se pidió. Si Stripe falla no se gasta: sirve para reintentar.
+- **"Ya tengo el código":** si el celular recarga la página al ir a WhatsApp, Ferro escribe el código sin mandar otro.
+- **El correo con el código** no lleva el nombre ni otros datos del cliente, por si la dirección se escribió mal.
+- **Nombre y WhatsApp también cambian en Stripe** (decisión de la dueña del proyecto, 2026-12-23), si el cliente está ahí. Igual
+  que el correo: si Stripe falla, no se guarda nada y se reintenta. Si el cliente contrata otra vez, valen los que escriba en
+  el formulario; esos se guardan en la BD (A4) pero **no** llegan a Stripe (PLAN, "Para después").
+- **No se avisa al correo anterior** ni se cambian los correos ya enviados.
+- **El script de A35 se queda** para quien no tiene ficha (nunca ha pagado un mes) o ya no puede dar el código.
+
+La migración `20261225120000_customer_email_change` solo agrega un valor al enum de los códigos.
+
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 
 | # | Decisión | Bloquea | Estado |
@@ -1233,4 +1257,4 @@ después de publicar A46,** para que ya no quede ningún botón vigente.
 | 22 | Aviso a Ferro de cada nuevo inicio de sesión en el panel | Después de la Fase 9 | **Pendiente, para después (2026-12-18).** Idea: cada inicio de sesión desde un dispositivo nuevo le manda a Ferro un correo ("Alguien entró a tu panel desde un dispositivo nuevo") con un botón para cerrar todas las sesiones, para enterarse al momento si no fue él. Falta decidir qué cuenta como dispositivo nuevo y qué datos lleva el aviso. No entra en la Fase 9; recomendación aparte: verificación en dos pasos en el correo de Ferro y un PIN difícil de adivinar |
 | 23 | Pestaña "Activos" del panel: ¿sin los pendientes de plan? | — | **Pendiente, por decidir con Ferro (2026-12-22).** Hoy "Activos" son todos los que tienen un mes pagado vigente, también los que esperan plan (B20 c, A43), así que un cliente puede salir en las dos pestañas. Idea: mostrar ahí solo a los que ya tienen plan, para que cada cliente activo salga en una sola. En contra: ya no habría un conteo directo de clientes activos. Propuesta si se hace: llamarla "Al día" (activos que todavía no necesitan otro plan) y dejar solo en "Pendientes de plan" a quienes les quedan 3 días hábiles o menos. No requiere migración |
 | 24 | ¿Desde cuándo cuentan los 3 a 5 días hábiles de la entrega del plan? | Antes de publicar la Fase 13 | **Resuelta en A48 (2026-12-22):** desde que el cliente envía sus pruebas, si se le pidieron; desde el pago, si no |
-| 25 | Editar y eliminar datos de clientes desde el panel | Fase 15 | **Agregado al plan (2026-12-23), sin construir.** Editar nombre y WhatsApp con la sesión; el correo, con el PIN y un código al correo nuevo, porque es la identidad del cliente (hoy, con el script de A35). Pagos, contratos y fechas no se editan. Eliminar significa anonimizar (B19), con el PIN, y no se permite con una suscripción activa, un mes vigente o una contratación pendiente. **Falta definir:** qué datos se conservan y por cuánto tiempo (contador o abogado) y qué hacer con lo que quede en la bitácora y en los correos ya enviados |
+| 25 | Editar y eliminar datos de clientes desde el panel | Fase 15, parte 2 | **Editar, implementado en A50 (2026-12-23). Eliminar sigue sin construir** hasta definir lo que falta. Propuesta original: Editar nombre y WhatsApp con la sesión; el correo, con el PIN y un código al correo nuevo, porque es la identidad del cliente (hoy, con el script de A35). Pagos, contratos y fechas no se editan. Eliminar significa anonimizar (B19), con el PIN, y no se permite con una suscripción activa, un mes vigente o una contratación pendiente. **Falta definir:** qué datos se conservan y por cuánto tiempo (contador o abogado) y qué hacer con lo que quede en la bitácora y en los correos ya enviados |

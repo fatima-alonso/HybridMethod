@@ -10,6 +10,7 @@ import {
   paymentFailedEmail,
   paymentNotCompletedEmail,
   paymentReceivedEmail,
+  emailChangeCodeEmail,
   panelLoginCodeEmail,
   planDeliveryEmail,
   purchaseConfirmationEmail,
@@ -128,6 +129,15 @@ export function sendPanelLoginCodeEmail(input: {
   expiresInMinutes: number;
 }): Promise<EmailResult> {
   return sendEmail({ to: input.to, ...panelLoginCodeEmail(input) });
+}
+
+/** Email Change Code: al correo nuevo de un cliente, para comprobar que es suyo (Fase 15, A50). */
+export function sendEmailChangeCodeEmail(input: {
+  to: string;
+  code: string;
+  expiresInMinutes: number;
+}): Promise<EmailResult> {
+  return sendEmail({ to: input.to, ...emailChangeCodeEmail(input) });
 }
 
 /** Transfer Pending (Ferro), con el enlace privado de confirmación (RF-09, RF-13). */

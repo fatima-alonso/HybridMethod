@@ -1,6 +1,6 @@
 import type Stripe from "stripe";
 
-import type { Customer } from "@/generated/prisma/client";
+import { Prisma, type Customer, type PrismaClient } from "@/generated/prisma/client";
 import { getPrisma, type Db } from "@/lib/prisma";
 import {
   customerDataSchema,
@@ -9,8 +9,13 @@ import {
   type CustomerDataInput,
 } from "@/lib/validations";
 
-import { recordAudit } from "./audit.service";
-import { EmailInUseError, NotFoundError, ServiceError } from "./errors";
+import { recordAudit, type AuditEntry } from "./audit.service";
+import {
+  EmailInUseError,
+  InvalidEmailError,
+  NotFoundError,
+  StripeCustomerUpdateError,
+} from "./errors";
 
 /**
  * Clientes (RF-16, SDD §5.3).
@@ -84,13 +89,6 @@ export async function ensureStripeCustomer(
   return saved.stripeCustomerId ?? created.id;
 }
 
-/** Correo inválido para `changeCustomerEmail` (el mensaje es el de la validación del formulario). */
-export class InvalidEmailError extends ServiceError {
-  constructor(message: string) {
-    super(message, "invalid_email");
-  }
-}
-
 export type EmailChangeResult = {
   customerId: string;
   from: string;
@@ -100,62 +98,118 @@ export type EmailChangeResult = {
 };
 
 /**
- * Cambia el correo de un cliente (DECISIONS A35). Solo lo usa `npm run customer:change-email`, que
- * corre quien mantiene el sistema a pedido de Ferro: no hay una ruta pública ni un panel.
- *
- * En una transacción: valida y normaliza los dos correos, bloquea al cliente, revisa que el correo
- * nuevo no sea de otro cliente, lo cambia y lo audita (`customer.email_changed`, sin los correos en
- * la metadata). Si el cliente tiene un cliente de Stripe, actualiza su correo **dentro** de la
- * transacción: si Stripe falla, no cambia nada. Contratos, pagos y suscripción están ligados al
- * cliente, no al correo, así que su historial se conserva.
+ * Tiempo máximo de una transacción que también cambia los datos en Stripe: espera a Stripe adentro. Debe ser mayor que
+ * los dos intentos de `STRIPE_UPDATE_OPTIONS`, para no cancelar la BD con Stripe ya cambiado.
+ */
+export const STRIPE_SYNC_TRANSACTION = { timeout: 25_000 } as const;
+const STRIPE_UPDATE_OPTIONS = { timeout: 8_000, maxNetworkRetries: 1 } as const;
+
+/**
+ * Cambia el correo de un cliente desde `npm run customer:change-email` (DECISIONS A35), que corre
+ * quien mantiene el sistema. Desde el panel lo hace `panel-customer-edit.service` (Fase 15, A50).
  */
 export async function changeCustomerEmail(
   input: { from: string; to: string },
   stripe: Pick<Stripe, "customers"> | null,
-  db: Db = getPrisma(),
+  db: PrismaClient = getPrisma(),
 ): Promise<EmailChangeResult> {
   const from = parseEmail(input.from);
   const to = parseEmail(input.to);
-  if (from === to) throw new InvalidEmailError("El correo nuevo es igual al actual.");
+  if (from === to) throw new InvalidEmailError(SAME_EMAIL);
 
   return db.$transaction(async (tx) => {
-    const locked = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT "id" FROM "customers" WHERE "email" = ${from} FOR UPDATE`;
-    const customerId = locked[0]?.id;
-    if (!customerId) throw new NotFoundError("Cliente", from);
-    const taken = await tx.customer.findUnique({ where: { email: to }, select: { id: true } });
-    if (taken) throw new EmailInUseError();
-
-    const customer = await tx.customer.update({
-      where: { id: customerId },
-      data: { email: to },
-      select: { stripeCustomerId: true },
-    });
-    await recordAudit(
-      {
-        action: "customer.email_changed",
-        actor: "system",
-        entityType: "Customer",
-        entityId: customerId,
-        metadata: {
-          via: "npm run customer:change-email",
-          stripeUpdated: Boolean(customer.stripeCustomerId),
-        },
-      },
+    const customer = await tx.customer.findUnique({ where: { email: from }, select: { id: true } });
+    if (!customer) throw new NotFoundError("Cliente", from);
+    return applyEmailChange(
+      { customerId: customer.id, to },
+      { actor: "system", metadata: { via: "npm run customer:change-email" } },
+      stripe,
       tx,
     );
-    if (customer.stripeCustomerId) {
-      if (!stripe) {
-        throw new ServiceError(
-          "El cliente tiene un cliente de Stripe y STRIPE_SECRET_KEY no está definida: no se cambió nada.",
-          "stripe_not_configured",
-        );
-      }
-      // Los recibos y facturas de Stripe van a este correo.
-      await stripe.customers.update(customer.stripeCustomerId, { email: to });
-    }
-    return { customerId, from, to, stripeCustomerId: customer.stripeCustomerId };
+  }, STRIPE_SYNC_TRANSACTION);
+}
+
+/**
+ * El cambio de correo, dentro de la transacción `tx` de quien llama. `to` ya está normalizado.
+ *
+ * Bloquea al cliente, revisa que el correo nuevo no sea de otro, lo cambia y lo audita
+ * (`customer.email_changed`, sin los correos en la metadata). Si el cliente tiene un cliente de
+ * Stripe, actualiza su correo al final y **dentro** de la transacción: si Stripe falla, no cambia
+ * nada. Contratos, pagos y suscripción están ligados al cliente, no al correo.
+ */
+export async function applyEmailChange(
+  input: { customerId: string; to: string },
+  audit: Pick<AuditEntry, "actor" | "ip" | "userAgent" | "metadata">,
+  stripe: Pick<Stripe, "customers"> | null,
+  tx: Prisma.TransactionClient,
+): Promise<EmailChangeResult> {
+  const { customerId, to } = input;
+  await tx.$queryRaw`SELECT "id" FROM "customers" WHERE "id" = ${customerId}::uuid FOR UPDATE`;
+  const customer = await tx.customer.findUnique({
+    where: { id: customerId },
+    select: { email: true, stripeCustomerId: true },
   });
+  if (!customer) throw new NotFoundError("Cliente", customerId);
+  await assertEmailAvailable({ customerId, currentEmail: customer.email, to }, tx);
+
+  const { stripeCustomerId } = customer;
+  try {
+    await tx.customer.update({ where: { id: customerId }, data: { email: to } });
+  } catch (error) {
+    // Alguien se inscribió con ese correo después de la comprobación (`email` es UNIQUE).
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      throw new EmailInUseError();
+    }
+    throw error;
+  }
+  await recordAudit(
+    {
+      ...audit,
+      action: "customer.email_changed",
+      entityType: "Customer",
+      entityId: customerId,
+      metadata: { ...audit.metadata, stripeUpdated: Boolean(stripeCustomerId) },
+    },
+    tx,
+  );
+  // Los recibos y facturas de Stripe van a este correo.
+  if (stripeCustomerId) await updateStripeCustomer(stripeCustomerId, { email: to }, stripe);
+  return { customerId, from: customer.email, to, stripeCustomerId };
+}
+
+/**
+ * Cambia los datos del cliente en Stripe. Va al final de una transacción con
+ * `STRIPE_SYNC_TRANSACTION`: si falla, lanza `StripeCustomerUpdateError` y la BD tampoco cambia.
+ */
+export async function updateStripeCustomer(
+  stripeCustomerId: string,
+  data: Pick<Stripe.CustomerUpdateParams, "email" | "name" | "phone">,
+  stripe: Pick<Stripe, "customers"> | null,
+): Promise<void> {
+  if (!stripe) {
+    throw new StripeCustomerUpdateError(
+      "el cliente tiene un cliente de Stripe y STRIPE_SECRET_KEY no está definida.",
+    );
+  }
+  try {
+    await stripe.customers.update(stripeCustomerId, data, STRIPE_UPDATE_OPTIONS);
+  } catch (error) {
+    throw error instanceof Error
+      ? new StripeCustomerUpdateError(error.message, error.name)
+      : new StripeCustomerUpdateError("Stripe falló.", "unknown");
+  }
+}
+
+const SAME_EMAIL = "El correo nuevo es igual al actual.";
+
+/** El correo nuevo es distinto del actual y no es de otro cliente. */
+export async function assertEmailAvailable(
+  input: { customerId: string; currentEmail: string; to: string },
+  db: Db,
+): Promise<void> {
+  if (input.to === input.currentEmail) throw new InvalidEmailError(SAME_EMAIL);
+  const owner = await findCustomerIdByEmail(input.to, db);
+  if (owner && owner !== input.customerId) throw new EmailInUseError();
 }
 
 function parseEmail(value: string): string {

@@ -142,6 +142,39 @@ export function panelLoginCodeEmail(input: {
   return { subject, html, text };
 }
 
+// ─── Email Change Code (correo nuevo del cliente, Fase 15) ──────────────────
+
+/** No lleva el nombre ni otros datos del cliente: el correo pudo escribirse mal y ser de otra persona. */
+export function emailChangeCodeEmail(input: {
+  code: string;
+  expiresInMinutes: number;
+}): EmailContent {
+  const subject = "Confirma tu correo nuevo · THE HYBRID METHOD";
+  const intro =
+    "Pediste usar este correo en THE HYBRID METHOD. Para confirmar que es tuyo, mándale este código a Ferro por WhatsApp:";
+  const expiry = `Vence en ${input.expiresInMinutes} minutos y solo se puede usar una vez.`;
+  const ignore = "Si no pediste este cambio, ignora este correo y no compartas el código.";
+  const html = layout(
+    subject,
+    `<h1 style="margin:0 0 12px;font-size:22px;">Confirma tu correo nuevo</h1>
+<p style="margin:0 0 16px;">${intro}</p>
+<p style="margin:0 0 16px;font-size:36px;font-weight:800;letter-spacing:10px;font-family:'Courier New',monospace;">${escapeHtml(input.code)}</p>
+<p style="margin:0 0 8px;">${expiry}</p>
+<p style="margin:0;color:${COLORS.muted};font-size:14px;">${ignore}</p>`,
+  );
+  const text = [
+    "Confirma tu correo nuevo",
+    "",
+    intro,
+    "",
+    `Tu código: ${input.code}`,
+    "",
+    expiry,
+    ignore,
+  ].join("\n");
+  return { subject, html, text };
+}
+
 // ─── Transfer Pending (Ferro) ───────────────────────────────────────────────
 
 export type TransferPendingEmailInput = {

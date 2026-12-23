@@ -1,7 +1,8 @@
 /**
  * `npm run customer:change-email -- <correo-actual> <correo-nuevo>` — cambia el correo de un cliente
  * en la BD y en Stripe, y lo deja en la auditoría (DECISIONS A35). Lo corre quien mantiene el
- * sistema cuando Ferro lo pide; no hay panel ni ruta pública para esto.
+ * sistema cuando Ferro lo pide. Lo normal es cambiarlo desde la ficha del panel (Fase 15, A50); esto es
+ * para quien no tiene ficha o no puede dar el código.
  *
  * Antes de correrlo, confirma con el cliente (p. ej. Ferro por WhatsApp) que el correo nuevo es suyo:
  * después, ese correo es su identidad para inscribirse y para "Administrar mi suscripción".

@@ -3,9 +3,9 @@
 
 | | |
 |---|---|
-| **Versión** | 1.29 |
+| **Versión** | 1.30 |
 | **Estado** | Diseño técnico actualizado |
-| **Relacionado con** | SRS v1.18 |
+| **Relacionado con** | SRS v1.20 |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 
 ### Historial de cambios
@@ -20,6 +20,7 @@
 | 1.10 | 2026-11-25 | Fase 4, parte 2 (DECISIONS A25): §4 `contract-request`, `service-period`, `delivery` y `cron` services; §7.3 respuestas (`outcome`, 201/200, 409) y `pendingAction`; §7.8 festivos de la LFT, horario del cron y reintento de recordatorios. |
 | 1.9 | 2026-11-24 | Fase 4, confirmación de transferencias (DECISIONS A23): §4 `transfer-approval.service`; §7.6 conteo de intentos antes de comparar el PIN, respuestas y rate limits de la confirmación y la regeneración; §9.3 PIN de 6 a 12 dígitos solo con bcrypt. |
 | 1.20 | 2026-12-04 | Fase 7C, revisión de seguridad (DECISIONS A36): §4 `security-headers`; §9.5 encabezados de seguridad, CSP en Report-Only, rutas `POST` solo JSON, IP de los rate limits; §9.6 los códigos de verificación se borran un día después de vencer. |
+| 1.30 | 2026-12-23 | Fase 15, parte 1 (DECISIONS A50): §4 `panel-customer-edit.service` y `api/panel/customers`; §5.3 `OTPVerification.purpose` con `customer_email_change`; §6.2 Email Change Code; §7.9 editar datos y cambiar el correo; §8.10; §9.7; §10; §12.3. |
 | 1.29 | 2026-12-23 | Fase 14 (DECISIONS A49): §4 `panel-transfers`, `transfer-settlement`, `panel-pin` y `daily-summary` services; §5 DailySummary, sin PlanDeliveryLink, TransferApproval ya no se crea; §6.2 Transfer Pending al panel y Daily Summary; §7.6 sin regeneración; §7.8 resumen en el cron; §7.9 transferencias; §8.4, §8.6, §8.9; §9.1 `PLAN_NOTICE_BUSINESS_DAYS`; §9.3; §9.7; §10; §12. |
 | 1.28 | 2026-12-22 | Fase 13 (DECISIONS A48): §4 `initial-tests-jobs.service`, `test-guides` y `assets/guias/`; §5 InitialTest con `reminderDueOn`, `reminderSentAt` y `cancelledAt`; §6.2 Welcome con pruebas y Tests Request; §7.8 recordatorio y borrado en el cron; §7.9 filtro `pruebas`; §7.10 envío por correo; §8.8; §12.3. |
 | 1.27 | 2026-12-22 | Fase 12 (DECISIONS A47): entidades InitialTest e InitialTestLink (§5), correo Initial Tests (§6.2), §7.10 pruebas iniciales, §8.8, §9.3, §9.4, §10 y §12. |
@@ -177,7 +178,7 @@ the-hybrid-method/
 │   │       ├── transfers/
 │   │       ├── portal/
 │   │       ├── initial-tests/    # save, submit (Fase 12)
-│   │       ├── panel/            # login/request, login/confirm, logout, logout-all, deliveries, deliveries/correct, deliveries/remove, deliveries/email, deliveries/resend, initial-tests/link, initial-tests/email, initial-tests/cancel, transfers/confirm (Fases 9 a 14)
+│   │       ├── panel/            # login/request, login/confirm, logout, logout-all, deliveries, deliveries/correct, deliveries/remove, deliveries/email, deliveries/resend, initial-tests/link, initial-tests/email, initial-tests/cancel, transfers/confirm, customers/update, customers/email/request, customers/email/confirm (Fases 9 a 15)
 │   │       ├── cron/
 │   │       ├── verification/
 │   │       └── webhooks/
@@ -221,7 +222,7 @@ the-hybrid-method/
 │   │   ├── transfer-approval.service.ts  # enlaces de correos anteriores a la Fase 14
 │   │   ├── transfer-settlement.service.ts # registra el pago de una transferencia, desde el panel o un enlace (Fase 14)
 │   │   ├── panel-transfers.service.ts # transferencias del panel: listas y confirmar con PIN (Fase 14)
-│   │   ├── panel-pin.service.ts      # PIN dentro del panel, con bloqueo temporal (Fases 11 y 14)
+│   │   ├── panel-pin.service.ts      # PIN dentro del panel, con bloqueo temporal (Fases 11, 14 y 15)
 │   │   ├── daily-summary.service.ts  # resumen diario para Ferro (Fase 14)
 │   │   ├── contract-request.service.ts
 │   │   ├── service-period.service.ts
@@ -234,6 +235,7 @@ the-hybrid-method/
 │   │   ├── session.service.ts        # sesiones genéricas: crear, validar, cerrar (Fase 9)
 │   │   ├── panel-auth.service.ts     # inicio de sesión de Ferro: correo autorizado + PIN (Fase 9)
 │   │   ├── panel-customers.service.ts # lista y ficha de clientes del panel (Fase 9)
+│   │   ├── panel-customer-edit.service.ts # editar nombre, WhatsApp y correo desde la ficha (Fase 15)
 │   │   ├── verification.service.ts
 │   │   ├── program.service.ts
 │   │   ├── audit.service.ts
@@ -552,13 +554,13 @@ Un registro por día del resumen que recibe Ferro (Fase 14, DECISIONS A49).
 | createdAt | DateTime | Creación, antes de enviar |
 
 #### OTPVerification
-Códigos de un solo uso enviados a un correo: la verificación de los clientes y el inicio de sesión del panel (A43).
+Códigos de un solo uso enviados a un correo: la verificación de los clientes, el inicio de sesión del panel (A43) y el cambio de correo de un cliente (A50).
 
 | Campo | Tipo | Descripción |
 |---|---|---|
 | id | String / UUID | Identificador |
 | customerId | String? (FK) | Cliente asociado, si ya existe |
-| purpose | Enum | `customer_verification` (por defecto) o `panel_login`. Un código solo vale para su propósito; solo vale el más reciente de cada correo y propósito |
+| purpose | Enum | `customer_verification` (por defecto), `panel_login` o `customer_email_change` (este, además, solo vale para el `customerId` con que se pidió). Un código solo vale para su propósito; solo vale el más reciente de cada correo y propósito |
 | email | String | Correo normalizado |
 | codeHash | String | HMAC-SHA256 del correo y el código, con una clave derivada de `OTP_SESSION_SECRET` (DECISIONS A16) |
 | expiresAt | DateTime | Expiración (10 minutos) |
@@ -663,6 +665,7 @@ Resend envía los correos electrónicos.
 | Plantilla | Destinatario | Evento |
 |---|---|---|
 | Verification Code | Cliente | Solicitud de verificación de correo |
+| Email Change Code | Correo nuevo del cliente | Ferro pide cambiar su correo desde la ficha: código para dárselo a Ferro por WhatsApp, sin el nombre ni otros datos del cliente (Fase 15, DECISIONS A50) |
 | Purchase Confirmation | Cliente | Pago inicial exitoso |
 | Welcome Email | Cliente | Activación del servicio (incluye "Ferro te entregará tu plan en 3 a 5 días hábiles", a partir del pago o, si se piden pruebas, de que las envía, y, si `WHATSAPP_COMMUNITY_URL` está configurada, el botón "Unirme a la comunidad HM", DECISIONS A42). Si con ese pago se piden pruebas: siguientes pasos, guía adjunta y botón "Registrar mis pruebas" (DECISIONS A48) |
 | Tests Request | Cliente | Enlace a sus pruebas y guía adjunta: cambio de programa al renovar, recordatorio único o envío desde el panel; con el plazo de entrega a partir de que envía sus resultados (Fase 13, DECISIONS A48) |
@@ -959,7 +962,7 @@ Solo registra un dato de referencia (DECISIONS A19, A44): un PlanBlock por entre
 
 Los días hábiles (sin sábados, domingos ni los días de descanso obligatorio de la LFT, art. 74) están en `src/utils/business-calendar.ts`; el panel los usa para contar los días que un cliente lleva esperando su plan. `vercel.json` programa el cron a las 14:05 UTC (8:05 en Ciudad de México) (DECISIONS A25).
 
-### 7.9 Panel de Ferro (Fases 9 a 14, DECISIONS B20, A43, A44, A45, A49)
+### 7.9 Panel de Ferro (Fases 9 a 15, DECISIONS B20, A43, A44, A45, A49, A50)
 Solo Ferro. Todas las respuestas llevan `Cache-Control: no-store`; `/panel` y `/api/panel` además `X-Robots-Tag: noindex, nofollow` y `Referrer-Policy: no-referrer` (`next.config.ts`). Las rutas `POST` exigen `application/json`, salvo las dos que envían un PDF (§9.5).
 
 **`POST /api/panel/login/request`** `{ "email": "…" }` → `200 { message }` para cualquier correo, también si el correo no se pudo enviar (queda en el log). Solo `PANEL_LOGIN_EMAIL` recibe un código (`OTPVerification.purpose = panel_login`, 10 minutos, 5 intentos). Rate limit: 10 por hora por IP; por correo, 1 cada 60 s y 5 por hora, contados igual para cualquier correo (`429`).
@@ -985,6 +988,14 @@ Las tres: sin PIN (solo guardan un dato de referencia); `404` si el cliente o el
 Las dos, además de los errores de las otras tres: `400`/`422 invalid_file`, `413 file_too_large`, `403 invalid_pin` con `remainingAttempts`, `429 pin_locked` con `retryAfterSeconds` (§9.7). Rate limit: 40 por IP cada 15 minutos.
 
 **`POST /api/panel/transfers/confirm`** (exige sesión y PIN, Fase 14) `{ "contractId", "programSlug", "amount": "1200.00", "pin" }` → registra el pago de una transferencia pendiente o vencida. `programSlug` y `amount` son los que mostraba la lista y solo se comparan con la BD: si ya no coinciden, `409 stale_transfer`. Todo se comprueba antes de contar el intento de PIN y otra vez dentro de la transacción, con el contrato bloqueado. La transacción es la de §7.6 (Payment, ServicePeriod, estado, `transfer.approved` con `source: "panel"`) e invalida los enlaces que tuviera el contrato; después salen los mismos correos. `200` con `reference`, `status`, `serviceStartDate` y `serviceEndDate`; `404`; `409 contract_not_pending`; `403 invalid_pin` con `remainingAttempts`; `429 pin_locked` (§9.7); `503` sin hash del PIN. Usa el rate limit compartido del panel. No existe `reject`.
+
+**`POST /api/panel/customers/update`** (exige sesión, Fase 15) `{ "customerId", "fullName", "whatsapp": { "country": "MX", "number": "55 1234 5678" } }` → guarda el nombre y el WhatsApp (E.164) con las validaciones del formulario y escribe `customer.updated` con los campos que cambiaron, sin los valores. Sin PIN. `200 { changed }`; sin cambios no escribe nada. Cualquier otro campo se ignora. Usa el rate limit compartido del panel. Si el cliente tiene `stripeCustomerId`, al final de la transacción cambia `name` y `phone` en Stripe; si falla, no se guarda nada: `502 stripe_failed`.
+
+**`POST /api/panel/customers/email/request`** (exige sesión, Fase 15) `{ "customerId", "email" }` → manda un código al correo nuevo (`purpose = customer_email_change`, 10 minutos, 5 intentos). `422 invalid_email` si es igual al actual, `409 email_in_use` si es de otro cliente, `502 email_failed` si no salió. Rate limit: 20 por hora por IP; por correo nuevo, 1 cada 60 s y 5 por hora.
+
+**`POST /api/panel/customers/email/confirm`** (exige sesión y PIN, Fase 15) `{ "customerId", "email", "code", "pin" }` → comprueba el PIN y después, en una transacción, consume el código, bloquea al cliente, cambia el correo, escribe `customer.email_changed` (`source: "panel"`, sin los correos) y, al final, lo cambia en Stripe. Si Stripe falla se revierte todo, también el uso del código: `502 stripe_failed`. `200 { email }`; `400 invalid_code` con `remainingAttempts`, `code_expired` o `too_many_attempts`; `403 invalid_pin`; `409 email_in_use`; `429 pin_locked` (§9.7); `503` sin hash del PIN.
+
+Las tres responden `404` si el cliente no existe.
 
 Sin una sesión válida (sin cookie, alterada, vencida o cerrada), toda ruta que la exige responde `401 session_required`, sin datos, y borra la cookie.
 
@@ -1187,6 +1198,19 @@ Daily Summary (Ferro) -> enviado: sentAt
   |-- Resend lo rechazó: se borra la fila (se puede repetir ese día) + summary.failed
 ```
 
+### 8.10 Cambio de correo de un cliente (Fase 15)
+```
+Ficha -> correo nuevo -> POST /api/panel/customers/email/request -> código al correo nuevo (10 min)
+  |--> el cliente le da el código a Ferro por WhatsApp
+  v
+código + PIN -> POST /api/panel/customers/email/confirm -> PIN incorrecto: 403, no gasta el código
+  |
+  v
+Transacción: código -> correo en la BD -> bitácora -> correo en Stripe
+  |-- Stripe falla: no cambia nada y el código sigue sirviendo
+```
+La transacción espera a Stripe hasta 25 s; la llamada tiene 8 s por intento y un reintento, para no cancelar la BD con Stripe ya cambiado. Si Stripe aplicó el cambio pero no se recibió su respuesta, repetir la operación lo deja igual en los dos lados.
+
 ---
 
 ## 9. Seguridad
@@ -1282,8 +1306,8 @@ Se pide y guarda solo la información necesaria para prestar el servicio y proce
 - Cerrar sesión o cerrar todas las sesiones marca `revokedAt`: la cookie robada deja de servir al momento.
 - La autorización la hace cada página y cada ruta contra la BD; el `proxy.ts` solo redirige sin cookie (optimista). El layout del panel no lee la sesión (no se vuelve a ejecutar en cada navegación).
 - Las piezas genéricas (`one-time-code`, `session`, `session-cookie`) no saben nada de Ferro; un inicio de sesión de clientes (fuera de alcance) las reutilizaría con otro propósito y otro `subject`.
-- Confirmar una transferencia sigue pidiendo el PIN aunque haya sesión (B20 b), y enviar un plan también (Fase 11, A45).
-- PIN dentro del panel (`panel-pin.service`), al enviar un plan o confirmar una transferencia: cada intento se cuenta antes de comparar (`reserveAttempt`, en `rate_limit_buckets`). Con 5 incorrectos seguidos se bloquea esa operación 15 minutos desde el último; insistir no alarga el bloqueo y un PIN correcto borra la cuenta. Enviar planes y confirmar transferencias llevan cuentas separadas, cada una para todo el panel, y no bloquean nada más.
+- Confirmar una transferencia sigue pidiendo el PIN aunque haya sesión (B20 b), y enviar un plan (Fase 11, A45) y cambiar el correo de un cliente (Fase 15, A50) también.
+- PIN dentro del panel (`panel-pin.service`), al enviar un plan, confirmar una transferencia o cambiar el correo de un cliente: cada intento se cuenta antes de comparar (`reserveAttempt`, en `rate_limit_buckets`). Con 5 incorrectos seguidos se bloquea esa operación 15 minutos desde el último; insistir no alarga el bloqueo y un PIN correcto borra la cuenta. Enviar planes, confirmar transferencias y cambiar correos llevan cuentas separadas, cada una para todo el panel, y no bloquean nada más.
 
 ---
 
@@ -1306,8 +1330,10 @@ Se pide y guarda solo la información necesaria para prestar el servicio y proce
 | Contrato ya activo | Evitar una nueva activación |
 | Bloque que ya no es el más reciente | `409 stale_block`; volver a cargar la ficha |
 | Falla el correo con el plan | La entrega queda registrada; la ficha avisa y ofrece "Intentar de nuevo" |
-| 5 PIN incorrectos en el panel | `429 pin_locked`: esa operación (enviar planes o confirmar transferencias) se bloquea 15 minutos; el resto del panel sigue |
+| 5 PIN incorrectos en el panel | `429 pin_locked`: esa operación (enviar planes, confirmar transferencias o cambiar correos) se bloquea 15 minutos; el resto del panel sigue |
 | El cliente cambió la transferencia que Ferro iba a confirmar | `409 stale_transfer`; volver a cargar la lista |
+| El correo nuevo de un cliente ya es de otro | `409 email_in_use`; no cambia nada |
+| Stripe falla al editar los datos de un cliente | `502 stripe_failed`; tampoco cambian en la BD. Si era el correo, el código sigue sirviendo |
 | Falla el resumen diario | Se registra; las demás tareas del cron siguen |
 | PDF no válido o de más de 4 MB | Rechazar sin registrar la entrega ni gastar un intento de PIN |
 | Pruebas iniciales incompletas o no válidas | Rechazar con el error de cada campo, sin guardar nada |
@@ -1408,6 +1434,7 @@ Interacciones con:
 - Pruebas iniciales (Fase 12): crear el enlace sin sesión, enlace inventado o vencido, rate limit, comentario escapado en el correo y ningún valor en la bitácora.
 - Pedir las pruebas (Fase 13): cada caso en que se piden o no, recordatorio único también con dos ejecuciones simultáneas, filtros con y sin pruebas, borrado a los 12 meses y envío desde el panel sin sesión.
 - Transferencias en el panel (Fase 14): sin sesión, PIN incorrecto, bloqueo temporal, importe o programa distinto del de la BD, enlace anterior invalidado y sin acción `reject`.
+- Editar clientes (Fase 15): sin sesión, PIN y código incorrectos, código vencido, reutilizado, de otro cliente o de otro propósito, correo de otro cliente, fallo de Stripe sin cambios a medias, confirmaciones simultáneas y ningún valor en la bitácora.
 
 ### 12.4 Pruebas de interfaz
 - Diseño responsive.

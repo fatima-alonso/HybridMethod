@@ -6,6 +6,7 @@ import {
   extraPaymentAlertEmail,
   paymentNotCompletedEmail,
   paymentReceivedEmail,
+  emailChangeCodeEmail,
   panelLoginCodeEmail,
   planDeliveryEmail,
   purchaseConfirmationEmail,
@@ -220,6 +221,14 @@ describe("plantillas de correo (SDD §6.2)", () => {
     expect(email.text).toContain("PIN");
     expect(email.html).toContain("042917");
     expect(email.html).not.toContain("<img");
+  });
+
+  it("Email Change Code trae el código y su vigencia, y pide dárselo a Ferro (DECISIONS A50)", () => {
+    const email = emailChangeCodeEmail({ code: "042917", expiresInMinutes: 10 });
+    expect(email.text).toContain("Tu código: 042917");
+    expect(email.text).toContain("Vence en 10 minutos");
+    expect(email.html).toContain("a Ferro por WhatsApp");
+    expect(email.html).toContain("042917");
   });
 
   it("Purchase Confirmation (Stripe) incluye referencia, método y vigencia, y escapa el nombre", () => {

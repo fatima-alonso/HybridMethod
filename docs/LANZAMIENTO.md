@@ -164,6 +164,11 @@ Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155`
       está en producción y que Ferro puede entrar al panel. Publicarla en un momento tranquilo: la migración corre antes del
       build y, si el build falla, se corrige y se publica de nuevo. `TRANSFER_LINK_TTL_DAYS` se puede quitar de Vercel. Los
       enlaces de transferencia ya enviados siguen funcionando hasta que vencen.
+- [ ] **Editar clientes (Fase 15)**: en la ficha, cambiar el nombre y el WhatsApp (también cambian en Stripe). Después, "Cambiar correo" de un cliente que
+      haya pagado con tarjeta: llega el código al correo nuevo, un PIN incorrecto no cambia nada, y con el código y el PIN
+      cambia en la ficha y en el cliente de Stripe. "Administrar mi suscripción" abre con el correo nuevo y ya no con el
+      anterior. En celular y en escritorio.
+- [ ] **Publicar la Fase 15**: su migración solo agrega un valor; la versión anterior sigue funcionando mientras se publica.
 - [ ] Página 404 (`/no-existe`), privacidad y condiciones se ven bien en el celular.
 - [ ] Vista previa del enlace en WhatsApp (pegar `https://staging.<dominio>` en un chat): sale la imagen y el título.
 

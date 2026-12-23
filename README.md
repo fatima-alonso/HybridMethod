@@ -316,9 +316,9 @@ Antes de abrir un PR: `npm run lint`, `npm run typecheck` y `npm test` sin error
 
 ### Cambiar el correo de un cliente
 
-El correo es la identidad del cliente y no hay panel ni pantalla para cambiarlo (DECISIONS A35). Si un cliente lo
-necesita, Ferro te lo pide y lo cambias con el script, que lo hace en la BD y en Stripe a la vez y lo deja en la
-auditoría. Antes, confirma con el cliente (p. ej. Ferro por WhatsApp) que el correo nuevo es suyo.
+Ferro lo cambia desde la ficha del cliente, con su PIN y un código enviado al correo nuevo (DECISIONS A50). El script es
+para quien no tiene ficha (nunca ha pagado un mes) o no puede dar el código: lo cambia en la BD y en Stripe a la vez y
+lo deja en la auditoría (DECISIONS A35). Antes, confirma con el cliente (p. ej. Ferro por WhatsApp) que el correo nuevo es suyo.
 
 1. Revisa qué va a cambiar (no toca nada):
 
@@ -399,7 +399,7 @@ clientes que necesitan plan o no han enviado sus pruebas, o transferencias por c
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/daily
 ```
 
-## Panel de Ferro (Fases 9 a 14)
+## Panel de Ferro (Fases 9 a 15)
 
 `/panel` es solo para Ferro (DECISIONS B20, A43). Entra con su correo (`PANEL_LOGIN_EMAIL`), un código de un
 solo uso que le llega ahí y su PIN (`FERRO_APPROVAL_PIN_HASH`); la sesión dura 14 días en su dispositivo.
@@ -411,6 +411,9 @@ terminó o si termina en 3 días hábiles o menos (`PLAN_NOTICE_BUSINESS_DAYS`, 
 Al registrar una entrega también puede enviarle el plan al cliente en PDF (hasta 4 MB), con su PIN. El PDF no se
 guarda. Si el correo falla, la entrega queda registrada y la ficha ofrece "Intentar de nuevo"; con 5 PIN incorrectos
 seguidos se bloquean los envíos 15 minutos (DECISIONS A45).
+
+En la ficha también edita el nombre y el WhatsApp del cliente, y cambia su correo con el PIN y un código enviado al
+correo nuevo (DECISIONS A50). En local, ese código también aparece en la consola.
 
 Las pruebas iniciales se piden solas con el pago (cliente nuevo, cambio de programa o regreso tras un mes o más,
 DECISIONS A48) y el cliente queda en "Esperando pruebas" hasta que las envía. Las guías en PDF que se adjuntan van en
