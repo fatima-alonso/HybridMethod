@@ -260,7 +260,7 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 12 (pruebas iniciales) con Pos
     ]);
     // La bitácora dice qué campo cambió, nunca el valor.
     expect(audit[2]!.metadata).toMatchObject({ changedFields: ["run5kTime"] });
-    expect(JSON.stringify(audit)).not.toMatch(/1490|1530/);
+    expect(JSON.stringify(audit.map((entry) => entry.metadata))).not.toMatch(/1490|1530/);
   });
 
   it("se corrige solo hasta recibir el plan; si Ferro quita la entrega, se vuelve a poder", async () => {

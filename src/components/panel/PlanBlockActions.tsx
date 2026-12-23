@@ -88,6 +88,7 @@ export function RegisterDelivery({
   latestBlockId,
   planNotSent,
   highlighted,
+  early = false,
   testResults,
   ...context
 }: FormContext & {
@@ -98,6 +99,8 @@ export function RegisterDelivery({
   planNotSent: boolean;
   /** Botón principal si el cliente necesita plan. */
   highlighted: boolean;
+  /** Su plan actual sigue en curso: solo un enlace discreto para adelantar el siguiente. */
+  early?: boolean;
   /** Últimas pruebas iniciales del cliente, para tenerlas a la vista al registrar (Fase 12). */
   testResults?: ReactNode;
 }) {
@@ -172,9 +175,11 @@ export function RegisterDelivery({
           setSaved(null);
           setOpen(true);
         }}
-        className={`w-full sm:w-auto ${highlighted ? buttonPrimary : buttonSecondary}`}
+        className={
+          early ? linkButton : `w-full sm:w-auto ${highlighted ? buttonPrimary : buttonSecondary}`
+        }
       >
-        {PANEL_DELIVERY.open}
+        {early ? PANEL_DELIVERY.openEarly : PANEL_DELIVERY.open}
       </button>
     </div>
   );

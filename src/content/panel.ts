@@ -180,6 +180,8 @@ export const PANEL_CUSTOMER = {
 
 export const PANEL_DELIVERY = {
   open: "Registrar entrega",
+  /** Con un plan en curso: el siguiente empieza cuando termina ese. */
+  openEarly: "Adelantar siguiente plan",
   confirm: "Guardar entrega",
   correct: "Corregir entrega",
   confirmCorrection: "Guardar corrección",
