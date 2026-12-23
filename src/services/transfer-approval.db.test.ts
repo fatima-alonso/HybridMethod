@@ -4,11 +4,11 @@ import { hashApprovalPin } from "@/lib/approval-pin";
 import { ApprovalPinNotConfiguredError } from "@/lib/approval-pin";
 import { hashToken } from "@/lib/crypto";
 import { createTestPrisma, testDatabaseUrl, truncateAll } from "@/test/db";
+import { createTransferLink } from "@/test/transfer-link";
 
 import {
   ContractNotPendingError,
   InvalidApprovalPinError,
-  NotFoundError,
   TransferLinkUnavailableError,
 } from "./errors";
 import { syncProgramCatalog } from "./program.service";
@@ -26,8 +26,7 @@ vi.mock("./email.service", async (importOriginal) => ({
 }));
 
 const { requestTransfer } = await import("./transfer.service");
-const { confirmTransfer, getTransferApprovalView, regenerateTransferLink } =
-  await import("./transfer-approval.service");
+const { confirmTransfer, getTransferApprovalView } = await import("./transfer-approval.service");
 
 const PIN = "482917";
 const WRONG_PIN = "111222";
@@ -58,11 +57,6 @@ describe.skipIf(!testDatabaseUrl)(
     });
     afterAll(() => prisma.$disconnect());
 
-    const lastToken = (): string => {
-      const call = sendTransferPendingEmail.mock.calls.at(-1)?.[0] as { confirmUrl: string };
-      return call.confirmUrl.split("/").at(-1) ?? "";
-    };
-
     async function pendingTransfer(email = "ana@example.com") {
       const result = await requestTransfer(
         {
@@ -75,7 +69,8 @@ describe.skipIf(!testDatabaseUrl)(
         prisma,
         createdAt,
       );
-      return { ...result, token: lastToken() };
+      const token = await createTransferLink(result.contract.id, prisma, createdAt);
+      return { ...result, token };
     }
 
     const confirm = (token: string, pin: string, at: Date = now) =>
@@ -122,13 +117,13 @@ describe.skipIf(!testDatabaseUrl)(
         });
       });
 
-      it("con un enlace vencido solo muestra la referencia y ofrece regenerarlo", async () => {
+      it("con un enlace vencido solo muestra la referencia y que sigue sin pagar", async () => {
         const { token, contract } = await pendingTransfer();
         const later = new Date(createdAt.getTime() + 8 * 24 * 3600_000);
         expect(await getTransferApprovalView(token, prisma, later)).toEqual({
           state: "expired",
           reference: contract.reference,
-          canRegenerate: true,
+          unpaid: true,
         });
       });
     });
@@ -245,7 +240,7 @@ describe.skipIf(!testDatabaseUrl)(
         ).toBe("pending_payment");
         expect(await getTransferApprovalView(token, prisma, now)).toMatchObject({
           state: "invalidated",
-          canRegenerate: true,
+          unpaid: true,
         });
       });
 
@@ -336,9 +331,7 @@ describe.skipIf(!testDatabaseUrl)(
         const { token, contract } = await pendingTransfer();
         const result = await confirm(token, PIN);
 
-        const period = await prisma.servicePeriod.findFirstOrThrow({
-          include: { deliveryLinks: true },
-        });
+        const period = await prisma.servicePeriod.findFirstOrThrow();
         expect(period).toMatchObject({
           contractId: contract.id,
           paymentId: result.payment.id,
@@ -348,7 +341,6 @@ describe.skipIf(!testDatabaseUrl)(
           startDate: now,
           endDate: new Date("2026-12-25T16:30:00Z"),
         });
-        expect(period.deliveryLinks).toHaveLength(0);
         const email = sendPaymentReceivedEmail.mock.calls[0]?.[0] as {
           deliveryUrl: string;
           prepaid: unknown;
@@ -370,7 +362,7 @@ describe.skipIf(!testDatabaseUrl)(
 
       it("un pendiente con 7 días sin actividad (aún no vencido en la BD) también cuenta como tardío", async () => {
         const { token } = await pendingTransfer();
-        // Regenera el enlace a los 8 días: el contrato sigue en pending_payment en la BD.
+        // Un enlace que vence después: el contrato sigue en pending_payment en la BD.
         const at = new Date(createdAt.getTime() + 8 * day);
         await prisma.transferApproval.updateMany({
           data: { expiresAt: new Date(at.getTime() + day) },
@@ -396,18 +388,19 @@ describe.skipIf(!testDatabaseUrl)(
           dec2,
         );
         expect(second.outcome).toBe("created");
-        const paidSecond = await confirm(lastToken(), PIN, dec2);
+        const paidSecond = await confirm(
+          await createTransferLink(second.contract.id, prisma, dec2),
+          PIN,
+          dec2,
+        );
         expect(paidSecond.contract.status).toBe("active");
 
         const dec3 = new Date("2026-12-03T16:00:00Z");
-        await regenerateTransferLink(
-          { reference: late.contract.reference, pin: PIN },
-          context,
-          prisma,
+        const result = await confirm(
+          await createTransferLink(late.contract.id, prisma, dec3),
+          PIN,
           dec3,
-          pinHash,
         );
-        const result = await confirm(lastToken(), PIN, dec3);
         expect(result.paidAfterExpiry).toBe(true);
         expect(result.contract).toMatchObject({
           status: "scheduled",
@@ -419,88 +412,6 @@ describe.skipIf(!testDatabaseUrl)(
         expect(email.prepaid).toEqual({
           from: "2 de enero de 2027",
           to: "2 de febrero de 2027",
-        });
-      });
-    });
-
-    describe("regeneración del enlace", () => {
-      const regenerate = (reference: string, pin: string, at: Date = now) =>
-        regenerateTransferLink({ reference, pin }, context, prisma, at, pinHash);
-
-      it("invalida el enlace anterior y envía uno nuevo solo a Ferro", async () => {
-        const { token: oldToken, contract } = await pendingTransfer();
-        const later = new Date(createdAt.getTime() + 8 * 24 * 3600_000);
-
-        const result = await regenerate(contract.reference, PIN, later);
-        expect(result).toMatchObject({ reference: contract.reference, emailed: true });
-        expect(JSON.stringify(result)).not.toMatch(/[A-Za-z0-9_-]{43}/);
-        const newToken = lastToken();
-        expect(newToken).not.toBe(oldToken);
-
-        expect(await getTransferApprovalView(oldToken, prisma, later)).toMatchObject({
-          state: "invalidated",
-        });
-        expect(await getTransferApprovalView(newToken, prisma, later)).toMatchObject({
-          state: "valid",
-        });
-        expect(
-          await prisma.auditLog.count({ where: { action: "transfer.link_regenerated" } }),
-        ).toBe(1);
-
-        await confirm(newToken, PIN, later);
-        expect(
-          (await prisma.contract.findUniqueOrThrow({ where: { id: contract.id } })).status,
-        ).toBe("active");
-      });
-
-      it("con un PIN incorrecto responde igual exista o no la referencia", async () => {
-        const { contract } = await pendingTransfer();
-        const errors = await Promise.all(
-          [contract.reference, "HM-2026-999999"].map((reference) =>
-            regenerate(reference, WRONG_PIN).catch((error: unknown) => error),
-          ),
-        );
-        for (const error of errors) {
-          expect(error).toBeInstanceOf(InvalidApprovalPinError);
-          expect((error as InvalidApprovalPinError).remainingAttempts).toBeNull();
-        }
-        expect(sendTransferPendingEmail).toHaveBeenCalledTimes(1);
-        expect(await prisma.auditLog.count({ where: { action: "transfer.pin_failed" } })).toBe(2);
-      });
-
-      it("regenera el enlace de un contrato vencido para un pago tardío", async () => {
-        const { contract } = await pendingTransfer();
-        await prisma.contract.update({ where: { id: contract.id }, data: { status: "expired" } });
-        await expect(regenerate(contract.reference, PIN)).resolves.toMatchObject({ emailed: true });
-        await confirm(lastToken(), PIN);
-        expect(
-          (await prisma.contract.findUniqueOrThrow({ where: { id: contract.id } })).status,
-        ).toBe("active");
-      });
-
-      it("regenerar el enlace de un pendiente cuenta como actividad", async () => {
-        const { contract } = await pendingTransfer();
-        await regenerate(contract.reference, PIN);
-        expect(
-          (await prisma.contract.findUniqueOrThrow({ where: { id: contract.id } })).lastActivityAt,
-        ).toEqual(now);
-      });
-
-      it("no regenera un contrato inexistente ni uno que ya no está pendiente", async () => {
-        const { token, contract } = await pendingTransfer();
-        await expect(regenerate("HM-2026-999999", PIN)).rejects.toBeInstanceOf(NotFoundError);
-        await confirm(token, PIN);
-        await expect(regenerate(contract.reference, PIN)).rejects.toBeInstanceOf(
-          ContractNotPendingError,
-        );
-      });
-
-      it("si el correo falla, lo informa (el enlace solo viaja por correo)", async () => {
-        const { contract } = await pendingTransfer();
-        sendTransferPendingEmail.mockRejectedValue(new Error("resend caído"));
-        vi.spyOn(console, "error").mockImplementation(() => {});
-        await expect(regenerate(contract.reference, PIN)).resolves.toMatchObject({
-          emailed: false,
         });
       });
     });

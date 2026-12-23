@@ -3,6 +3,7 @@ import { getResendClient, RESEND_DEV_FROM } from "@/lib/resend";
 import type { TestGuide } from "@/lib/test-guides";
 
 import {
+  dailySummaryEmail,
   extraPaymentAlertEmail,
   initialTestsEmail,
   paymentFailedAlertEmail,
@@ -25,6 +26,7 @@ import {
   transferPendingEmail,
   verificationCodeEmail,
   welcomeEmail,
+  type DailySummaryEmailInput,
   type EmailContent,
   type ExtraPaymentAlertEmailInput,
   type InitialTestsEmailInput,
@@ -131,6 +133,11 @@ export function sendPanelLoginCodeEmail(input: {
 /** Transfer Pending (Ferro), con el enlace privado de confirmación (RF-09, RF-13). */
 export function sendTransferPendingEmail(input: TransferPendingEmailInput): Promise<EmailResult> {
   return sendEmail({ to: ferroEmail(), ...transferPendingEmail(input) });
+}
+
+/** Daily Summary (Ferro): lo pendiente del día (Fase 14, DECISIONS B20 d, A49). */
+export function sendDailySummaryEmail(input: DailySummaryEmailInput): Promise<EmailResult> {
+  return sendEmail({ to: ferroEmail(), ...dailySummaryEmail(input) });
 }
 
 /** Transfer Confirmed (cliente): Ferro confirmó la transferencia (RF-12). */

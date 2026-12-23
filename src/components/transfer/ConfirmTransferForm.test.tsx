@@ -31,7 +31,7 @@ const confirmButton = () => screen.getByRole("button", { name: "Sí, confirmar p
 
 describe("ConfirmTransferForm (RF-11)", () => {
   it("«No, regresar» no envía nada al servidor", () => {
-    render(<ConfirmTransferForm token={TOKEN} reference={REFERENCE} />);
+    render(<ConfirmTransferForm token={TOKEN} />);
     fireEvent.change(pinInput(), { target: { value: "482917" } });
     fireEvent.click(screen.getByRole("button", { name: "No, regresar" }));
     expect(fetchMock).not.toHaveBeenCalled();
@@ -39,7 +39,7 @@ describe("ConfirmTransferForm (RF-11)", () => {
   });
 
   it("no envía la confirmación sin un PIN válido", () => {
-    render(<ConfirmTransferForm token={TOKEN} reference={REFERENCE} />);
+    render(<ConfirmTransferForm token={TOKEN} />);
     fireEvent.click(confirmButton());
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toContain("Escribe tu PIN.");
@@ -53,7 +53,7 @@ describe("ConfirmTransferForm (RF-11)", () => {
       serviceStartDate: "2026-11-24T16:30:00.000Z",
       serviceEndDate: "2026-12-24T16:30:00.000Z",
     });
-    render(<ConfirmTransferForm token={TOKEN} reference={REFERENCE} />);
+    render(<ConfirmTransferForm token={TOKEN} />);
     fireEvent.change(pinInput(), { target: { value: "482917" } });
     fireEvent.click(confirmButton());
 
@@ -72,7 +72,7 @@ describe("ConfirmTransferForm (RF-11)", () => {
       serviceStartDate: "2026-12-25T00:33:00.000Z",
       serviceEndDate: "2027-01-25T00:33:00.000Z",
     });
-    render(<ConfirmTransferForm token={TOKEN} reference="HM-2026-000010" />);
+    render(<ConfirmTransferForm token={TOKEN} />);
     fireEvent.change(pinInput(), { target: { value: "482917" } });
     fireEvent.click(confirmButton());
     expect(
@@ -89,7 +89,7 @@ describe("ConfirmTransferForm (RF-11)", () => {
       message: "PIN incorrecto. Te quedan 4 intentos con este enlace.",
       remainingAttempts: 4,
     });
-    render(<ConfirmTransferForm token={TOKEN} reference={REFERENCE} />);
+    render(<ConfirmTransferForm token={TOKEN} />);
     fireEvent.change(pinInput(), { target: { value: "111222" } });
     fireEvent.click(confirmButton());
     await waitFor(() =>
@@ -98,30 +98,19 @@ describe("ConfirmTransferForm (RF-11)", () => {
     expect((pinInput() as HTMLInputElement).value).toBe("");
   });
 
-  it("si el enlace se invalida, ofrece regenerarlo con la referencia", async () => {
+  it("si el enlace se invalida, lleva a las transferencias del panel", async () => {
     respond(410, {
       success: false,
       error: "link_unavailable",
       reason: "invalidated",
       message: "Hubo 5 intentos fallidos y este enlace se desactivó.",
     });
-    render(<ConfirmTransferForm token={TOKEN} reference={REFERENCE} />);
+    render(<ConfirmTransferForm token={TOKEN} />);
     fireEvent.change(pinInput(), { target: { value: "111222" } });
     fireEvent.click(confirmButton());
 
-    expect(await screen.findByText("Generar un enlace nuevo")).toBeTruthy();
-    expect(screen.getByText(REFERENCE)).toBeTruthy();
-
-    respond(200, {
-      success: true,
-      reference: REFERENCE,
-      message: "Listo. Te enviamos un enlace nuevo.",
-    });
-    fireEvent.change(screen.getByLabelText("PIN de aprobación"), { target: { value: "482917" } });
-    fireEvent.click(screen.getByRole("button", { name: "Generar enlace nuevo" }));
-    expect(await screen.findByText(/Te enviamos un enlace nuevo/)).toBeTruthy();
-    const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit];
-    expect(url).toBe("/api/transfers/regenerate");
-    expect(JSON.parse(String(init.body))).toEqual({ reference: REFERENCE, pin: "482917" });
+    const link = await screen.findByRole("link", { name: "Ver transferencias en el panel" });
+    expect(link.getAttribute("href")).toBe("/panel/transferencias");
+    expect(screen.getByRole("alert").textContent).toContain("se desactivó");
   });
 });

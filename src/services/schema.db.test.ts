@@ -194,7 +194,7 @@ describe.skipIf(!testDatabaseUrl)("esquema y seed con PostgreSQL (SDD §5, RNF-0
   it("guarda entradas de auditoría", async () => {
     const entry = await recordAudit(
       {
-        action: "transfer.link_regenerated",
+        action: "transfer.requested",
         actor: "ferro",
         entityType: "Contract",
         entityId: "c1",

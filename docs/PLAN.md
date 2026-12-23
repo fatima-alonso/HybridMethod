@@ -1,6 +1,6 @@
 # Plan de desarrollo — THE HYBRID METHOD (MVP)
 
-Basado en SRS v1.14 y SDD v1.24 (ya incluyen las decisiones A1–A12, A14–A37 y A42–A44). Una fase por sesión de Claude Code → un PR por fase.
+Basado en SRS v1.19 y SDD v1.29 (ya incluyen las decisiones A1–A12, A14–A37 y A42–A49). Una fase por sesión de Claude Code → un PR por fase.
 Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respondió B1–B12 (DECISIONS A17–A22).
@@ -471,7 +471,7 @@ Se conecta el formulario con el resto del flujo.
   pruebas, si se pidieron (DECISIONS B24). **Falta antes de publicar:** probar en staging con la checklist de
   `docs/LANZAMIENTO.md` §7.
 
-## Fase 14 — Resumen diario y transferencias en el panel ⬜ (RF-12, RF-22, RF-23)
+## Fase 14 — Resumen diario y transferencias en el panel ✅ (RF-11, RF-12, RF-13, RF-20, RF-23, RF-28, RN-04)
 Menos correos: el panel concentra lo pendiente.
 - **Resumen diario:** lunes a viernes a las 8:05 (Ciudad de México), sin festivos, solo si hay pendientes; un registro por
   día evita duplicados. Corto: cuántos clientes necesitan plan, cuántos esperan pruebas y cuántas transferencias hay por
@@ -485,8 +485,15 @@ Menos correos: el panel concentra lo pendiente.
   los usan (DECISIONS A46).
 - **Pruebas:** quién cuenta en el resumen, días sin pendientes, festivos, que no se duplique y la confirmación con PIN
   desde el panel.
+- **Hecho (2026-12-23, DECISIONS A49):** todo lo anterior. Transferencias tiene también Vencidas (para un pago tardío) y
+  Confirmadas. Se quitó regenerar el enlace; los de correos anteriores funcionan hasta que vencen. Variable nueva:
+  `PLAN_NOTICE_BUSINESS_DAYS`; `TRANSFER_LINK_TTL_DAYS` ya no se usa. La migración `20261224120000_daily_summary` agrega una
+  tabla y borra la de los botones de entrega. **Falta antes de publicar:** probar en staging con la checklist de
+  `docs/LANZAMIENTO.md` §7, y publicar 7 días o más después de publicar el cambio de DECISIONS A46.
 
 ## Para después (sin fase)
+- Retirar `/transfer/confirm/[token]`, `POST /api/transfers/confirm` y TransferApproval, 7 días o más después de publicar la
+  Fase 14: sus enlaces ya no se crean (DECISIONS A49).
 - Números del negocio en el panel (ingresos por mes, cupones usados, renovaciones y cancelaciones programadas).
 - Promoción de varios meses en un solo pago (DECISIONS B16).
 - Script de borrado de datos de un cliente (DECISIONS B19).

@@ -4,8 +4,7 @@ import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 
 import { Container } from "@/components/shared/Container";
-import { ConfirmTransferForm } from "@/components/transfer/ConfirmTransferForm";
-import { RegenerateLinkForm } from "@/components/transfer/RegenerateLinkForm";
+import { ConfirmTransferForm, PanelTransfersLink } from "@/components/transfer/ConfirmTransferForm";
 import { CONFIRM_PAGE, LINK_PROBLEM_MESSAGES } from "@/content/transfer-approval";
 import {
   getTransferApprovalView,
@@ -16,7 +15,8 @@ import { formatBusinessDate, formatBusinessDateTime } from "@/utils/format";
 
 /**
  * `GET /transfer/confirm/[token]` (RF-11, SDD §7.6). Página privada de Ferro, de solo lectura:
- * abrirla no cambia el token ni el contrato. Confirmar requiere el PIN y un POST explícito.
+ * abrirla no cambia el token ni el contrato. Confirmar requiere el PIN y un POST explícito. Solo la
+ * abren los correos anteriores a la Fase 14: los nuevos llevan al panel (DECISIONS A49).
  *
  * `noindex` y `no-referrer` aquí y en los encabezados de `next.config.ts`.
  */
@@ -64,7 +64,7 @@ async function TransferApproval({ params }: { params: Promise<{ token: string }>
             {CONFIRM_PAGE.expiresAt(formatBusinessDateTime(view.expiresAt))}{" "}
             {CONFIRM_PAGE.remainingAttempts(view.remainingAttempts)}
           </p>
-          <ConfirmTransferForm token={token} reference={view.details.reference} />
+          <ConfirmTransferForm token={token} />
         </Section>
       );
     case "used":
@@ -92,11 +92,9 @@ async function TransferApproval({ params }: { params: Promise<{ token: string }>
       return (
         <Section title={CONFIRM_PAGE.invalidTitle}>
           <p className="text-bone/85">
-            {view.canRegenerate
-              ? LINK_PROBLEM_MESSAGES[view.state]
-              : CONFIRM_PAGE.regenerateNotAllowed}
+            {view.unpaid ? LINK_PROBLEM_MESSAGES[view.state] : CONFIRM_PAGE.alreadyPaid}
           </p>
-          {view.canRegenerate ? <RegenerateLinkForm reference={view.reference} /> : <HomeLink />}
+          {view.unpaid ? <PanelTransfersLink /> : <HomeLink />}
         </Section>
       );
     case "contract_not_pending":
@@ -112,7 +110,7 @@ async function TransferApproval({ params }: { params: Promise<{ token: string }>
       return (
         <Section title={CONFIRM_PAGE.invalidTitle}>
           <p className="text-bone/85">{LINK_PROBLEM_MESSAGES.not_found}</p>
-          <RegenerateLinkForm />
+          <PanelTransfersLink />
         </Section>
       );
   }

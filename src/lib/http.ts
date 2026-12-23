@@ -32,6 +32,7 @@ export type ApiErrorCode =
   | "active_period"
   | "invalid_date"
   | "stale_block"
+  | "stale_transfer"
   | "missing_duration"
   | "invalid_file"
   | "file_too_large"

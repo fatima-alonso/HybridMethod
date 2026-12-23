@@ -277,11 +277,8 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 6 (suscripciones) con PostgreS
         subscriptionId: subscription.id,
       });
       expect(payment.amount.toFixed(2)).toBe("1080.00");
-      const period = await prisma.servicePeriod.findFirstOrThrow({
-        include: { deliveryLinks: true },
-      });
+      const period = await prisma.servicePeriod.findFirstOrThrow({});
       expect(period).toMatchObject({ sequence: 1, paymentId: payment.id });
-      expect(period.deliveryLinks).toHaveLength(0);
 
       expect(kinds()).toEqual(["purchase_confirmation", "welcome", "payment_received"]);
       expect(sent[0]!.input).toMatchObject({
@@ -368,13 +365,12 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 6 (suscripciones) con PostgreS
         expect(updated.serviceEndDate?.getTime()).toBe(invoice.periodEnd * 1000);
         const period = await prisma.servicePeriod.findFirstOrThrow({
           where: { contractId: contract.id, sequence: month },
-          include: { deliveryLinks: true, payment: true },
+          include: { payment: true },
         });
         expect(period.payment).toMatchObject({
           stripeInvoiceId: invoice.id,
           status: "succeeded",
         });
-        expect(period.deliveryLinks).toHaveLength(0);
       }
 
       expect(await prisma.payment.count({ where: { status: "succeeded" } })).toBe(3);

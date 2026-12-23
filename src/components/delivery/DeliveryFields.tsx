@@ -10,6 +10,7 @@ import {
   MAX_PLAN_WEEKS,
   MIN_PLAN_WEEKS,
   planBlockDates,
+  planNoticeDate,
 } from "@/utils/plan-block";
 
 import type { DeliveryFieldsState } from "./useDeliveryFields";
@@ -18,13 +19,15 @@ type Props = {
   fields: DeliveryFieldsState;
   /** Fin del bloque anterior, o `null`. */
   previousEndsOn: DateString | null;
+  /** Días hábiles antes del fin del plan en que vuelve a "Pendientes de plan". */
+  noticeDays: number;
 };
 
 /**
  * Fecha de entrega, duración (3, 4, 5, 6 u "Otra") y los días que cubriría el plan, calculados al
- * momento (Fase 10, DECISIONS A44). Lo usan la página del botón del correo y el panel.
+ * momento (Fase 10, DECISIONS A44).
  */
-export function DeliveryFields({ fields, previousEndsOn }: Props) {
+export function DeliveryFields({ fields, previousEndsOn, noticeDays }: Props) {
   const id = useId();
   return (
     <div className="space-y-5">
@@ -97,6 +100,7 @@ export function DeliveryFields({ fields, previousEndsOn }: Props) {
         {fields.values ? (
           <DeliveryPreview
             {...planBlockDates(fields.values.deliveredOn, fields.values.weeks, previousEndsOn)}
+            noticeDays={noticeDays}
             afterPrevious={Boolean(previousEndsOn && previousEndsOn >= fields.values.deliveredOn)}
           />
         ) : null}
@@ -116,12 +120,12 @@ function FieldError({ id, message }: { id: string; message: string | null }) {
 function DeliveryPreview({
   startsOn,
   endsOn,
-  noticeOn,
+  noticeDays,
   afterPrevious,
 }: {
-  startsOn: string;
-  endsOn: string;
-  noticeOn: string;
+  startsOn: DateString;
+  endsOn: DateString;
+  noticeDays: number;
   afterPrevious: boolean;
 }) {
   return (
@@ -133,7 +137,7 @@ function DeliveryPreview({
         <p className="text-sm text-bone/75">{DELIVERY_FIELDS.previewAfterPrevious}</p>
       ) : null}
       <p className="text-sm text-bone/75">
-        {DELIVERY_FIELDS.previewNotice(formatDateString(noticeOn))}
+        {DELIVERY_FIELDS.previewNotice(formatDateString(planNoticeDate(endsOn, noticeDays)))}
       </p>
     </div>
   );

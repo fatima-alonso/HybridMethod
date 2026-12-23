@@ -23,7 +23,7 @@ const validProductionEnv = {
   APP_URL: "https://thehybridmethod.example/",
   FERRO_APPROVAL_PIN_HASH: "$2b$12$" + "a".repeat(53),
   OTP_SESSION_SECRET: "x".repeat(32),
-  TRANSFER_LINK_TTL_DAYS: "7",
+  PLAN_NOTICE_BUSINESS_DAYS: "3",
   CRON_SECRET: "c".repeat(32),
 };
 
@@ -44,7 +44,7 @@ describe("parseConfig en desarrollo", () => {
     expect(config.environment).toBe("development");
     expect(config.isProduction).toBe(false);
     expect(config.APP_URL).toBe("http://localhost:3000");
-    expect(config.TRANSFER_LINK_TTL_DAYS).toBe(7);
+    expect(config.PLAN_NOTICE_BUSINESS_DAYS).toBe(3);
     expect(config.PENDING_CONTRACT_TTL_DAYS).toBe(7);
     expect(config.PANEL_LOGIN_EMAIL).toBeUndefined();
     expect(config.CRON_SECRET).toBeUndefined();
@@ -67,12 +67,12 @@ describe("parseConfig en desarrollo", () => {
       NODE_ENV: "development",
       RESEND_API_KEY: "",
       APP_URL: "",
-      TRANSFER_LINK_TTL_DAYS: "",
+      PLAN_NOTICE_BUSINESS_DAYS: "",
     });
 
     expect(config.RESEND_API_KEY).toBeUndefined();
     expect(config.APP_URL).toBe("http://localhost:3000");
-    expect(config.TRANSFER_LINK_TTL_DAYS).toBe(7);
+    expect(config.PLAN_NOTICE_BUSINESS_DAYS).toBe(3);
   });
 
   it("trata un NODE_ENV desconocido o ausente como desarrollo", () => {
@@ -104,7 +104,7 @@ describe("parseConfig en producción", () => {
 
     expect(config.isProduction).toBe(true);
     expect(config.APP_URL).toBe("https://thehybridmethod.example");
-    expect(config.TRANSFER_LINK_TTL_DAYS).toBe(7);
+    expect(config.PLAN_NOTICE_BUSINESS_DAYS).toBe(3);
   });
 
   it("acepta una clave restringida de Stripe (rk_live_…, DECISIONS A37)", () => {
@@ -112,18 +112,19 @@ describe("parseConfig en producción", () => {
     expect(config.STRIPE_SECRET_KEY).toBe("rk_live_123");
   });
 
-  it("aplica TRANSFER_LINK_TTL_DAYS=7 por defecto y respeta un valor configurado", () => {
-    const { TRANSFER_LINK_TTL_DAYS: _omit, ...withoutTtl } = validProductionEnv;
-    expect(parseConfig(withoutTtl).TRANSFER_LINK_TTL_DAYS).toBe(7);
+  it("aplica PLAN_NOTICE_BUSINESS_DAYS=3 por defecto y respeta un valor configurado", () => {
+    const { PLAN_NOTICE_BUSINESS_DAYS: _omit, ...withoutNotice } = validProductionEnv;
+    expect(parseConfig(withoutNotice).PLAN_NOTICE_BUSINESS_DAYS).toBe(3);
     expect(
-      parseConfig({ ...validProductionEnv, TRANSFER_LINK_TTL_DAYS: "3" }).TRANSFER_LINK_TTL_DAYS,
-    ).toBe(3);
+      parseConfig({ ...validProductionEnv, PLAN_NOTICE_BUSINESS_DAYS: "5" })
+        .PLAN_NOTICE_BUSINESS_DAYS,
+    ).toBe(5);
   });
 
   it("exige todas las variables obligatorias", () => {
     const issues = issuesOf(() => parseConfig({ NODE_ENV: "production" }));
     const required = Object.keys(validProductionEnv).filter(
-      (key) => key !== "NODE_ENV" && key !== "TRANSFER_LINK_TTL_DAYS",
+      (key) => key !== "NODE_ENV" && key !== "PLAN_NOTICE_BUSINESS_DAYS",
     );
 
     expect(issues).toHaveLength(required.length);
@@ -163,8 +164,8 @@ describe("parseConfig en producción", () => {
     ["FERRO_NOTIFICATION_EMAIL", "no-es-un-correo"],
     ["APP_URL", "ftp://example.com"],
     ["FERRO_APPROVAL_PIN_HASH", "123456"],
-    ["TRANSFER_LINK_TTL_DAYS", "0"],
-    ["TRANSFER_LINK_TTL_DAYS", "siete"],
+    ["PLAN_NOTICE_BUSINESS_DAYS", "0"],
+    ["PLAN_NOTICE_BUSINESS_DAYS", "tres"],
   ])("rechaza %s con un formato inválido", (key, value) => {
     const issues = issuesOf(() => parseConfig({ ...validProductionEnv, [key]: value }));
     expect(issues).toHaveLength(1);

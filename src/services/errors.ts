@@ -54,7 +54,7 @@ export type TransferLinkProblem = "not_found" | "expired" | "used" | "invalidate
 export class TransferLinkUnavailableError extends ServiceError {
   constructor(
     public readonly reason: TransferLinkProblem,
-    /** Referencia del contrato, si el token existe (para ofrecer regenerar el enlace). */
+    /** Referencia del contrato, si el token existe. */
     public readonly reference: string | null = null,
   ) {
     super(`El enlace de aprobación no se puede usar (${reason}).`, "transfer_link_unavailable");
@@ -63,8 +63,8 @@ export class TransferLinkUnavailableError extends ServiceError {
 
 export class InvalidApprovalPinError extends ServiceError {
   constructor(
-    /** Intentos que le quedan al enlace; `null` si la operación no va ligada a un enlace. */
-    public readonly remainingAttempts: number | null,
+    /** Intentos que quedan antes de desactivar el enlace o bloquear la acción. */
+    public readonly remainingAttempts: number,
   ) {
     super("PIN de aprobación incorrecto.", "invalid_pin");
   }
@@ -79,6 +79,16 @@ export class ContractNotPendingError extends ServiceError {
       `El contrato ${reference} ya no está pendiente de pago (${status}).`,
       "contract_not_pending",
     );
+  }
+}
+
+/**
+ * La transferencia que Ferro quiso confirmar ya no es la que veía: el cliente cambió de programa o de
+ * forma de pago. Hay que volver a cargar la lista (DECISIONS A49).
+ */
+export class StaleTransferError extends ServiceError {
+  constructor(public readonly reference: string) {
+    super(`La transferencia ${reference} cambió desde que se mostró.`, "stale_transfer");
   }
 }
 
@@ -183,12 +193,6 @@ export class PortalUnavailableError extends ServiceError {
 
 // ─── Entrega del plan (DECISIONS A19) ───────────────────────────────────────
 
-export class DeliveryLinkUnavailableError extends ServiceError {
-  constructor(public readonly reason: "not_found" | "expired") {
-    super(`El botón de entrega no se puede usar (${reason}).`, "delivery_link_unavailable");
-  }
-}
-
 export class InvalidDeliveryDateError extends ServiceError {
   constructor(public readonly reason: "future" | "before_payment" | "before_previous") {
     super(`Fecha de entrega inválida (${reason}).`, "invalid_delivery_date");
@@ -207,10 +211,10 @@ export class StalePlanBlockError extends ServiceError {
 
 // ─── Envío del plan en PDF (Fase 11, DECISIONS A45) ─────────────────────────
 
-/** Demasiados PIN incorrectos: los envíos se bloquean un rato; el resto del panel sigue. */
-export class PlanPinLockedError extends ServiceError {
+/** Demasiados PIN incorrectos: esa acción se bloquea un rato; el resto del panel sigue (A45, A49). */
+export class PanelPinLockedError extends ServiceError {
   constructor(public readonly retryAfterSeconds: number) {
-    super("Los envíos de planes están bloqueados por PIN incorrectos.", "pin_locked");
+    super("La acción está bloqueada por PIN incorrectos.", "pin_locked");
   }
 }
 

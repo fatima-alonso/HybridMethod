@@ -38,7 +38,12 @@ function postPlan(url: string, body: unknown, { file, message, pin }: PlanEmailV
   return post<DeliveryResponse>(url, { headers: { "X-HM-Panel": "1" }, body: form });
 }
 
-type FormContext = { range: DeliveryRange; previousEndsOn: DateString | null };
+type FormContext = {
+  range: DeliveryRange;
+  previousEndsOn: DateString | null;
+  /** Días hábiles antes del fin del plan en que vuelve a "Pendientes de plan". */
+  noticeDays: number;
+};
 
 /** POST a `/api/panel/deliveries…`, con sus estados. Sin sesión, lleva a Entrar. */
 function useDeliveryRequest() {
@@ -336,6 +341,7 @@ export function LatestBlockActions({
 function DeliveryEditor({
   range,
   previousEndsOn,
+  noticeDays,
   initial,
   submitLabel,
   request,
@@ -362,7 +368,7 @@ function DeliveryEditor({
       }}
       className="space-y-4"
     >
-      <DeliveryFields fields={fields} previousEndsOn={previousEndsOn} />
+      <DeliveryFields fields={fields} previousEndsOn={previousEndsOn} noticeDays={noticeDays} />
       {children}
       <FormFooter
         request={request}
