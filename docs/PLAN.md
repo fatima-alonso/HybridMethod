@@ -453,7 +453,7 @@ El cliente registra sus resultados en la página; Ferro los ve en el panel y rec
   información deportiva no se guarda en el sitio, y falta el borrado a los 12 meses. En staging sí se prueba
   (checklist en `docs/LANZAMIENTO.md` §7).
 
-## Fase 13 — Cuándo se piden las pruebas, recordatorio y lista de espera ⬜
+## Fase 13 — Cuándo se piden las pruebas, recordatorio y lista de espera ✅ (RF-14, RF-25, RF-27, RN-06)
 Se conecta el formulario con el resto del flujo.
 - **Cuándo se piden:** cliente nuevo, cambio de programa (las del programa nuevo) y regreso después de un mes o más sin
   mes pagado. Quien paga mes con mes sin interrupción no las repite.
@@ -466,6 +466,10 @@ Se conecta el formulario con el resto del flujo.
 - **Privacidad:** el aviso de privacidad menciona los resultados de pruebas, su uso y su plazo (revisión legal
   recomendada).
 - **Pruebas:** cada caso en que se piden o no, el recordatorio único, los filtros con y sin pruebas, y el borrado.
+- **Hecho (2026-12-22, DECISIONS A48):** todo lo anterior. La migración `20261223120000_tests_requests` solo agrega columnas.
+  Las tres guías en PDF ya están en `assets/guias/`, y los 3 a 5 días hábiles de la entrega cuentan desde que llegan las
+  pruebas, si se pidieron (DECISIONS B24). **Falta antes de publicar:** probar en staging con la checklist de
+  `docs/LANZAMIENTO.md` §7.
 
 ## Fase 14 — Resumen diario y transferencias en el panel ⬜ (RF-12, RF-22, RF-23)
 Menos correos: el panel concentra lo pendiente.

@@ -18,6 +18,7 @@ import {
   PAYMENT_TYPE_LABELS,
   planStatusLabel,
   SUBSCRIPTION_STATUS_LABELS,
+  testsWaitingLabel,
 } from "@/content/panel";
 import { formatDateString } from "@/content/plan-delivery";
 import type { PanelTestResult } from "@/services/initial-tests.service";
@@ -28,6 +29,7 @@ import {
   type PanelPlanBlock,
 } from "@/services/panel-customers.service";
 import { formatBusinessDate, formatPrice } from "@/utils/format";
+import { testsOverdue } from "@/utils/panel-customer-list";
 import { buildWhatsAppLink } from "@/utils/whatsapp";
 
 import { requirePanelPageSession } from "../../../_lib/session";
@@ -223,9 +225,9 @@ function DeliveriesSection({ customer }: { customer: PanelCustomerDetail }) {
   );
 }
 
-/** Pruebas iniciales (Fase 12, RF-27): si se esperan, las enviadas y el botón para pedirlas. */
+/** Pruebas iniciales (Fases 12 y 13, RF-27): si se esperan, las enviadas y el botón para pedirlas. */
 function InitialTestsSection({ customer }: { customer: PanelCustomerDetail }) {
-  const { pending, open, results } = customer.tests;
+  const { pending, open, canEmail, results } = customer.tests;
   const [latest, ...earlier] = results;
   // Sin mes vigente no se pueden pedir: la sección solo aparece si hay algo que mostrar.
   if (!customer.active && !latest) return null;
@@ -235,6 +237,10 @@ function InitialTestsSection({ customer }: { customer: PanelCustomerDetail }) {
         <p className="border-l-4 border-volt pl-4">
           {PANEL_TESTS.pending(pending.programName, formatBusinessDate(pending.requestedAt))}
           {pending.hasProgress ? ` ${PANEL_TESTS.pendingWithProgress}` : null}
+          {pending.reminderSentAt
+            ? ` ${PANEL_TESTS.reminded(formatBusinessDate(pending.reminderSentAt))}`
+            : null}
+          {open ? null : ` ${PANEL_TESTS.pendingWithoutLink}`}
         </p>
       ) : null}
       {latest ? (
@@ -263,7 +269,15 @@ function InitialTestsSection({ customer }: { customer: PanelCustomerDetail }) {
       ) : pending ? null : (
         <p className="text-bone/75">{PANEL_TESTS.empty}</p>
       )}
-      {customer.active ? <RequestInitialTests customerId={customer.id} open={open} /> : null}
+      {customer.active ? (
+        <RequestInitialTests
+          customerId={customer.id}
+          customerEmail={customer.email}
+          open={open}
+          waiting={Boolean(pending)}
+          canEmail={canEmail}
+        />
+      ) : null}
     </Section>
   );
 }
@@ -300,6 +314,7 @@ function TestsForDelivery({ result }: { result: PanelTestResult }) {
 }
 
 function StatusBadges({ customer }: { customer: PanelCustomerDetail }) {
+  const waitingDays = customer.testsWaitingDays;
   const badges: Array<string | null> = [
     customer.active ? PANEL_CUSTOMER.status.active : PANEL_CUSTOMER.status.inactive,
     customer.pendingPlan ? PANEL_CUSTOMER.status.pendingPlan : null,
@@ -320,7 +335,18 @@ function StatusBadges({ customer }: { customer: PanelCustomerDetail }) {
             {badge}
           </li>
         ))}
-      {customer.plan ? (
+      {waitingDays !== null ? (
+        <li
+          className={
+            testsOverdue(waitingDays)
+              ? "self-center bg-volt px-3 py-1 font-semibold text-ink"
+              : "self-center px-1 text-bone/85"
+          }
+        >
+          {testsWaitingLabel(waitingDays)}
+        </li>
+      ) : null}
+      {customer.plan && !(waitingDays !== null && customer.plan.kind === "none") ? (
         <li className="self-center px-1 text-bone/85">{planStatusLabel(customer.plan)}</li>
       ) : null}
     </ul>

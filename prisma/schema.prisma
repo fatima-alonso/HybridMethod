@@ -284,6 +284,12 @@ model InitialTest {
   /// Primer envío. Las correcciones no lo cambian.
   submittedAt DateTime?
   correctedAt DateTime?
+  /// Día en que toca el único recordatorio (2 días naturales después del pago). Nulo si las pidió
+  /// Ferro a mano (Fase 13, DECISIONS A48).
+  reminderDueOn  DateTime?      @db.Date
+  reminderSentAt DateTime?
+  /// Ferro canceló el enlace: ya no se esperan, hasta que mande otro.
+  cancelledAt DateTime?
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
@@ -293,6 +299,7 @@ model InitialTest {
 
   @@index([customerId, createdAt])
   @@index([programId])
+  @@index([reminderDueOn])
   @@map("initial_tests")
 }
 

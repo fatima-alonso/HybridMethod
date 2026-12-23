@@ -61,6 +61,8 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Las guías de pruebas se leen del disco al mandar los correos (Fase 13, DECISIONS A48).
+  outputFileTracingIncludes: { "/api/**/*": ["./assets/guias/*.pdf"] },
   partialPrefetching: true,
   turbopack: {
     rules: {

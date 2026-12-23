@@ -26,7 +26,7 @@ export const LEGAL_CONTACT = {
   email: "ferro@hybrid-method.mx",
 } as const;
 
-/** El plan también se puede enviar en PDF por correo, a través de Resend (DECISIONS A45). */
+/** El plan también se puede enviar en PDF por correo, a través de Resend (DECISIONS A45). Pruebas iniciales: A48. */
 const UPDATED_AT = "22 de diciembre de 2026";
 
 export const PRIVACY_POLICY: LegalDocument = {
@@ -48,9 +48,10 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Correo electrónico.",
         "Número de WhatsApp.",
         "El programa que contratas, la modalidad de pago y el historial de tus pagos y periodos de servicio.",
+        "Los resultados de tus pruebas iniciales, según tu programa: tiempos, fecha de tu marca de 5 km y cargas, y el comentario que quieras agregar.",
       ],
       paragraphs: [
-        "No guardamos los datos de tu tarjeta: los procesa directamente Stripe. La información deportiva (objetivos, experiencia, lesiones, disponibilidad) la compartes con tu entrenador por WhatsApp después de contratar, y no se guarda en este sitio.",
+        "No guardamos los datos de tu tarjeta: los procesa directamente Stripe. El resto de tu información deportiva (objetivos, experiencia, lesiones, disponibilidad) lo compartes con tu entrenador por WhatsApp después de contratar, y no se guarda en este sitio.",
       ],
     },
     {
@@ -59,6 +60,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Verificar tu correo y registrar tu contratación.",
         "Procesar tus pagos y, si te suscribes, tus renovaciones.",
         "Enviarte confirmaciones, avisos de pago y el inicio de cada mes de servicio.",
+        "Preparar tu plan de entrenamiento con los resultados de tus pruebas iniciales y, si no los has enviado, recordártelo por correo una vez.",
         "Contactarte por WhatsApp para preparar tu plan de entrenamiento, y entregártelo por WhatsApp o por correo.",
       ],
       paragraphs: ["No usamos tus datos para publicidad de terceros ni los vendemos."],
@@ -68,12 +70,14 @@ export const PRIVACY_POLICY: LegalDocument = {
       paragraphs: [
         "Solo con los proveedores que necesitamos para prestar el servicio, que los tratan por nuestra cuenta: Stripe (pagos), Resend (envío de correos), Vercel (alojamiento del sitio) y Neon (base de datos). Algunos de ellos pueden almacenar los datos fuera de México.",
         "Si tu entrenador te envía tu plan de entrenamiento en PDF por correo, el archivo pasa por Resend, que puede conservar una copia del correo según sus propias políticas. Nosotros no guardamos el archivo: solo su nombre y la fecha de envío.",
+        "Tu entrenador ve los resultados de tus pruebas en su panel privado y los recibe por correo, también a través de Resend.",
       ],
     },
     {
       heading: "Cuánto tiempo los guardamos",
       paragraphs: [
         "Mientras tengas una relación con nosotros y, después, el tiempo que exijan las obligaciones fiscales y legales aplicables.",
+        `Los resultados de tus pruebas iniciales se borran de nuestra base de datos 12 meses después de que termina tu último mes pagado, o antes si nos lo pides a ${LEGAL_CONTACT.email}.`,
       ],
     },
     {
@@ -130,7 +134,7 @@ export const TERMS: LegalDocument = {
       heading: "Tu mes de servicio",
       paragraphs: [
         "Tu mes de servicio empieza el día en que se confirma tu pago y termina el mismo día del mes siguiente. Tu siguiente pago corresponde al cumplirse ese mes. Si pagas por adelantado tu siguiente mes, este empieza cuando termina el actual.",
-        "Tu entrenador te entrega el plan de entrenamiento por WhatsApp o por correo de 3 a 5 días hábiles después de que se confirma tu pago.",
+        "Tu entrenador te entrega el plan de entrenamiento por WhatsApp o por correo de 3 a 5 días hábiles después de que se confirma tu pago. Si te pedimos pruebas iniciales (al empezar, al cambiar de programa o al regresar después de un mes o más), ese plazo cuenta desde que envías tus resultados.",
         "Una transferencia se considera pagada cuando tu entrenador confirma que la recibió.",
       ],
     },

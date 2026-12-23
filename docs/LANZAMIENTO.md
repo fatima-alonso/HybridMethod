@@ -144,6 +144,14 @@ Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155`
       aviso con el valor anterior); registrar una entrega y comprobar que ya no se puede corregir; cancelar un enlace y comprobar que ya no abre. Una vez por programa.
 - [ ] **Publicar la Fase 12**: su migración solo agrega tablas. **No mandar enlaces a clientes reales hasta publicar la
       Fase 13**: faltan el aviso de privacidad y el borrado de los resultados a los 12 meses (DECISIONS A47).
+- [ ] **Guías de pruebas (Fase 13)**: los tres PDF de Ferro están en `assets/guias/` con su nombre exacto (`hm-run.pdf`,
+      `hm-strength.pdf`, `hm-complete.pdf`) y cada correo adjunta la del programa correcto.
+- [ ] **Pedir las pruebas (Fase 13)**: contratar con un cliente nuevo; la bienvenida trae los pasos, la guía y el botón, y el
+      cliente sale en "Esperando pruebas". Reenviar el enlace desde la ficha; enviar las pruebas y comprobar que pasa a
+      "Pendientes de plan". A otro cliente, cancelarle el enlace: también pasa a "Pendientes de plan". El recordatorio llega
+      a los 2 días con el cron; en staging el cron se llama a mano (paso 5).
+- [ ] **Publicar la Fase 13**: su migración solo agrega columnas. A los clientes que ya habían pagado no se les piden pruebas
+      solas: siguen igual y Ferro se las pide desde la ficha si las quiere.
 - [ ] Página 404 (`/no-existe`), privacidad y condiciones se ven bien en el celular.
 - [ ] Vista previa del enlace en WhatsApp (pegar `https://staging.<dominio>` en un chat): sale la imagen y el título.
 

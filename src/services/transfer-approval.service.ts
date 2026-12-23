@@ -4,12 +4,11 @@ import type {
   Customer,
   Payment,
   Program,
-  ServicePeriod,
   TransferApproval,
 } from "@/generated/prisma/client";
 import { ApprovalPinNotConfiguredError, verifyApprovalPin } from "@/lib/approval-pin";
 import { getConfig } from "@/lib/config";
-import { hashToken } from "@/lib/crypto";
+import { hashToken, isWellFormedToken } from "@/lib/crypto";
 import { getPrisma, type Db } from "@/lib/prisma";
 
 import { recordAudit } from "./audit.service";
@@ -23,7 +22,11 @@ import {
 } from "./errors";
 import { sendPaidNotifications } from "./payment-notifications.service";
 import { recordSucceededPayment } from "./payment.service";
-import { createServicePeriod, nextOneMonthPeriod } from "./service-period.service";
+import {
+  createServicePeriod,
+  nextOneMonthPeriod,
+  type NewServicePeriod,
+} from "./service-period.service";
 import {
   createTransferApproval,
   formatContractAmount,
@@ -46,13 +49,6 @@ import {
  * enlace. Si el PIN es correcto, ese intento se descuenta al aprobar, así que `pinAttempts` sigue
  * siendo el número de PIN incorrectos.
  */
-
-/** Formato de los tokens que genera `generateToken()` (32 bytes en base64url). */
-const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-
-export function isWellFormedToken(token: string): boolean {
-  return TOKEN_PATTERN.test(token);
-}
 
 export const TRANSFER_METHOD_LABEL = "Transferencia bancaria";
 
@@ -187,7 +183,7 @@ export type ConfirmTransferInput = { token: string; pin: string };
 export type ConfirmTransferResult = {
   contract: Contract;
   payment: Payment;
-  servicePeriod: ServicePeriod;
+  servicePeriod: NewServicePeriod;
   customer: Customer;
   program: Program;
   /** `true` si el contrato ya había vencido (pago tardío, DECISIONS A20). */

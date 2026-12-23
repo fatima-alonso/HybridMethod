@@ -1,4 +1,4 @@
-import type { NextRequest, NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 import { TESTS_API_MESSAGES } from "@/content/initial-tests";
 import { PANEL_API_MESSAGES } from "@/content/panel";
@@ -13,19 +13,23 @@ import {
 } from "@/lib/http";
 import { consumeRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { panelInitialTestsSchema } from "@/lib/validations";
-import { NoCurrentMonthError, NotFoundError } from "@/services/errors";
+import { EmailDeliveryError } from "@/services/email.service";
+import { InitialTestsClosedError, NoCurrentMonthError, NotFoundError } from "@/services/errors";
 import type { RequestContext } from "@/services/transfer.service";
 
 import { requirePanelSession } from "../../_lib/session";
 
 /**
- * Lo común a crear y cancelar el enlace de las pruebas (SDD §7.10): rate limit, sesión, validación y
- * errores. Sin PIN: no envían correos ni cambian pagos.
+ * Lo común a crear, enviar y cancelar el enlace de las pruebas (SDD §7.10): rate limit, sesión,
+ * validación y errores. Sin PIN: no cambian pagos y el enlace solo se le manda al propio cliente.
  */
 export async function handlePanelTestsRequest(
   request: NextRequest,
   scope: string,
-  action: (body: { customerId: string }, context: RequestContext) => Promise<object | void>,
+  action: (
+    body: { customerId: string },
+    context: RequestContext,
+  ) => Promise<object | void | NextResponse>,
 ): Promise<NextResponse> {
   try {
     const ip = getClientIp(request);
@@ -38,13 +42,20 @@ export async function handlePanelTestsRequest(
     const body = await parseJsonBody(request, panelInitialTestsSchema);
     if (!body.ok) return body.response;
 
-    return jsonOk({ ...(await action(body.data, { ip, userAgent: getUserAgent(request) })) });
+    const result = await action(body.data, { ip, userAgent: getUserAgent(request) });
+    return result instanceof NextResponse ? result : jsonOk({ ...result });
   } catch (error) {
     if (error instanceof NotFoundError) {
       return jsonError(404, "not_found", PANEL_API_MESSAGES.customerNotFound);
     }
     if (error instanceof NoCurrentMonthError) {
       return jsonError(409, "no_current_month", TESTS_API_MESSAGES.noCurrentMonth);
+    }
+    if (error instanceof InitialTestsClosedError) {
+      return jsonError(409, "already_submitted", TESTS_API_MESSAGES.emailAlreadySubmitted);
+    }
+    if (error instanceof EmailDeliveryError) {
+      return jsonError(502, "email_failed", TESTS_API_MESSAGES.emailFailed);
     }
     return unexpectedError(scope, error);
   }

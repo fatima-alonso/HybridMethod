@@ -4,7 +4,7 @@
  * el navegador, que filtra y busca mientras Ferro escribe sin volver a pedir la página.
  */
 
-export const CUSTOMER_FILTERS = ["pendientes", "activos", "inactivos", "todos"] as const;
+export const CUSTOMER_FILTERS = ["pendientes", "pruebas", "activos", "inactivos", "todos"] as const;
 export type CustomerFilter = (typeof CUSTOMER_FILTERS)[number];
 export const DEFAULT_CUSTOMER_FILTER: CustomerFilter = "pendientes";
 
@@ -29,16 +29,26 @@ export type CustomerListItem = {
   pendingPlan: boolean;
   /** Qué tan urgente es su plan (mayor = primero), de `planUrgency`; solo ordena los pendientes. */
   planUrgency: number;
+  /** Días hábiles esperando sus pruebas iniciales; `null` si no se esperan (Fase 13). */
+  testsWaitingDays: number | null;
   /** Fin del mes pagado vigente o del último, en milisegundos. */
   coverageEndTime: number;
 };
 
 const IN_FILTER: Record<CustomerFilter, (item: CustomerListItem) => boolean> = {
   pendientes: (item) => item.pendingPlan,
+  pruebas: (item) => item.testsWaitingDays !== null,
   activos: (item) => item.active,
   inactivos: (item) => !item.active,
   todos: () => true,
 };
+
+/** Desde cuántos días hábiles de espera se resalta a quien no ha enviado sus pruebas (B21 f). */
+export const TESTS_OVERDUE_BUSINESS_DAYS = 5;
+
+export function testsOverdue(waitingDays: number): boolean {
+  return waitingDays >= TESTS_OVERDUE_BUSINESS_DAYS;
+}
 
 /** Minúsculas y sin acentos, para buscar "jose" y encontrar "José". */
 export function searchable(value: string): string {
@@ -88,6 +98,9 @@ function compareFor(filter: CustomerFilter) {
     case "pendientes":
       return (a: CustomerListItem, b: CustomerListItem) =>
         b.planUrgency - a.planUrgency || byName(a, b);
+    case "pruebas":
+      return (a: CustomerListItem, b: CustomerListItem) =>
+        (b.testsWaitingDays ?? 0) - (a.testsWaitingDays ?? 0) || byName(a, b);
     case "activos":
       return (a: CustomerListItem, b: CustomerListItem) =>
         a.coverageEndTime - b.coverageEndTime || byName(a, b);

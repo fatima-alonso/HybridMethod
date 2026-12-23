@@ -1,5 +1,5 @@
 import type { PlanBlock, Prisma } from "@/generated/prisma/client";
-import { hashToken } from "@/lib/crypto";
+import { hashToken, isWellFormedToken } from "@/lib/crypto";
 import { getPrisma, type Db } from "@/lib/prisma";
 import {
   businessDate,
@@ -17,7 +17,6 @@ import {
   StalePlanBlockError,
 } from "./errors";
 import { formatContractAmount, type RequestContext } from "./transfer.service";
-import { isWellFormedToken } from "./transfer-approval.service";
 
 /**
  * Entregas del plan por bloques (RF-23, RN-07, SDD §7.8, DECISIONS A19, A44). Cada entrega es un
