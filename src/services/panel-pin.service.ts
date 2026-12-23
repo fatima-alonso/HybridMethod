@@ -11,8 +11,8 @@ const PIN_SUBJECT = "ferro";
 
 /**
  * Comprueba el PIN de Ferro en una acción del panel que lo pide aunque haya sesión: enviar un plan
- * (DECISIONS A45) y confirmar una transferencia (A49). Cada una tiene su propia cuenta (`rule`): al
- * bloquearse una, la otra y el resto del panel siguen igual.
+ * (DECISIONS A45), confirmar una transferencia (A49) y cambiar el correo de un cliente (A50). Cada una tiene su propia cuenta (`rule`): al
+ * bloquearse una, las otras y el resto del panel siguen igual.
  *
  * Cada intento se cuenta antes de comparar, así que con solicitudes simultáneas nunca se prueban más
  * de `rule.limit`; uno correcto borra la cuenta.

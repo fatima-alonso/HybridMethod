@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 
+import { EditCustomer } from "@/components/panel/EditCustomer";
 import { LatestBlockActions, RegisterDelivery } from "@/components/panel/PlanBlockActions";
 import { RequestInitialTests } from "@/components/panel/RequestInitialTests";
 import { buttonSecondary } from "@/components/shared/styles";
@@ -21,6 +22,7 @@ import {
   testsWaitingLabel,
 } from "@/content/panel";
 import { formatDateString } from "@/content/plan-delivery";
+import { getPhoneCountryOptions, splitE164 } from "@/lib/phone";
 import type { PanelTestResult } from "@/services/initial-tests.service";
 import {
   getPanelCustomer,
@@ -38,7 +40,7 @@ export const metadata: Metadata = { title: PANEL_META.customerTitle };
 
 /**
  * `GET /panel/clientes/[id]` (SDD §7.9): contacto, planes entregados, estado de la suscripción,
- * meses pagados y pagos. Desde aquí se registran, corrigen y quitan las entregas del plan, y se
+ * meses pagados y pagos. Desde aquí se editan los datos de contacto (Fase 15), se registran, corrigen y quitan las entregas del plan, y se
  * envía el plan en PDF. Exige la sesión del panel.
  */
 export default function PanelCustomerPage({ params }: PageProps<"/panel/clientes/[id]">) {
@@ -98,6 +100,12 @@ async function Customer({ params }: { params: Promise<{ id: string }> }) {
           <WhatsAppIcon className="size-5" />
           {PANEL_CUSTOMER.whatsappButton}
         </a>
+        <EditCustomer
+          customerId={customer.id}
+          fullName={customer.fullName}
+          whatsapp={splitE164(customer.whatsapp)}
+          countries={getPhoneCountryOptions()}
+        />
       </Section>
 
       <InitialTestsSection customer={customer} />

@@ -25,6 +25,24 @@ export class EmailInUseError extends ServiceError {
   }
 }
 
+/** Correo inválido o igual al actual (el mensaje es el de la validación del formulario). */
+export class InvalidEmailError extends ServiceError {
+  constructor(message: string) {
+    super(message, "invalid_email");
+  }
+}
+
+/** Stripe no pudo cambiar el correo del cliente: tampoco se cambió en la BD (DECISIONS A35). */
+export class StripeEmailUpdateError extends ServiceError {
+  constructor(
+    reason: string,
+    /** Tipo del error de Stripe para el log, sin su mensaje (puede traer el correo). */
+    public readonly stripeErrorName: string = "not_configured",
+  ) {
+    super(`No se cambió nada: ${reason}`, "stripe_email_update_failed");
+  }
+}
+
 export class InvalidContractTransitionError extends ServiceError {
   constructor(
     public readonly from: string,

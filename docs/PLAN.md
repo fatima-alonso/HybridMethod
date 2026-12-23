@@ -1,6 +1,6 @@
 # Plan de desarrollo — THE HYBRID METHOD (MVP)
 
-Basado en SRS v1.19 y SDD v1.29 (ya incluyen las decisiones A1–A12, A14–A37 y A42–A49). Una fase por sesión de Claude Code → un PR por fase.
+Basado en SRS v1.20 y SDD v1.30 (ya incluyen las decisiones A1–A12, A14–A37 y A42–A50). Una fase por sesión de Claude Code → un PR por fase.
 Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respondió B1–B12 (DECISIONS A17–A22).
@@ -491,18 +491,21 @@ Menos correos: el panel concentra lo pendiente.
   tabla y borra la de los botones de entrega. **Falta antes de publicar:** probar en staging con la checklist de
   `docs/LANZAMIENTO.md` §7, y publicar 7 días o más después de publicar el cambio de DECISIONS A46.
 
-## Fase 15 — Editar y eliminar datos de clientes desde el panel ⬜ (RF-15, RF-16, RF-25)
+## Fase 15 — Editar y eliminar datos de clientes desde el panel 🟡 (RF-15, RF-16, RF-25)
 Propuesta del 2026-12-23 (DECISIONS B25). Dos partes, cada una con su PR; la segunda puede esperar. Al implementarla se
 integra como decisión en A y en el SRS/SDD.
 
-**Parte 1: editar**
+**Parte 1: editar** ✅
 - **Nombre y WhatsApp** desde la ficha, con la sesión del panel y las mismas validaciones del formulario.
 - **Correo** con el PIN y un código enviado al correo nuevo, para comprobar que es del cliente. Reutiliza
   `changeCustomerEmail` (DECISIONS A35): también lo cambia en Stripe y, si Stripe falla, no cambia nada.
 - Pagos, importes, contratos y fechas del mes pagado no se editan.
 - La bitácora guarda qué campo cambió, sin los valores.
+- **Hecho (2026-12-23, DECISIONS A50):** todo lo anterior. El PIN y el código se piden juntos al confirmar. La migración
+  `20261225120000_customer_email_change` solo agrega un valor a un enum. **Falta antes de publicar:** probar en staging con
+  la checklist de `docs/LANZAMIENTO.md` §7, con un cliente que tenga cliente de Stripe.
 
-**Parte 2: eliminar datos personales**
+**Parte 2: eliminar datos personales** ⬜
 - Anonimiza en vez de borrar (DECISIONS B19): quita nombre, correo y WhatsApp de la BD y de Stripe, y borra sus
   verificaciones y pruebas iniciales. Conserva los pagos con lo mínimo.
 - Pide el PIN y una confirmación clara: no se puede deshacer.

@@ -111,7 +111,7 @@ export async function purgeRateLimitBuckets(
   return count;
 }
 
-/** Límites de las Fases 3 a 14 (DECISIONS A16, A23, A26, A43, A45, A47 a A49). */
+/** Límites de las Fases 3 a 15 (DECISIONS A16, A23, A26, A43, A45, A47 a A50). */
 export const RATE_LIMITS = {
   /** Pedir código: por IP. */
   otpRequestIp: { scope: "otp-request:ip", limit: 20, windowMs: 60 * 60 * 1000 },
@@ -159,6 +159,22 @@ export const RATE_LIMITS = {
    * bloquean las confirmaciones 15 minutos (Fase 14, DECISIONS A49).
    */
   panelTransferPin: { scope: "panel-transfer:pin", limit: 5, windowMs: 15 * 60 * 1000 },
+  /**
+   * Cambiar el correo de un cliente (Fase 15, DECISIONS A50). Pedir el código: por IP, porque se
+   * manda a la dirección que se escriba, y por correo nuevo. El PIN, como en las otras acciones.
+   */
+  panelEmailChangeIp: { scope: "panel-email-change:ip", limit: 20, windowMs: 60 * 60 * 1000 },
+  panelEmailChangeCooldown: {
+    scope: "panel-email-change:email-60s",
+    limit: 1,
+    windowMs: 60 * 1000,
+  },
+  panelEmailChangeHourly: {
+    scope: "panel-email-change:email-1h",
+    limit: 5,
+    windowMs: 60 * 60 * 1000,
+  },
+  panelEmailChangePin: { scope: "panel-email-change:pin", limit: 5, windowMs: 15 * 60 * 1000 },
   /** Mandarle a un cliente el enlace de sus pruebas: por cliente (Fase 13, DECISIONS A48). */
   panelTestsEmailCustomer: {
     scope: "panel-tests-email:customer",

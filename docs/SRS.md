@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.19 |
+| **Versión** | 1.20 |
 | **Estado** | Actualizado para desarrollo |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 | **Tipo de sistema** | Landing page informativa y plataforma básica de contratación y pagos |
@@ -15,6 +15,7 @@
 | 1.4 | 2026-11-23 | Se incorporan las decisiones de `docs/DECISIONS.md` (A1–A8): verificación de correo obligatoria antes de contratar, confirmación de transferencias con enlace + PIN, eliminación de la acción de rechazo, mismo precio para el pago único y la suscripción, y expiración de enlaces definida. |
 | 1.5 | 2026-11-23 | RF-05: se define el formato permitido del número de WhatsApp (DECISIONS A11). |
 | 1.6 | 2026-11-23 | RF-04/RF-05: WhatsApp de cualquier país con selector de lada (México por defecto), validado por país y guardado en E.164 (DECISIONS A15, reemplaza a A11). |
+| 1.20 | 2026-12-23 | Fase 15, parte 1 (DECISIONS B25, A50): el entrenador edita el nombre, el WhatsApp y el correo de un cliente desde su ficha (RF-15, RF-16, RF-25, §3.3 y §12). |
 | 1.19 | 2026-12-23 | Fase 14 (DECISIONS B20, B21, A49): las transferencias se confirman en el panel con el PIN (RF-09, RF-11, RF-12, RF-13, RF-20, RN-04, §9.3); RF-28 resumen diario; RF-23 sin los botones de entrega con enlace; §2, §10, §12 y §13. |
 | 1.18 | 2026-12-22 | Fase 13 (DECISIONS B21, A48): RF-27 cuándo se piden las pruebas, recordatorio y borrado a los 12 meses; RF-14 correos con el enlace; RF-25 "Esperando pruebas"; RF-23 y RN-07 desde cuándo cuenta la entrega del plan. |
 | 1.17 | 2026-12-22 | Fase 12 (DECISIONS B21, A47): RF-27 formulario de pruebas iniciales por programa; RF-13, RF-25, RN-06, §2, §3, §10 y §12. |
@@ -140,7 +141,7 @@ Recibe notificaciones sobre:
 - Cancelaciones de suscripciones.
 - Pruebas iniciales recibidas o corregidas.
 
-Entra a su panel (RF-24) para ver a sus clientes activos, inactivos y pendientes de plan, y registra en el sistema la fecha en que entrega cada plan desde la ficha del cliente, que también se abre con el botón del correo de compra (RF-23, RF-25).
+Entra a su panel (RF-24) para ver a sus clientes activos, inactivos y pendientes de plan, y registra en el sistema la fecha en que entrega cada plan desde la ficha del cliente, que también se abre con el botón del correo de compra (RF-23, RF-25). Ahí también corrige los datos de contacto del cliente.
 
 En el caso de las transferencias, verifica manualmente que recibió el dinero y confirma el pago en su panel con su PIN personal.
 
@@ -349,9 +350,12 @@ Antes de crear cualquier contratación, el sistema deberá verificar el correo e
 - Si el correo no existe, se creará el cliente después de verificarlo.
 - No se usará un sistema tradicional de usuario y contraseña.
 - No se mostrará información privada sin una verificación previa.
+- Si un cliente necesita cambiar de correo, lo cambia el entrenador desde su panel, después de comprobar con un código que el correo nuevo es del cliente (RF-25, DECISIONS A50). Su historial se conserva.
 
 ### RF-16. Registro de clientes y contratos
 El sistema deberá guardar los datos básicos de los clientes, sus programas, contratos, métodos de pago y el estado de sus suscripciones.
+
+El entrenador puede corregir el nombre, el WhatsApp y el correo de un cliente (RF-25). Los pagos, importes, contratos y fechas no se editan.
 
 ### RF-17. Renovaciones
 El sistema deberá registrar cada renovación exitosa como un nuevo pago asociado a la suscripción correspondiente.
@@ -422,6 +426,7 @@ En el panel, el entrenador ve a sus clientes sin depender del correo (DECISIONS 
 - **Ficha del cliente:** contacto, planes entregados (fecha, duración y días que cubre cada uno), estado de la suscripción, meses pagados (numerados seguidos aunque cada pago único o transferencia sea otra contratación; la cuenta vuelve a 1 si el cliente cambia de programa o regresa después de un mes o más sin mes pagado), pagos y contratos esperando pago.
 - Desde la ficha registra las entregas del plan, y corrige o quita la más reciente (RF-23). También envía el plan en PDF (RF-26).
 - La ficha muestra los resultados de las pruebas iniciales, con el historial de las anteriores, también al registrar una entrega (RF-27).
+- **Editar datos de contacto** (DECISIONS A50): el nombre y el WhatsApp, con las mismas validaciones del formulario. El correo pide el PIN y un código de un solo uso enviado al correo nuevo, que el cliente le da al entrenador; también cambia en Stripe y, si algo falla, no cambia nada. No se puede usar el correo de otro cliente. Queda registrado qué dato cambió, sin los valores.
 - Funciona en celular y en escritorio.
 
 ### RF-26. Envío del plan en PDF
@@ -664,6 +669,7 @@ La primera versión se considerará funcional cuando:
 17. No haga falta crear una cuenta tradicional para contratar.
 18. El cliente pueda registrar y corregir sus pruebas iniciales hasta recibir su plan, y Ferro las reciba por correo y las vea en su panel.
 19. Ferro reciba un solo resumen por día hábil, y solo si tiene pendientes.
+20. Ferro pueda corregir los datos de contacto de un cliente, y el correo solo cambie con su PIN y un código enviado al correo nuevo.
 
 ---
 

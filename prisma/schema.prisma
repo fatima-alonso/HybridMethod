@@ -56,9 +56,11 @@ enum SubscriptionStatus {
 
 /// Para qué sirve un código de un solo uso (Fase 9, DECISIONS A43). Un código solo vale para su
 /// propósito: el de un cliente nunca abre el panel y el del panel nunca crea contratos.
+/// `customer_email_change`: comprueba el correo nuevo de un cliente (Fase 15, DECISIONS A50).
 enum OneTimeCodePurpose {
   customer_verification
   panel_login
+  customer_email_change
 }
 
 /// Pruebas iniciales (Fase 12, DECISIONS A47): con avance guardado, o enviadas a Ferro.
@@ -368,7 +370,7 @@ model TransferApproval {
 }
 
 /// Código de un solo uso enviado a un correo (DECISIONS A4, A43). Solo se guarda el hash.
-/// `purpose` separa la verificación de clientes del inicio de sesión del panel.
+/// `purpose` separa la verificación de clientes, el inicio de sesión del panel y el cambio de correo.
 model OTPVerification {
   id         String             @id @default(uuid()) @db.Uuid
   customerId String?            @db.Uuid

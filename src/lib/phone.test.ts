@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getPhoneCountryOptions, isE164, isPhoneCountry, toE164 } from "./phone";
+import { getPhoneCountryOptions, isE164, isPhoneCountry, splitE164, toE164 } from "./phone";
 
 describe("phone (DECISIONS B13)", () => {
   it("lista todos los países con México primero, lada al inicio y nombres en español", () => {
@@ -21,6 +21,14 @@ describe("phone (DECISIONS B13)", () => {
     // Los mismos 10 dígitos son un número distinto en cada país: por eso se elige el país.
     expect(toE164("415 555 2671", "US")).toBe("+14155552671");
     expect(toE164("415 555 2671", "MX")).toBe("+524155552671");
+  });
+
+  it("splitE164 separa país y número local, y siempre se vuelve al mismo número", () => {
+    expect(splitE164("+525512345678")).toEqual({ country: "MX", number: "55 1234 5678" });
+    for (const value of ["+14155552671", "+447911123456", "+390612345678", "+80012345678"]) {
+      const { country, number } = splitE164(value);
+      expect(toE164(number, country)).toBe(value);
+    }
   });
 
   it("isE164 solo acepta números válidos ya normalizados", () => {
