@@ -102,30 +102,7 @@ async function Customer({ params }: { params: Promise<{ id: string }> }) {
 
       <InitialTestsSection customer={customer} />
 
-      <Section title={PANEL_CUSTOMER.blocksTitle}>
-        <RegisterDelivery
-          customerId={customer.id}
-          customerEmail={customer.email}
-          latestBlockId={customer.blocks[0]?.id ?? null}
-          planNotSent={Boolean(customer.blocks[0]?.email.problem)}
-          highlighted={customer.pendingPlan}
-          testResults={
-            customer.tests.results[0] ? (
-              <TestsForDelivery result={customer.tests.results[0]} />
-            ) : null
-          }
-          {...customer.newDelivery}
-        />
-        {customer.blocks.length === 0 ? (
-          <p className="text-bone/75">{PANEL_CUSTOMER.noBlocks}</p>
-        ) : (
-          <ul className="space-y-4">
-            {customer.blocks.map((block) => (
-              <BlockCard key={block.id} block={block} customerEmail={customer.email} />
-            ))}
-          </ul>
-        )}
-      </Section>
+      <DeliveriesSection customer={customer} />
 
       {customer.subscriptions.length > 0 ? (
         <Section title={PANEL_CUSTOMER.subscriptionsTitle}>
@@ -211,6 +188,40 @@ async function Customer({ params }: { params: Promise<{ id: string }> }) {
         </Section>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Planes entregados y el formulario del siguiente. Si el cliente necesita plan, "Registrar entrega" va
+ * primero; con un plan en curso, solo un enlace debajo de ese plan (DECISIONS A44). El formulario
+ * cambia de lugar dentro de la misma lista, con su `key`, para no perder su aviso al guardar.
+ */
+function DeliveriesSection({ customer }: { customer: PanelCustomerDetail }) {
+  const { blocks, tests } = customer;
+  const early = customer.plan?.kind === "covered";
+  const register = (
+    <li key="register" className="space-y-4">
+      <RegisterDelivery
+        customerId={customer.id}
+        customerEmail={customer.email}
+        latestBlockId={blocks[0]?.id ?? null}
+        planNotSent={Boolean(blocks[0]?.email.problem)}
+        highlighted={customer.pendingPlan}
+        early={early}
+        testResults={tests.results[0] ? <TestsForDelivery result={tests.results[0]} /> : null}
+        {...customer.newDelivery}
+      />
+    </li>
+  );
+  const items = blocks.map((block) => (
+    <BlockCard key={block.id} block={block} customerEmail={customer.email} />
+  ));
+  items.splice(early ? 1 : 0, 0, register);
+  return (
+    <Section title={PANEL_CUSTOMER.blocksTitle}>
+      <ul className="space-y-4">{items}</ul>
+      {blocks.length === 0 ? <p className="text-bone/75">{PANEL_CUSTOMER.noBlocks}</p> : null}
+    </Section>
   );
 }
 
