@@ -3,7 +3,6 @@ import type { z } from "zod";
 
 import { PANEL_API_MESSAGES } from "@/content/panel";
 import { DELIVERY_DATE_MESSAGES } from "@/content/plan-delivery";
-import { ApprovalPinNotConfiguredError } from "@/lib/approval-pin";
 import {
   getClientIp,
   getUserAgent,
@@ -15,15 +14,14 @@ import {
 } from "@/lib/http";
 import { consumeRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import {
-  InvalidApprovalPinError,
   InvalidDeliveryDateError,
   NotFoundError,
   PlanBlockWithoutDurationError,
-  PlanPinLockedError,
   StalePlanBlockError,
 } from "@/services/errors";
 import type { RequestContext } from "@/services/transfer.service";
 
+import { pinErrorResponse } from "./pin";
 import { requirePanelSession } from "./session";
 
 /**
@@ -70,25 +68,9 @@ export function deliveryErrorResponse(
   if (error instanceof InvalidDeliveryDateError) {
     return jsonError(422, "invalid_date", DELIVERY_DATE_MESSAGES[error.reason]);
   }
-  if (error instanceof PlanPinLockedError) {
-    const { retryAfterSeconds } = error;
-    return jsonError(
-      429,
-      "pin_locked",
-      PANEL_API_MESSAGES.pinLocked(Math.ceil(retryAfterSeconds / 60)),
-      { retryAfterSeconds },
-      { "Retry-After": String(retryAfterSeconds) },
-    );
-  }
-  if (error instanceof InvalidApprovalPinError) {
-    const remainingAttempts = error.remainingAttempts ?? 0;
-    return jsonError(403, "invalid_pin", PANEL_API_MESSAGES.invalidPin(remainingAttempts), {
-      remainingAttempts,
-    });
-  }
-  if (error instanceof ApprovalPinNotConfiguredError) {
-    console.error(`[${options.scope}] ${error.message}`);
-    return jsonError(503, "service_unavailable", PANEL_API_MESSAGES.pinNotConfigured);
-  }
-  return unexpectedError(options.scope, error);
+  const pinError = pinErrorResponse(error, options.scope, {
+    locked: PANEL_API_MESSAGES.pinLocked,
+    invalid: PANEL_API_MESSAGES.invalidPin,
+  });
+  return pinError ?? unexpectedError(options.scope, error);
 }

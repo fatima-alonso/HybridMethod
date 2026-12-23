@@ -4,10 +4,10 @@ Landing page + plataforma básica de contratación y pagos para THE HYBRID METHO
 servicio de entrenamiento personalizado de fuerza, running y rendimiento híbrido.
 
 ## Documentos de referencia (fuente de verdad)
-- `docs/SRS.md` — requisitos (RF-xx), reglas de negocio (RN-xx), no funcionales (RNF-xx). SRS v1.18.
-- `docs/SDD.md` — arquitectura, modelo de datos, API, flujos, seguridad. SDD v1.28.
+- `docs/SRS.md` — requisitos (RF-xx), reglas de negocio (RN-xx), no funcionales (RNF-xx). SRS v1.19.
+- `docs/SDD.md` — arquitectura, modelo de datos, API, flujos, seguridad. SDD v1.29.
 - `docs/PLAN.md` — fases de desarrollo y su estado.
-- `docs/DECISIONS.md` — registro de decisiones (A1–A12, A14–A37 y A42–A48 ya están integradas en el SRS/SDD; A13, A38, A39 y A40 son de contenido; A41, de configuración de los servicios) y pendientes.
+- `docs/DECISIONS.md` — registro de decisiones (A1–A12, A14–A37 y A42–A49 ya están integradas en el SRS/SDD; A13, A38, A39 y A40 son de contenido; A41, de configuración de los servicios) y pendientes.
 
 Para el diseño técnico, el SDD es la referencia principal. Cuando se tome una decisión nueva,
 se registra en DECISIONS.md y se actualizan el SRS/SDD en el mismo PR.
@@ -33,8 +33,8 @@ contratos, pagos y suscripciones solo ocurren dentro de `services/`.
 - El servicio solo se activa tras un pago confirmado (Stripe o confirmación manual de Ferro).
 - Tokens y OTP: aleatorios criptográficamente seguros, guardar solo el hash, con expiración,
   un solo uso.
-- Abrir el enlace de confirmación de transferencia es solo lectura; confirmar requiere un POST
-  explícito con el PIN de Ferro. No existe la acción `reject`.
+- Las transferencias se confirman en el panel (DECISIONS A49): ver la lista, o abrir un enlace de un correo anterior, es
+  solo lectura; confirmar requiere un POST explícito con el PIN de Ferro. No existe la acción `reject`.
 - No se crea ningún contrato sin una verificación OTP del correo en la sesión.
 - El enlace de las pruebas iniciales del cliente es la excepción a "un solo uso": sirve hasta que vence, para guardar
   avance y corregir (DECISIONS A47).

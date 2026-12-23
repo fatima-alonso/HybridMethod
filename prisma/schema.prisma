@@ -208,11 +208,10 @@ model ServicePeriod {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  contract      Contract           @relation(fields: [contractId], references: [id], onDelete: Restrict)
-  payment       Payment            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  program       Program            @relation(fields: [programId], references: [id], onDelete: Restrict)
-  deliveryLinks PlanDeliveryLink[]
-  planBlocks    PlanBlock[]
+  contract   Contract    @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  payment    Payment     @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  program    Program     @relation(fields: [programId], references: [id], onDelete: Restrict)
+  planBlocks PlanBlock[]
 
   @@unique([contractId, sequence])
   @@index([programId])
@@ -347,7 +346,8 @@ model Subscription {
   @@map("subscriptions")
 }
 
-/// Enlace privado para que Ferro confirme una transferencia (DECISIONS A7).
+/// Enlace privado para que Ferro confirme una transferencia (DECISIONS A7). Desde la Fase 14 ya no
+/// se crean: las transferencias se confirman en el panel (A49). Los enviados sirven hasta que vencen.
 /// Válido solo si `usedAt` e `invalidatedAt` son nulos, `expiresAt > now` y `pinAttempts < 5`.
 model TransferApproval {
   id            String    @id @default(uuid()) @db.Uuid
@@ -365,23 +365,6 @@ model TransferApproval {
 
   @@index([contractId])
   @@map("transfer_approvals")
-}
-
-/// Botón "Registrar entrega del plan" del correo de compra (DECISIONS A19). Válido si
-/// `expiresAt > now` y su mes no tiene un PlanBlock vigente (sin quitar). Sin PIN.
-model PlanDeliveryLink {
-  id              String    @id @default(uuid()) @db.Uuid
-  servicePeriodId String    @db.Uuid
-  /// SHA-256 del token; el token en claro nunca se guarda.
-  tokenHash       String    @unique
-  expiresAt       DateTime
-  usedAt          DateTime?
-  createdAt       DateTime  @default(now())
-
-  servicePeriod ServicePeriod @relation(fields: [servicePeriodId], references: [id], onDelete: Restrict)
-
-  @@index([servicePeriodId])
-  @@map("plan_delivery_links")
 }
 
 /// Código de un solo uso enviado a un correo (DECISIONS A4, A43). Solo se guarda el hash.
@@ -450,6 +433,24 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+/// Resumen diario que recibió Ferro (Fase 14, DECISIONS A49). La fila se crea antes de enviar el
+/// correo: `date` UNIQUE garantiza uno por día. Sin pendientes no hay correo ni fila.
+model DailySummary {
+  id               String    @id @default(uuid()) @db.Uuid
+  /// Día en America/Mexico_City.
+  date             DateTime  @unique @db.Date
+  /// Clientes que necesitan plan.
+  needPlan         Int
+  /// Clientes que no han enviado sus pruebas iniciales.
+  waitingTests     Int
+  /// Transferencias por confirmar.
+  pendingTransfers Int
+  sentAt           DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@map("daily_summaries")
 }
 
 /// Contadores de rate limit por ventana fija (DECISIONS A16). Se guardan en la BD porque en

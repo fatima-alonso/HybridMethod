@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  dailySummaryEmail,
   escapeHtml,
   extraPaymentAlertEmail,
   paymentNotCompletedEmail,
@@ -30,20 +31,47 @@ describe("plantillas de correo (SDD §6.2)", () => {
     customerWhatsapp: "+525512345678",
     programName: "HM RUN",
     amount: "$1,200 MXN",
-    confirmUrl: "https://hm.example/transfer/confirm/abc_DEF-123",
-    expiresAt: "1 de diciembre de 2026, 10:00",
+    panelUrl: "https://hm.example/panel/transferencias",
   };
 
-  it("Transfer Pending incluye los datos del contrato y el enlace privado", () => {
+  it("Transfer Pending incluye los datos del contrato y el enlace al panel, sin enlace de acción", () => {
     const email = transferPendingEmail(transfer);
     expect(email.subject).toContain("HM-2026-000001");
     for (const value of ["HM-2026-000001", "ana@example.com", "+525512345678", "HM RUN"]) {
       expect(email.html).toContain(value);
       expect(email.text).toContain(value);
     }
-    expect(email.html).toContain('href="https://hm.example/transfer/confirm/abc_DEF-123"');
-    expect(email.text).toContain(transfer.confirmUrl);
+    expect(email.html).toContain('href="https://hm.example/panel/transferencias"');
+    expect(email.text).toContain(transfer.panelUrl);
     expect(email.text).toMatch(/PIN/);
+  });
+
+  it("el resumen diario dice solo lo que hay pendiente, con un enlace al panel (A49)", () => {
+    const panelUrl = "https://hm.example/panel/clientes";
+    const date = "24 de noviembre de 2026";
+    const some = dailySummaryEmail({
+      needPlan: 2,
+      waitingTests: 0,
+      pendingTransfers: 1,
+      date,
+      panelUrl,
+    });
+    expect(some.subject).toContain(date);
+    for (const body of [some.html, some.text]) {
+      expect(body).toContain("2 clientes necesitan plan");
+      expect(body).toContain("1 transferencia por confirmar");
+      expect(body).not.toContain("pruebas");
+      expect(body.match(/https?:[^"\s]+/g)).toEqual([panelUrl]);
+    }
+    const one = dailySummaryEmail({
+      needPlan: 1,
+      waitingTests: 1,
+      pendingTransfers: 0,
+      date,
+      panelUrl,
+    });
+    expect(one.text).toContain("1 cliente necesita plan");
+    expect(one.text).toContain("1 cliente no ha enviado sus pruebas iniciales");
   });
 
   it("escapa el HTML que viene del cliente", () => {

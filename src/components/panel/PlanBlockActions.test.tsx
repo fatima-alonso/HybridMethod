@@ -46,6 +46,7 @@ describe("RegisterDelivery", () => {
         planNotSent={false}
         highlighted
         range={range}
+        noticeDays={3}
         previousEndsOn="2026-12-16"
       />,
     );
@@ -121,6 +122,7 @@ it("con un plan en curso ofrece adelantar el siguiente, con el mismo formulario"
       highlighted={false}
       early
       range={range}
+      noticeDays={3}
       previousEndsOn="2026-12-16"
     />,
   );
@@ -138,6 +140,7 @@ describe("RegisterDelivery con el plan por correo (Fase 11)", () => {
       planNotSent={planNotSent}
       highlighted
       range={range}
+      noticeDays={3}
       previousEndsOn={null}
     />
   );
@@ -223,6 +226,7 @@ describe("enviar el plan de la última entrega (Fase 11)", () => {
         weeks={4}
         customerEmail="ana@example.com"
         range={range}
+        noticeDays={3}
         previousEndsOn={null}
         {...props}
       />,
@@ -279,6 +283,7 @@ describe("LatestBlockActions", () => {
         planSent={false}
         planNotSent={false}
         range={range}
+        noticeDays={3}
         previousEndsOn={null}
       />,
     );

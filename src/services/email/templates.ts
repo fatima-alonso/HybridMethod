@@ -152,9 +152,8 @@ export type TransferPendingEmailInput = {
   programName: string;
   /** Importe ya formateado (p. ej. "$1,200 MXN"). */
   amount: string;
-  confirmUrl: string;
-  /** Fecha de vencimiento del enlace ya formateada. */
-  expiresAt: string;
+  /** Transferencias por confirmar en el panel (Fase 14, DECISIONS A49). */
+  panelUrl: string;
 };
 
 export function transferPendingEmail(input: TransferPendingEmailInput): EmailContent {
@@ -173,20 +172,70 @@ export function transferPendingEmail(input: TransferPendingEmailInput): EmailCon
     `<h1 style="margin:0 0 12px;font-size:22px;">Nueva contratación por transferencia</h1>
 <p style="margin:0;">El cliente verificó su correo y eligió pagar por transferencia. Te escribirá por WhatsApp para pedirte los datos bancarios.</p>
 ${rows(details)}
-<p style="margin:0;">Cuando veas el pago en tu banco, abre el enlace y confirma con tu PIN:</p>
-${button(input.confirmUrl, "Revisar y confirmar pago")}
-<p style="margin:0 0 8px;color:${COLORS.muted};font-size:14px;">Abrir el enlace no confirma nada: la confirmación solo ocurre con tu PIN. El enlace vence el ${escapeHtml(input.expiresAt)}; si vence, el contrato sigue pendiente y puedes generar uno nuevo.</p>
-<p style="margin:0;color:${COLORS.muted};font-size:14px;">No reenvíes este correo: el enlace es privado.</p>`,
+<p style="margin:0;">Cuando veas el pago en tu banco, confírmalo en tu panel con tu PIN:</p>
+${button(input.panelUrl, "Ver en el panel")}
+<p style="margin:0;color:${COLORS.muted};font-size:14px;">Abrir el panel no confirma nada: la confirmación solo ocurre con tu PIN.</p>`,
   );
   const text = [
     "Nueva contratación por transferencia",
     "",
     ...details.map(([label, value]) => `${label}: ${value}`),
     "",
-    "Cuando veas el pago en tu banco, abre este enlace y confirma con tu PIN:",
-    input.confirmUrl,
+    "Cuando veas el pago en tu banco, confírmalo en tu panel con tu PIN:",
+    input.panelUrl,
     "",
-    `Abrir el enlace no confirma nada. Vence el ${input.expiresAt}. No reenvíes este correo.`,
+    "Abrir el panel no confirma nada: la confirmación solo ocurre con tu PIN.",
+  ].join("\n");
+  return { subject, html, text };
+}
+
+// ─── Daily Summary (Ferro, Fase 14) ─────────────────────────────────────────
+
+export type DailySummaryEmailInput = {
+  /** Clientes que necesitan plan. */
+  needPlan: number;
+  /** Clientes que no han enviado sus pruebas iniciales. */
+  waitingTests: number;
+  pendingTransfers: number;
+  /** Fecha ya formateada. */
+  date: string;
+  panelUrl: string;
+};
+
+const counted = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
+
+/** Lo pendiente del día (DECISIONS B20 d, A49): solo cantidades y un enlace al panel. */
+export function dailySummaryEmail(input: DailySummaryEmailInput): EmailContent {
+  const { needPlan, waitingTests, pendingTransfers } = input;
+  const subject = `Pendientes de hoy · ${input.date}`;
+  const lines = [
+    needPlan > 0 ? counted(needPlan, "cliente necesita plan", "clientes necesitan plan") : null,
+    waitingTests > 0
+      ? counted(
+          waitingTests,
+          "cliente no ha enviado sus pruebas iniciales",
+          "clientes no han enviado sus pruebas iniciales",
+        )
+      : null,
+    pendingTransfers > 0
+      ? counted(pendingTransfers, "transferencia por confirmar", "transferencias por confirmar")
+      : null,
+  ].filter((line) => line !== null);
+  const html = layout(
+    subject,
+    `<h1 style="margin:0 0 12px;font-size:22px;">Tus pendientes de hoy</h1>
+<ul style="margin:0;padding:0 0 0 20px;">${lines
+      .map((line) => `<li style="margin:0 0 8px;">${escapeHtml(line)}</li>`)
+      .join("")}</ul>
+${button(input.panelUrl, "Abrir el panel")}`,
+  );
+  const text = [
+    "Tus pendientes de hoy",
+    "",
+    ...lines.map((line) => `- ${line}`),
+    "",
+    `Abrir el panel: ${input.panelUrl}`,
   ].join("\n");
   return { subject, html, text };
 }

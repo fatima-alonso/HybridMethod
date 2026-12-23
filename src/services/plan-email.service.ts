@@ -1,9 +1,8 @@
 import type { PlanBlock, PlanEmail, Prisma } from "@/generated/prisma/client";
 import { formatDateString } from "@/content/plan-delivery";
-import { ApprovalPinNotConfiguredError, verifyApprovalPin } from "@/lib/approval-pin";
 import { getConfig, getWhatsAppNumber } from "@/lib/config";
-import { getPrisma, type Db } from "@/lib/prisma";
-import { clearAttempts, RATE_LIMITS, reserveAttempt } from "@/lib/rate-limit";
+import { getPrisma } from "@/lib/prisma";
+import { RATE_LIMITS } from "@/lib/rate-limit";
 import { buildWhatsAppLink } from "@/utils/whatsapp";
 
 import { recordAudit } from "./audit.service";
@@ -15,11 +14,8 @@ import {
   type PlanBlockSummary,
 } from "./delivery.service";
 import { sendPlanDeliveryEmail } from "./email.service";
-import {
-  InvalidApprovalPinError,
-  PlanBlockWithoutDurationError,
-  PlanPinLockedError,
-} from "./errors";
+import { PlanBlockWithoutDurationError } from "./errors";
+import { assertPanelPin } from "./panel-pin.service";
 import type { RequestContext } from "./transfer.service";
 
 /**
@@ -33,9 +29,6 @@ import type { RequestContext } from "./transfer.service";
  *
  * El PDF y el mensaje no se guardan: solo el nombre del archivo y la fecha.
  */
-
-/** A quién se le cuentan los PIN: solo hay un Ferro, así que el bloqueo es para todo el panel. */
-const PIN_SUBJECT = "ferro";
 
 /** El PDF ya validado, con el nombre que verá el cliente. */
 export type PlanFile = { name: string; content: Uint8Array };
@@ -81,41 +74,24 @@ export async function resendPlan(
   return deliver(block, email, input, context, db);
 }
 
-/**
- * Comprueba el PIN. Cada intento se cuenta antes de comparar, así que con solicitudes simultáneas
- * nunca se prueban más de 5; uno correcto borra la cuenta.
- */
-async function assertPin(
+function assertPin(
   pin: string,
   context: RequestContext,
-  db: Db,
+  db: ReturnType<typeof getPrisma>,
   now: Date,
   pinHash: string | undefined,
 ): Promise<void> {
-  if (!pinHash) throw new ApprovalPinNotConfiguredError();
-  const rule = RATE_LIMITS.panelPlanEmailPin;
-  const attempt = await reserveAttempt(rule, PIN_SUBJECT, db, now);
-  if (!attempt.allowed) throw new PlanPinLockedError(attempt.retryAfterSeconds);
-  if (await verifyApprovalPin(pin, pinHash)) {
-    await clearAttempts(rule, PIN_SUBJECT, db);
-    return;
-  }
-  const locked = attempt.remaining === 0;
-  await recordAudit(
+  return assertPanelPin(
     {
-      action: "plan.pin_failed",
-      actor: "system",
-      entityType: "Panel",
-      entityId: "plan-email",
-      ip: context.ip,
-      userAgent: context.userAgent,
-      metadata: { failedAttempts: rule.limit - attempt.remaining, sendingLocked: locked },
+      pin,
+      pinHash,
+      rule: RATE_LIMITS.panelPlanEmailPin,
+      audit: { action: "plan.pin_failed", entityType: "Panel", entityId: "plan-email" },
     },
+    context,
     db,
+    now,
   );
-  throw locked
-    ? new PlanPinLockedError(rule.windowMs / 1000)
-    : new InvalidApprovalPinError(attempt.remaining);
 }
 
 function createAttempt(

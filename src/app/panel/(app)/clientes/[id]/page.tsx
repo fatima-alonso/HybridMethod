@@ -60,7 +60,7 @@ export default function PanelCustomerPage({ params }: PageProps<"/panel/clientes
 async function Customer({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
-  await requirePanelPageSession(id);
+  await requirePanelPageSession({ customerId: id });
 
   let customer: PanelCustomerDetail | null;
   try {

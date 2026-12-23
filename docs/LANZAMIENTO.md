@@ -40,7 +40,8 @@ Marca cada casilla al terminar. Ningún valor secreto se escribe en este archivo
 | `OTP_SESSION_SECRET` | `openssl rand -base64 48` | **otro** valor distinto |
 | `CRON_SECRET` | `openssl rand -base64 32` | **otro** valor distinto |
 | `CSP_MODE` | `enforce` (ver 6) | vacío hasta el paso 8 |
-| `PANEL_LOGIN_EMAIL` (Fase 9) | el correo de Ferro (o de prueba) | el correo de Ferro; sin ella nadie entra al panel |
+| `PANEL_LOGIN_EMAIL` (Fase 9) | el correo de Ferro (o de prueba) | el correo de Ferro; sin ella nadie entra al panel ni se pueden confirmar transferencias |
+| `PLAN_NOTICE_BUSINESS_DAYS` (Fase 14) | opcional; 3 si no se define | igual |
 
 - [ ] Las claves **live** de Stripe solo en el entorno *Production*, nunca en *Preview* ni *Development*.
 - [ ] Marcar como *Sensitive* las variables secretas (todas menos `APP_URL`, `CSP_MODE`, `FERRO_WHATSAPP_NUMBER`,
@@ -102,7 +103,7 @@ En **modo de prueba** para staging y en **modo live** para producción (repetir 
 - [ ] El cron exige su secreto: sin encabezado responde `401`; con `Authorization: Bearer <CRON_SECRET>` responde
       `200` (probar desde tu terminal, sin pegar el secreto en ningún chat).
 - [ ] `POST /api/webhooks/stripe` sin firma responde `400`.
-- [ ] Un enlace de confirmación de transferencia abierto en el navegador **no** cambia nada hasta enviar el PIN.
+- [ ] Abrir `/panel/transferencias` **no** cambia nada hasta enviar el PIN, y sin sesión manda a Entrar.
 - [ ] En Vercel, las claves live no aparecen en *Preview*; en Neon, la base de producción no es accesible con las
       credenciales de staging.
 - [ ] `https://staging.<dominio>/robots.txt` y `/sitemap.xml` usan el dominio de staging (vienen de `APP_URL`).
@@ -121,7 +122,8 @@ Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155`
 
 - [ ] **Pago único**: formulario → código por correo → tarjeta → correo de confirmación al cliente y aviso a Ferro.
 - [ ] **Suscripción**: igual, con un cupón; luego "Administrar mi suscripción" → portal → cancelar.
-- [ ] **Transferencia**: formulario → referencia → Ferro abre el enlace del correo → PIN → correo de bienvenida.
+- [ ] **Transferencia**: formulario → referencia → el correo de Ferro abre Transferencias en el panel → "Confirmar
+      pago" → PIN → correo de bienvenida.
 - [ ] **Entrega del plan**: el botón del correo de compra de Ferro abre la ficha del cliente en el panel (sin sesión, pide
       entrar y luego abre esa ficha) y ahí se registra la entrega con su duración.
 - [ ] **Panel (Fase 9)**: con `PANEL_LOGIN_EMAIL` en Vercel, entrar a `/panel` con el código del correo y el PIN;
@@ -152,6 +154,16 @@ Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155`
       a los 2 días con el cron; en staging el cron se llama a mano (paso 5).
 - [ ] **Publicar la Fase 13**: su migración solo agrega columnas. A los clientes que ya habían pagado no se les piden pruebas
       solas: siguen igual y Ferro se las pide desde la ficha si las quiere.
+- [ ] **Transferencias (Fase 14)**: con dos transferencias de prueba, confirmar una con el PIN (pasa a Confirmadas y llegan los
+      correos); en la otra, un PIN incorrecto no confirma nada. Si hay una vencida, confirmarla desde Vencidas. En celular y
+      en escritorio.
+- [ ] **Resumen diario (Fase 14)**: con algo pendiente, llamar al cron a mano (paso 5) en un día hábil: llega un correo con los
+      mismos números que el panel; al llamarlo otra vez no llega otro. En fin de semana o festivo no sale.
+- [ ] **Publicar la Fase 14** cuando hayan pasado **7 días o más** desde que se publicó el botón de entrega que abre el panel
+      (DECISIONS A46): borra la tabla de los botones anteriores, que dejan de abrir. Comprobar antes que `PANEL_LOGIN_EMAIL`
+      está en producción y que Ferro puede entrar al panel. Publicarla en un momento tranquilo: la migración corre antes del
+      build y, si el build falla, se corrige y se publica de nuevo. `TRANSFER_LINK_TTL_DAYS` se puede quitar de Vercel. Los
+      enlaces de transferencia ya enviados siguen funcionando hasta que vencen.
 - [ ] Página 404 (`/no-existe`), privacidad y condiciones se ven bien en el celular.
 - [ ] Vista previa del enlace en WhatsApp (pegar `https://staging.<dominio>` en un chat): sale la imagen y el título.
 

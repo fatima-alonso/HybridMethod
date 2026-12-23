@@ -1,15 +1,14 @@
 /**
- * Textos de la confirmación manual de transferencias (Fase 4): la página privada de Ferro y los
- * mensajes de `POST /api/transfers/confirm` y `/regenerate`.
+ * Textos de los enlaces de confirmación de los correos anteriores a la Fase 14 (DECISIONS A49): la
+ * página privada de Ferro y los mensajes de `POST /api/transfers/confirm`.
  */
 
 export const LINK_PROBLEM_MESSAGES = {
-  not_found: "Este enlace no es válido. Revisa que lo hayas copiado completo desde el correo.",
-  expired:
-    "Este enlace ya venció. El contrato sigue pendiente: genera un enlace nuevo con tu PIN y te llegará por correo.",
+  not_found: "Este enlace no es válido. Las transferencias por confirmar están en tu panel.",
+  expired: "Este enlace ya venció. Puedes confirmar el pago desde tu panel.",
   used: "Este enlace ya se usó: el pago de este contrato ya está confirmado.",
   invalidated:
-    "Este enlace ya no funciona (se generó uno más reciente o hubo 5 PIN incorrectos). El contrato sigue pendiente: genera un enlace nuevo con tu PIN.",
+    "Este enlace ya no funciona (la contratación cambió o hubo 5 PIN incorrectos). Puedes confirmar el pago desde tu panel.",
 } as const;
 
 export const API_MESSAGES = {
@@ -17,18 +16,12 @@ export const API_MESSAGES = {
     remaining === 1
       ? "PIN incorrecto. Te queda 1 intento con este enlace."
       : `PIN incorrecto. Te quedan ${remaining} intentos con este enlace.`,
-  invalidPinNoLink: "PIN incorrecto.",
   tooManyPinAttempts:
-    "PIN incorrecto. Hubo 5 intentos fallidos y este enlace se desactivó. El contrato sigue pendiente: genera un enlace nuevo con tu PIN.",
+    "PIN incorrecto. Hubo 5 intentos fallidos y este enlace se desactivó. Puedes confirmar el pago desde tu panel.",
   contractNotPending:
     "Este contrato ya no está pendiente de pago, así que no hay nada que confirmar.",
   pinNotConfigured:
     "La confirmación con PIN no está configurada en el servidor (falta FERRO_APPROVAL_PIN_HASH).",
-  contractNotFound: "No hay un contrato por transferencia con esa referencia.",
-  regenerated:
-    "Listo. Te enviamos un enlace nuevo a tu correo. Los enlaces anteriores ya no funcionan.",
-  regeneratedEmailFailed:
-    "Se generó un enlace nuevo, pero no se pudo enviar el correo. Intenta de nuevo en unos minutos.",
 } as const;
 
 export const CONFIRM_PAGE = {
@@ -80,14 +73,8 @@ export const CONFIRM_PAGE = {
   usedAt: (date: string) => `Se confirmó el ${date}.`,
   invalidTitle: "Enlace no disponible",
   notPendingTitle: "Nada que confirmar",
-  regenerateTitle: "Generar un enlace nuevo",
-  regenerateLead:
-    "Escribe la referencia del contrato y tu PIN. El enlace nuevo te llegará por correo y los anteriores dejarán de funcionar.",
-  regenerateNotAllowed:
-    "Este contrato ya no está pendiente de pago, así que no hace falta un enlace nuevo.",
-  referenceLabel: "Referencia del contrato",
-  regenerate: "Generar enlace nuevo",
-  regenerating: "Generando…",
+  alreadyPaid: "Este contrato ya no está pendiente de pago: no hay nada que confirmar.",
+  panel: "Ver transferencias en el panel",
   home: "Ir al inicio",
   unavailable: "No se pudo cargar la información. Intenta de nuevo en unos minutos.",
   networkError: "No hubo conexión con el servidor. Revisa tu internet e intenta de nuevo.",

@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: PANEL_META.loginTitle };
 /**
  * `GET /panel/entrar` (SDD §7.9): correo → código + PIN. Si ya hay una sesión válida, lleva a
  * Clientes. Con `?cliente=<id>` lleva a la ficha de ese cliente (botón del correo de compra,
- * DECISIONS A46).
+ * DECISIONS A46) y con `?seccion=transferencias`, a Transferencias (Fase 14, A49).
  */
 export default function PanelLoginPage({ searchParams }: PageProps<"/panel/entrar">) {
   return (
@@ -36,7 +36,7 @@ export default function PanelLoginPage({ searchParams }: PageProps<"/panel/entra
 
 async function LoginGate({ searchParams }: Pick<PageProps<"/panel/entrar">, "searchParams">) {
   await connection();
-  const redirectTo = pathAfterLogin((await searchParams).cliente, PANEL_HOME_PATH);
+  const redirectTo = pathAfterLogin(await searchParams, PANEL_HOME_PATH);
   const session = await readPanelPageSession().catch(() => null);
   if (session) redirect(redirectTo);
   return <PanelLoginForm redirectTo={redirectTo} />;

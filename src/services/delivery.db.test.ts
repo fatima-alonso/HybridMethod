@@ -2,16 +2,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { hashApprovalPin } from "@/lib/approval-pin";
 import { createTestPrisma, testDatabaseUrl, truncateAll } from "@/test/db";
-import { createPlanDeliveryLink } from "@/test/delivery-link";
 
 import type { DateString } from "@/utils/business-calendar";
 
-import {
-  DeliveryLinkUnavailableError,
-  InvalidDeliveryDateError,
-  NotFoundError,
-  StalePlanBlockError,
-} from "./errors";
+import { InvalidDeliveryDateError, NotFoundError, StalePlanBlockError } from "./errors";
 import { syncProgramCatalog } from "./program.service";
 
 const sendTransferPendingEmail = vi.fn();
@@ -24,16 +18,11 @@ vi.mock("./email.service", async (importOriginal) => ({
   sendPaymentReceivedEmail: (...args: unknown[]) => sendPaymentReceivedEmail(...args),
 }));
 
-const { createTransferApproval, requestTransfer } = await import("./transfer.service");
+const { requestTransfer } = await import("./transfer.service");
 const { createContract } = await import("./contract.service");
-const { confirmTransfer } = await import("./transfer-approval.service");
-const {
-  confirmDelivery,
-  correctDelivery,
-  getDeliveryView,
-  recordDeliveryFromPanel,
-  removeDelivery,
-} = await import("./delivery.service");
+const { confirmTransferFromPanel } = await import("./panel-transfers.service");
+const { correctDelivery, recordDeliveryFromPanel, removeDelivery } =
+  await import("./delivery.service");
 const { runDailyJobs, startOfBusinessDay } = await import("./cron.service");
 
 const PIN = "482917";
@@ -58,11 +47,9 @@ describe.skipIf(!testDatabaseUrl)("entrega del plan y cron diario (DECISIONS A19
   });
   afterAll(() => prisma.$disconnect());
 
-  const tokenFrom = (url: string, marker: string) => url.split(marker)[1]!;
-
-  /** Transferencia confirmada por Ferro en `paidAt`. Devuelve el token del botón de entrega. */
+  /** Transferencia confirmada por Ferro en `paidAt`. */
   async function paidMonth(email = "ana@example.com") {
-    await requestTransfer(
+    const { contract, program } = await requestTransfer(
       {
         verifiedEmail: email,
         fullName: "Ana López",
@@ -73,148 +60,19 @@ describe.skipIf(!testDatabaseUrl)("entrega del plan y cron diario (DECISIONS A19
       prisma,
       new Date(paidAt.getTime() - HOUR),
     );
-    const approvalUrl = (sendTransferPendingEmail.mock.calls.at(-1)?.[0] as { confirmUrl: string })
-      .confirmUrl;
-    const result = await confirmTransfer(
-      { token: tokenFrom(approvalUrl, "/transfer/confirm/"), pin: PIN },
+    return confirmTransferFromPanel(
+      {
+        contractId: contract.id,
+        programSlug: program.slug,
+        amount: contract.amount.toFixed(2),
+        pin: PIN,
+      },
       {},
       prisma,
       paidAt,
       pinHash,
     );
-    const deliveryToken = await createPlanDeliveryLink(result.servicePeriod.id, prisma, paidAt);
-    return { ...result, deliveryToken };
   }
-
-  describe("registro de la entrega", () => {
-    it("la página es de solo lectura y propone hoy como fecha", async () => {
-      const { deliveryToken } = await paidMonth();
-      const at = new Date("2026-11-26T18:00:00Z");
-      const view = await getDeliveryView(deliveryToken, prisma, at);
-      expect(view).toMatchObject({
-        state: "valid",
-        range: { minDate: "2026-11-24", maxDate: "2026-11-26" },
-        previousEndsOn: null,
-        details: { customerName: "Ana López", programName: "HM RUN" },
-      });
-      await getDeliveryView(deliveryToken, prisma, at);
-      expect(await prisma.planBlock.count()).toBe(0);
-    });
-
-    it("guarda la fecha elegida, marca el botón y audita", async () => {
-      const { deliveryToken, servicePeriod } = await paidMonth();
-      const at = new Date("2026-11-27T18:00:00Z");
-      const result = await confirmDelivery(
-        { token: deliveryToken, deliveredOn: "2026-11-25", weeks: 4 },
-        { ip: "203.0.113.9", userAgent: "vitest" },
-        prisma,
-        at,
-      );
-      expect(result).toEqual({
-        deliveredOn: "2026-11-25",
-        weeks: 4,
-        startsOn: "2026-11-25",
-        endsOn: "2026-12-22",
-        noticeOn: "2026-12-17",
-        alreadyRecorded: false,
-      });
-      const block = await prisma.planBlock.findFirstOrThrow();
-      expect(block).toMatchObject({ servicePeriodId: servicePeriod.id, recordedAt: at });
-      const period = await prisma.servicePeriod.findUniqueOrThrow({
-        where: { id: servicePeriod.id },
-        include: { deliveryLinks: true, contract: true },
-      });
-      expect(period.deliveryLinks[0]!.usedAt).toEqual(at);
-      // Solo es referencia: el contrato y su periodo no cambian.
-      expect(period.contract.status).toBe("active");
-      expect(period.startDate).toEqual(paidAt);
-      const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "plan.delivered" } });
-      expect(audit).toMatchObject({
-        actor: "ferro",
-        ip: "203.0.113.9",
-        entityType: "PlanBlock",
-        entityId: block.id,
-        metadata: { source: "email_link", deliveredOn: "2026-11-25", weeks: 4 },
-      });
-      expect(await getDeliveryView(deliveryToken, prisma, at)).toMatchObject({
-        state: "delivered",
-        block: { deliveredOn: "2026-11-25", weeks: 4, endsOn: "2026-12-22" },
-      });
-    });
-
-    it("rechaza una fecha futura o anterior al pago", async () => {
-      const { deliveryToken } = await paidMonth();
-      const at = new Date("2026-11-27T18:00:00Z");
-      await expect(
-        confirmDelivery(
-          { token: deliveryToken, deliveredOn: "2026-11-28", weeks: 4 },
-          {},
-          prisma,
-          at,
-        ),
-      ).rejects.toMatchObject({ constructor: InvalidDeliveryDateError, reason: "future" });
-      await expect(
-        confirmDelivery(
-          { token: deliveryToken, deliveredOn: "2026-11-23", weeks: 4 },
-          {},
-          prisma,
-          at,
-        ),
-      ).rejects.toMatchObject({ reason: "before_payment" });
-      expect(await prisma.planBlock.count()).toBe(0);
-    });
-
-    it("una segunda vez (con este u otro botón) devuelve la fecha ya registrada sin cambiarla", async () => {
-      const { deliveryToken } = await paidMonth();
-      const at = new Date("2026-11-27T18:00:00Z");
-      await confirmDelivery(
-        { token: deliveryToken, deliveredOn: "2026-11-25", weeks: 4 },
-        {},
-        prisma,
-        at,
-      );
-      const again = await confirmDelivery(
-        { token: deliveryToken, deliveredOn: "2026-11-27", weeks: 4 },
-        {},
-        prisma,
-        at,
-      );
-      expect(again).toMatchObject({ deliveredOn: "2026-11-25", alreadyRecorded: true });
-      expect(await prisma.auditLog.count({ where: { action: "plan.delivered" } })).toBe(1);
-    });
-
-    it("dos botones del mismo mes al mismo tiempo registran una sola fecha", async () => {
-      const { deliveryToken, servicePeriod } = await paidMonth();
-      const other = await createPlanDeliveryLink(servicePeriod.id, prisma, paidAt);
-      const at = new Date("2026-11-27T18:00:00Z");
-      const results = await Promise.all([
-        confirmDelivery(
-          { token: deliveryToken, deliveredOn: "2026-11-25", weeks: 4 },
-          {},
-          prisma,
-          at,
-        ),
-        confirmDelivery({ token: other, deliveredOn: "2026-11-26", weeks: 4 }, {}, prisma, at),
-      ]);
-      expect(results.filter((r) => !r.alreadyRecorded)).toHaveLength(1);
-      expect(new Set(results.map((r) => r.deliveredOn)).size).toBe(1);
-    });
-
-    it("un botón vencido o inexistente no sirve", async () => {
-      const { deliveryToken } = await paidMonth();
-      const later = new Date(paidAt.getTime() + 8 * DAY);
-      expect(await getDeliveryView(deliveryToken, prisma, later)).toEqual({ state: "expired" });
-      await expect(
-        confirmDelivery(
-          { token: deliveryToken, deliveredOn: "2026-11-25", weeks: 4 },
-          {},
-          prisma,
-          later,
-        ),
-      ).rejects.toMatchObject({ constructor: DeliveryLinkUnavailableError, reason: "expired" });
-      expect(await getDeliveryView("x".repeat(43), prisma, later)).toEqual({ state: "not_found" });
-    });
-  });
 
   describe("desde el panel, por bloques (Fase 10, DECISIONS A44)", () => {
     const at = (day: string) => new Date(`${day}T18:00:00Z`);
@@ -246,7 +104,7 @@ describe.skipIf(!testDatabaseUrl)("entrega del plan y cron diario (DECISIONS A19
     const day = (value: Date | null) => value?.toISOString().slice(0, 10);
 
     it("registra el primer bloque desde el día de la entrega y audita el origen", async () => {
-      const { deliver, servicePeriod, deliveryToken } = await customerWithMonth();
+      const { deliver, servicePeriod } = await customerWithMonth();
       const block = await deliver("2026-11-26", 3);
       expect([day(block.startsOn), day(block.endsOn), block.weeks]).toEqual([
         "2026-11-26",
@@ -259,10 +117,6 @@ describe.skipIf(!testDatabaseUrl)("entrega del plan y cron diario (DECISIONS A19
         actor: "ferro",
         ip: "203.0.113.7",
         metadata: { source: "panel", deliveredOn: "2026-11-26", weeks: 3, endsOn: "2026-12-16" },
-      });
-      // El botón del correo de ese mes muestra lo registrado.
-      expect(await getDeliveryView(deliveryToken, prisma, at("2026-11-27"))).toMatchObject({
-        state: "delivered",
       });
     });
 
@@ -309,7 +163,7 @@ describe.skipIf(!testDatabaseUrl)("entrega del plan y cron diario (DECISIONS A19
     });
 
     it("dos registros al mismo tiempo dejan un solo bloque", async () => {
-      const { customerId, deliveryToken } = await customerWithMonth();
+      const { customerId } = await customerWithMonth();
       const record = () =>
         recordDeliveryFromPanel(
           { customerId, latestBlockId: null, deliveredOn: "2026-11-26", weeks: 4 },
@@ -322,15 +176,6 @@ describe.skipIf(!testDatabaseUrl)("entrega del plan y cron diario (DECISIONS A19
       expect(results.find((r) => r.status === "rejected")).toMatchObject({
         reason: expect.any(StalePlanBlockError),
       });
-      // El botón del correo, después: devuelve lo registrado sin crear otro.
-      expect(
-        await confirmDelivery(
-          { token: deliveryToken, deliveredOn: "2026-11-26", weeks: 6 },
-          {},
-          prisma,
-          at("2026-11-26"),
-        ),
-      ).toMatchObject({ alreadyRecorded: true, weeks: 4 });
       expect(await prisma.planBlock.count()).toBe(1);
     });
 
@@ -383,7 +228,7 @@ describe.skipIf(!testDatabaseUrl)("entrega del plan y cron diario (DECISIONS A19
     });
 
     it("quita solo el más reciente: el anterior vuelve a serlo y el mes admite otra entrega", async () => {
-      const { deliver, customerId, deliveryToken } = await customerWithMonth();
+      const { deliver, customerId } = await customerWithMonth();
       const first = await deliver("2026-11-26", 1);
       const second = await deliver("2026-11-27", 1);
       const remove = (blockId: string) => removeDelivery({ blockId }, {}, prisma, at("2026-11-28"));
@@ -392,9 +237,7 @@ describe.skipIf(!testDatabaseUrl)("entrega del plan y cron diario (DECISIONS A19
       await expect(remove(second.id)).rejects.toBeInstanceOf(StalePlanBlockError);
       expect((await latestBlock(customerId))!.id).toBe(first.id);
       await remove(first.id);
-      expect(await getDeliveryView(deliveryToken, prisma, at("2026-11-28"))).toMatchObject({
-        state: "valid",
-      });
+      expect(await latestBlock(customerId)).toBeNull();
       // Se conservan en la BD, marcados como quitados.
       expect(await prisma.planBlock.count({ where: { removedAt: { not: null } } })).toBe(2);
       expect(await prisma.auditLog.count({ where: { action: "plan.removed" } })).toBe(2);
@@ -441,13 +284,6 @@ describe.skipIf(!testDatabaseUrl)("entrega del plan y cron diario (DECISIONS A19
     });
   });
 
-  it("el cron ya no manda recordatorios por cliente ni crea botones (DECISIONS B20 d)", async () => {
-    await paidMonth();
-    // Jueves 26 de noviembre, día hábil, con la entrega pendiente.
-    await runDailyJobs(prisma, new Date("2026-11-26T15:00:00Z"));
-    expect(await prisma.planDeliveryLink.count()).toBe(1);
-  });
-
   it("startOfBusinessDay es la medianoche de Ciudad de México", () => {
     expect(startOfBusinessDay("2026-11-25").toISOString()).toBe("2026-11-25T06:00:00.000Z");
   });
@@ -489,8 +325,18 @@ describe.skipIf(!testDatabaseUrl)("entrega del plan y cron diario (DECISIONS A19
       prisma,
       december,
     );
-    const { token } = await createTransferApproval(late.id, prisma, december);
-    const second = await confirmTransfer({ token, pin: PIN }, {}, prisma, december, pinHash);
+    const second = await confirmTransferFromPanel(
+      {
+        contractId: late.id,
+        programSlug: "hm-run",
+        amount: late.amount.toFixed(2),
+        pin: PIN,
+      },
+      {},
+      prisma,
+      december,
+      pinHash,
+    );
     expect(second.contract.status).toBe("scheduled");
 
     const result = await runDailyJobs(prisma, new Date("2026-12-24T17:00:00Z"));

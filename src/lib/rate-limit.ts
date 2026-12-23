@@ -111,7 +111,7 @@ export async function purgeRateLimitBuckets(
   return count;
 }
 
-/** Límites de las Fases 3 a 13 (DECISIONS A16, A23, A26, A43, A45, A47, A48). */
+/** Límites de las Fases 3 a 14 (DECISIONS A16, A23, A26, A43, A45, A47 a A49). */
 export const RATE_LIMITS = {
   /** Pedir código: por IP. */
   otpRequestIp: { scope: "otp-request:ip", limit: 20, windowMs: 60 * 60 * 1000 },
@@ -130,15 +130,6 @@ export const RATE_LIMITS = {
   portalIp: { scope: "portal:ip", limit: 10, windowMs: 60 * 60 * 1000 },
   /** Confirmar una transferencia: por IP (además de los 5 PIN por enlace). */
   transferConfirmIp: { scope: "transfer-confirm:ip", limit: 20, windowMs: 15 * 60 * 1000 },
-  /** Regenerar un enlace: por IP y en total, porque no hay un enlace que cuente los PIN. */
-  transferRegenerateIp: { scope: "transfer-regenerate:ip", limit: 10, windowMs: 60 * 60 * 1000 },
-  /** Registrar la entrega del plan: por IP (SDD §7.8). */
-  planDeliveryIp: { scope: "plan-delivery:ip", limit: 30, windowMs: 15 * 60 * 1000 },
-  transferRegenerateGlobal: {
-    scope: "transfer-regenerate:global",
-    limit: 30,
-    windowMs: 60 * 60 * 1000,
-  },
   /**
    * Inicio de sesión del panel (Fase 9, DECISIONS A43). Pedir el código: por IP y por correo (se
    * cuentan igual para cualquier correo, así la respuesta no revela cuál está autorizado).
@@ -163,6 +154,11 @@ export const RATE_LIMITS = {
   panelPlanEmailIp: { scope: "panel-plan-email:ip", limit: 40, windowMs: 15 * 60 * 1000 },
   /** PIN incorrectos seguidos al enviar un plan, en total: con 5, envíos bloqueados 15 minutos. */
   panelPlanEmailPin: { scope: "panel-plan-email:pin", limit: 5, windowMs: 15 * 60 * 1000 },
+  /**
+   * PIN incorrectos seguidos al confirmar una transferencia desde el panel, en total: con 5, se
+   * bloquean las confirmaciones 15 minutos (Fase 14, DECISIONS A49).
+   */
+  panelTransferPin: { scope: "panel-transfer:pin", limit: 5, windowMs: 15 * 60 * 1000 },
   /** Mandarle a un cliente el enlace de sus pruebas: por cliente (Fase 13, DECISIONS A48). */
   panelTestsEmailCustomer: {
     scope: "panel-tests-email:customer",

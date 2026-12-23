@@ -2,7 +2,6 @@ import type {
   Contract,
   ContractStatus,
   Customer,
-  Payment,
   Program,
   TransferApproval,
 } from "@/generated/prisma/client";
@@ -12,37 +11,30 @@ import { hashToken, isWellFormedToken } from "@/lib/crypto";
 import { getPrisma, type Db } from "@/lib/prisma";
 
 import { recordAudit } from "./audit.service";
-import { effectiveContractStatus, markContractPaid } from "./contract.service";
+import { effectiveContractStatus } from "./contract.service";
 import {
   ContractNotPendingError,
   InvalidApprovalPinError,
-  NotFoundError,
   TransferLinkUnavailableError,
   type TransferLinkProblem,
 } from "./errors";
-import { sendPaidNotifications } from "./payment-notifications.service";
-import { recordSucceededPayment } from "./payment.service";
 import {
-  createServicePeriod,
-  nextOneMonthPeriod,
-  type NewServicePeriod,
-} from "./service-period.service";
-import {
-  createTransferApproval,
-  formatContractAmount,
-  sendTransferPendingNotification,
-  TRANSFER_APPROVAL_MAX_PIN_ATTEMPTS,
-  type RequestContext,
-} from "./transfer.service";
+  isUnpaid,
+  notifyTransferPaid,
+  settleTransfer,
+  type SettledTransfer,
+} from "./transfer-settlement.service";
+import { formatContractAmount, type RequestContext } from "./transfer.service";
 
 /**
- * Confirmación manual de transferencias (RF-11, RF-12, RF-20, RN-04, RN-05, DECISIONS A5, A7).
+ * Enlaces de confirmación de los correos anteriores a la Fase 14 (RF-11, RF-12, RN-04, RN-05,
+ * DECISIONS A5, A7, A49). La app ya no los crea: las transferencias se confirman en el panel
+ * (`panel-transfers.service`). Los que se enviaron siguen funcionando hasta que vencen, a los 7 días.
  *
  * - `getTransferApprovalView`: lo que muestra `GET /transfer/confirm/[token]`. Solo lectura: no
  *   toca el token ni el contrato (un escáner de correo que abra el enlace no cambia nada).
  * - `confirmTransfer`: `POST /api/transfers/confirm` con `{ token, pin }`. Es la única acción: no
  *   existe `reject`.
- * - `regenerateTransferLink`: `POST /api/transfers/regenerate` con `{ reference, pin }`.
  *
  * Cada intento de PIN sobre un enlace se cuenta con un compare-and-set ANTES de comparar el PIN
  * (como los OTP, DECISIONS A16): con solicitudes simultáneas nunca se prueban más de 5 PIN por
@@ -50,17 +42,8 @@ import {
  * siendo el número de PIN incorrectos.
  */
 
+export const TRANSFER_APPROVAL_MAX_PIN_ATTEMPTS = 5;
 export const TRANSFER_METHOD_LABEL = "Transferencia bancaria";
-
-/**
- * Estados en que una transferencia todavía se puede confirmar o regenerar: pendiente, o vencida
- * (pago tardío: si llegó el dinero, se respeta, DECISIONS A20).
- */
-const UNPAID: readonly ContractStatus[] = ["pending_payment", "expired"];
-
-function isUnpaid(status: ContractStatus): status is "pending_payment" | "expired" {
-  return UNPAID.includes(status);
-}
 
 type ApprovalWithContract = TransferApproval & {
   contract: Contract & { customer: Customer; program: Program };
@@ -116,8 +99,8 @@ export type TransferApprovalView =
       serviceStartDate: Date | null;
       serviceEndDate: Date | null;
     }
-  /** El enlace expiró o se invalidó. `canRegenerate` si el contrato sigue pendiente (RF-20). */
-  | { state: "expired" | "invalidated"; reference: string; canRegenerate: boolean }
+  /** El enlace expiró o se invalidó. `unpaid` si el contrato todavía se puede confirmar en el panel. */
+  | { state: "expired" | "invalidated"; reference: string; unpaid: boolean }
   /** El enlace sería válido, pero el contrato ya no está pendiente (no debería ocurrir). */
   | { state: "contract_not_pending"; reference: string; status: ContractStatus };
 
@@ -149,7 +132,7 @@ export async function getTransferApprovalView(
     return {
       state,
       reference: contract.reference,
-      canRegenerate: isUnpaid(contract.status),
+      unpaid: isUnpaid(contract.status),
     };
   }
   if (!isUnpaid(contract.status)) {
@@ -179,21 +162,6 @@ export async function getTransferApprovalView(
 // ─── Confirmación ───────────────────────────────────────────────────────────
 
 export type ConfirmTransferInput = { token: string; pin: string };
-
-export type ConfirmTransferResult = {
-  contract: Contract;
-  payment: Payment;
-  servicePeriod: NewServicePeriod;
-  customer: Customer;
-  program: Program;
-  /** `true` si el contrato ya había vencido (pago tardío, DECISIONS A20). */
-  paidAfterExpiry: boolean;
-};
-
-function pinHashOrThrow(pinHash: string | undefined): string {
-  if (!pinHash) throw new ApprovalPinNotConfiguredError();
-  return pinHash;
-}
 
 /** Vuelve a leer el enlace para explicar por qué una operación atómica no lo pudo usar. */
 async function unavailableError(
@@ -232,12 +200,9 @@ async function reservePinAttempt(approvalId: string, db: Db, now: Date): Promise
  *    pendiente o vencido (pago tardío, DECISIONS A20).
  * 2. Cuenta el intento y verifica el PIN. Si es incorrecto, lo registra en la auditoría; al quinto
  *    error invalida el enlace. El contrato sigue en `pending_payment` (RF-20).
- * 3. En una sola transacción: marca el enlace como usado (`approvedBy = "ferro"`), crea el Payment,
- *    el ServicePeriod (un mes desde la confirmación, o desde que termine el mes vigente si pagó por
- *    adelantado) y su botón de entrega, pasa el contrato a `active` (o `scheduled`) y escribe la
- *    auditoría con IP y user-agent (DECISIONS A19, A20, A23).
- * 4. Después envía Transfer Confirmed y Welcome al cliente y Payment Received a Ferro, con el botón
- *    "Registrar entrega del plan" (abre la ficha del cliente en el panel). Un fallo de correo se registra y nunca revierte el pago.
+ * 3. En una sola transacción: marca el enlace como usado (`approvedBy = "ferro"`) y registra el pago
+ *    (`settleTransfer`).
+ * 4. Después envía los correos (`notifyTransferPaid`).
  */
 export async function confirmTransfer(
   input: ConfirmTransferInput,
@@ -245,8 +210,8 @@ export async function confirmTransfer(
   db = getPrisma(),
   now: Date = new Date(),
   pinHash: string | undefined = getConfig().FERRO_APPROVAL_PIN_HASH,
-): Promise<ConfirmTransferResult> {
-  const hash = pinHashOrThrow(pinHash);
+): Promise<SettledTransfer> {
+  if (!pinHash) throw new ApprovalPinNotConfiguredError();
 
   const approval = await findApproval(input.token, db);
   if (!approval) throw new TransferLinkUnavailableError("not_found");
@@ -260,7 +225,7 @@ export async function confirmTransfer(
   const attempts = await reservePinAttempt(approval.id, db, now);
   if (attempts === null) throw await unavailableError(approval.id, db, now);
 
-  if (!(await verifyApprovalPin(input.pin, hash))) {
+  if (!(await verifyApprovalPin(input.pin, pinHash))) {
     const remaining = TRANSFER_APPROVAL_MAX_PIN_ATTEMPTS - attempts;
     await db.$transaction(async (tx) => {
       if (remaining <= 0) {
@@ -290,7 +255,7 @@ export async function confirmTransfer(
   }
 
   const result = await db.$transaction(async (tx) => {
-    // Mismo orden de bloqueo que la regeneración (contrato → enlace) para no provocar un deadlock.
+    // Mismo orden de bloqueo que el panel (contrato → enlace) para no provocar un deadlock.
     const locked = await tx.$queryRaw<Array<{ status: ContractStatus }>>`
       SELECT "status" FROM "contracts" WHERE "id" = ${contract.id}::uuid FOR UPDATE`;
     const lockedStatus = locked[0]?.status;
@@ -302,183 +267,8 @@ export async function confirmTransfer(
     if (!lockedStatus || !isUnpaid(lockedStatus)) {
       throw new ContractNotPendingError(contract.reference, lockedStatus ?? "unknown");
     }
-    // Vencido en la BD, o pendiente con 7 días sin actividad que el cron todavía no venció.
-    const paidAfterExpiry =
-      effectiveContractStatus({ ...contract, status: lockedStatus }, now) === "expired";
-
-    const period = await nextOneMonthPeriod(contract, now, tx);
-    const paid = await markContractPaid(contract.id, period, tx, now, { from: lockedStatus });
-    const payment = await recordSucceededPayment(paid, "transfer", tx, now);
-    const servicePeriod = await createServicePeriod(
-      { contract: paid, payment, paidAt: now, ...period },
-      tx,
-    );
-    await recordAudit(
-      {
-        action: "transfer.approved",
-        actor: "ferro",
-        entityType: "Contract",
-        entityId: contract.id,
-        ip: context.ip,
-        userAgent: context.userAgent,
-        metadata: {
-          reference: contract.reference,
-          approvalId: approval.id,
-          paymentId: payment.id,
-          servicePeriodId: servicePeriod.id,
-          amount: payment.amount.toFixed(2),
-          currency: payment.currency,
-          status: paid.status,
-          serviceStartDate: period.serviceStartDate.toISOString(),
-          serviceEndDate: period.serviceEndDate.toISOString(),
-        },
-      },
-      tx,
-    );
-    if (paidAfterExpiry) {
-      await recordAudit(
-        {
-          action: "contract.paid_after_expiry",
-          actor: "ferro",
-          entityType: "Contract",
-          entityId: contract.id,
-          ip: context.ip,
-          userAgent: context.userAgent,
-          metadata: { reference: contract.reference, method: "transfer" },
-        },
-        tx,
-      );
-    }
-    return {
-      contract: paid,
-      payment,
-      servicePeriod,
-      paidAfterExpiry,
-    };
+    return settleTransfer(contract, lockedStatus, tx, now, context, { approvalId: approval.id });
   });
-
-  const full: ConfirmTransferResult = {
-    ...result,
-    customer: contract.customer,
-    program: contract.program,
-  };
-  await sendPaidNotifications(
-    {
-      contract: full.contract,
-      customer: full.customer,
-      program: full.program,
-      servicePeriod: full.servicePeriod,
-      method: "transfer",
-      amount: full.payment.amount.toFixed(2) as `${number}`,
-      currency: full.payment.currency,
-      failureAuditAction: "transfer.notification_failed",
-    },
-    db,
-  );
-  return full;
-}
-
-// ─── Regeneración del enlace ────────────────────────────────────────────────
-
-export type RegenerateTransferLinkInput = { reference: string; pin: string };
-
-export type RegenerateTransferLinkResult = {
-  reference: string;
-  expiresAt: Date;
-  /** `false` si el enlace se generó pero el correo a Ferro falló (se puede volver a intentar). */
-  emailed: boolean;
-};
-
-/**
- * Genera un enlace nuevo para un contrato por transferencia que sigue sin pagar: pendiente, o
- * vencido para un pago tardío (RF-20, SDD §7.6, DECISIONS A20). En un pendiente cuenta como
- * actividad. Exige el PIN de Ferro. Invalida los enlaces anteriores y envía el nuevo
- * solo al correo de Ferro: el token nunca aparece en la respuesta.
- *
- * Con un PIN incorrecto la respuesta es la misma exista o no la referencia.
- */
-export async function regenerateTransferLink(
-  input: RegenerateTransferLinkInput,
-  context: RequestContext = {},
-  db = getPrisma(),
-  now: Date = new Date(),
-  pinHash: string | undefined = getConfig().FERRO_APPROVAL_PIN_HASH,
-): Promise<RegenerateTransferLinkResult> {
-  const hash = pinHashOrThrow(pinHash);
-  const contract = await db.contract.findUnique({
-    where: { reference: input.reference },
-    include: { customer: true, program: true },
-  });
-
-  if (!(await verifyApprovalPin(input.pin, hash))) {
-    await recordAudit(
-      {
-        action: "transfer.pin_failed",
-        actor: "system",
-        entityType: "Contract",
-        entityId: contract?.id ?? "unknown",
-        ip: context.ip,
-        userAgent: context.userAgent,
-        metadata: { reference: input.reference, operation: "regenerate" },
-      },
-      db,
-    );
-    throw new InvalidApprovalPinError(null);
-  }
-
-  if (!contract || contract.paymentType !== "transfer") {
-    throw new NotFoundError("Contrato por transferencia", input.reference);
-  }
-  if (!isUnpaid(contract.status)) {
-    throw new ContractNotPendingError(contract.reference, contract.status);
-  }
-
-  const approval = await db.$transaction(async (tx) => {
-    // Serializa con una confirmación simultánea: el contrato debe seguir sin pagar al regenerar.
-    const locked = await tx.$queryRaw<Array<{ status: ContractStatus }>>`
-      SELECT "status" FROM "contracts" WHERE "id" = ${contract.id}::uuid FOR UPDATE`;
-    const lockedStatus = locked[0]?.status;
-    if (!lockedStatus || !isUnpaid(lockedStatus)) {
-      throw new ContractNotPendingError(contract.reference, lockedStatus ?? "unknown");
-    }
-    if (lockedStatus === "pending_payment") {
-      await tx.contract.update({ where: { id: contract.id }, data: { lastActivityAt: now } });
-    }
-    const created = await createTransferApproval(contract.id, tx, now);
-    await recordAudit(
-      {
-        action: "transfer.link_regenerated",
-        actor: "ferro",
-        entityType: "Contract",
-        entityId: contract.id,
-        ip: context.ip,
-        userAgent: context.userAgent,
-        metadata: { reference: contract.reference, expiresAt: created.expiresAt.toISOString() },
-      },
-      tx,
-    );
-    return created;
-  });
-
-  let emailed = true;
-  try {
-    await sendTransferPendingNotification(contract.customer, contract, contract.program, approval);
-  } catch (error) {
-    emailed = false;
-    console.error(
-      `[transfer] No se pudo enviar el enlace regenerado de ${contract.reference}:`,
-      error instanceof Error ? error.name : "error desconocido",
-    );
-    await recordAudit(
-      {
-        action: "transfer.notification_failed",
-        actor: "system",
-        entityType: "Contract",
-        entityId: contract.id,
-        metadata: { reference: contract.reference, email: "transfer_pending_regenerated" },
-      },
-      db,
-    ).catch(() => undefined);
-  }
-  return { reference: contract.reference, expiresAt: approval.expiresAt, emailed };
+  await notifyTransferPaid(result, db);
+  return result;
 }

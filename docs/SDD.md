@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.28 |
+| **Versión** | 1.29 |
 | **Estado** | Diseño técnico actualizado |
 | **Relacionado con** | SRS v1.18 |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
@@ -20,6 +20,7 @@
 | 1.10 | 2026-11-25 | Fase 4, parte 2 (DECISIONS A25): §4 `contract-request`, `service-period`, `delivery` y `cron` services; §7.3 respuestas (`outcome`, 201/200, 409) y `pendingAction`; §7.8 festivos de la LFT, horario del cron y reintento de recordatorios. |
 | 1.9 | 2026-11-24 | Fase 4, confirmación de transferencias (DECISIONS A23): §4 `transfer-approval.service`; §7.6 conteo de intentos antes de comparar el PIN, respuestas y rate limits de la confirmación y la regeneración; §9.3 PIN de 6 a 12 dígitos solo con bcrypt. |
 | 1.20 | 2026-12-04 | Fase 7C, revisión de seguridad (DECISIONS A36): §4 `security-headers`; §9.5 encabezados de seguridad, CSP en Report-Only, rutas `POST` solo JSON, IP de los rate limits; §9.6 los códigos de verificación se borran un día después de vencer. |
+| 1.29 | 2026-12-23 | Fase 14 (DECISIONS A49): §4 `panel-transfers`, `transfer-settlement`, `panel-pin` y `daily-summary` services; §5 DailySummary, sin PlanDeliveryLink, TransferApproval ya no se crea; §6.2 Transfer Pending al panel y Daily Summary; §7.6 sin regeneración; §7.8 resumen en el cron; §7.9 transferencias; §8.4, §8.6, §8.9; §9.1 `PLAN_NOTICE_BUSINESS_DAYS`; §9.3; §9.7; §10; §12. |
 | 1.28 | 2026-12-22 | Fase 13 (DECISIONS A48): §4 `initial-tests-jobs.service`, `test-guides` y `assets/guias/`; §5 InitialTest con `reminderDueOn`, `reminderSentAt` y `cancelledAt`; §6.2 Welcome con pruebas y Tests Request; §7.8 recordatorio y borrado en el cron; §7.9 filtro `pruebas`; §7.10 envío por correo; §8.8; §12.3. |
 | 1.27 | 2026-12-22 | Fase 12 (DECISIONS A47): entidades InitialTest e InitialTestLink (§5), correo Initial Tests (§6.2), §7.10 pruebas iniciales, §8.8, §9.3, §9.4, §10 y §12. |
 | 1.26 | 2026-12-22 | El botón de entrega de los correos abre la ficha del panel (DECISIONS A46): §5.3 PlanDeliveryLink ya no se crea; §7.8; §7.9 `?cliente=` al entrar; §8.6; §9.3. |
@@ -154,7 +155,7 @@ the-hybrid-method/
 │   │   ├── opengraph-image.png   # imagen para redes sociales, 1200×630 (Fase 8)
 │   │   ├── panel/                # panel de Ferro (Fase 9): su propio marco, sin header ni footer públicos
 │   │   │   ├── entrar/           # correo → código + PIN
-│   │   │   └── (app)/clientes/   # lista con filtros y ficha [id]
+│   │   │   └── (app)/            # clientes/ (lista con filtros y ficha [id]) y transferencias/ (Fase 14)
 │   │   ├── (site)/               # páginas públicas con header y footer (el grupo no cambia las URLs)
 │   │   │   ├── page.tsx
 │   │   │   ├── programs/
@@ -162,9 +163,7 @@ the-hybrid-method/
 │   │   │   ├── verify/
 │   │   │   ├── payment/
 │   │   │   ├── transfer/
-│   │   │   │   └── confirm/[token]/
-│   │   │   ├── plan/
-│   │   │   │   └── entrega/[token]/
+│   │   │   │   └── confirm/[token]/  # solo enlaces de correos anteriores a la Fase 14
 │   │   │   ├── pruebas/[token]/      # formulario de pruebas iniciales del cliente (Fase 12)
 │   │   │   ├── confirmation/
 │   │   │   ├── pago/
@@ -177,9 +176,8 @@ the-hybrid-method/
 │   │       ├── checkout/
 │   │       ├── transfers/
 │   │       ├── portal/
-│   │       ├── plan-delivery/
 │   │       ├── initial-tests/    # save, submit (Fase 12)
-│   │       ├── panel/            # login/request, login/confirm, logout, logout-all, deliveries, deliveries/correct, deliveries/remove, deliveries/email, deliveries/resend, initial-tests/link, initial-tests/email, initial-tests/cancel (Fases 9 a 13)
+│   │       ├── panel/            # login/request, login/confirm, logout, logout-all, deliveries, deliveries/correct, deliveries/remove, deliveries/email, deliveries/resend, initial-tests/link, initial-tests/email, initial-tests/cancel, transfers/confirm (Fases 9 a 14)
 │   │       ├── cron/
 │   │       ├── verification/
 │   │       └── webhooks/
@@ -220,7 +218,11 @@ the-hybrid-method/
 │   │   ├── portal.service.ts                     # sesión del Customer Portal (Fase 7)
 │   │   ├── discount.service.ts                   # cupones de Stripe en pagos y facturas (Fase 7B)
 │   │   ├── transfer.service.ts
-│   │   ├── transfer-approval.service.ts
+│   │   ├── transfer-approval.service.ts  # enlaces de correos anteriores a la Fase 14
+│   │   ├── transfer-settlement.service.ts # registra el pago de una transferencia, desde el panel o un enlace (Fase 14)
+│   │   ├── panel-transfers.service.ts # transferencias del panel: listas y confirmar con PIN (Fase 14)
+│   │   ├── panel-pin.service.ts      # PIN dentro del panel, con bloqueo temporal (Fases 11 y 14)
+│   │   ├── daily-summary.service.ts  # resumen diario para Ferro (Fase 14)
 │   │   ├── contract-request.service.ts
 │   │   ├── service-period.service.ts
 │   │   ├── delivery.service.ts
@@ -261,7 +263,7 @@ Entidades principales:
 - TransferApproval
 - PlanBlock
 - PlanEmail
-- PlanDeliveryLink
+- DailySummary
 - InitialTest
 - InitialTestLink
 - OTPVerification
@@ -289,7 +291,6 @@ Customer ──1:N──> PlanBlock         (planes entregados, uno detrás de o
 Program  ──1:N──> PlanBlock
 ServicePeriod ──1:N──> PlanBlock    (mes pagado en que se entregó)
 PlanBlock ──1:N──> PlanEmail        (intentos de enviar su PDF)
-ServicePeriod ──1:N──> PlanDeliveryLink (el botón del correo de compra; antes de la Fase 9, uno por recordatorio)
 Customer ──1:N──> InitialTest       (pruebas iniciales, con su historial)
 Program  ──1:N──> InitialTest
 InitialTest ──1:N──> InitialTestLink (enlaces del cliente a su formulario)
@@ -298,6 +299,7 @@ Subscription ──1:N──> Payment       (un Payment por cada factura pagada)
 
 WebhookEvent                        registro independiente de eventos
 AuditLog                            registro independiente de operaciones sensibles
+DailySummary                        un registro por día del resumen enviado a Ferro
 AuthSession                         sesiones del panel, independientes (subject = "panel:ferro")
 ```
 
@@ -355,7 +357,7 @@ Representa una contratación específica.
 | stripeCheckoutSessionId | String? (UNIQUE) | Sesión de Checkout asociada |
 | serviceStartDate | DateTime? | Inicio del periodo vigente (copia del ServicePeriod vigente) |
 | serviceEndDate | DateTime? | Fin del periodo vigente (copia del ServicePeriod vigente) |
-| lastActivityAt | DateTime | Última actividad mientras está pendiente: creación, reanudación, cambio o regeneración del enlace (DECISIONS A20) |
+| lastActivityAt | DateTime | Última actividad mientras está pendiente: creación, reanudación o cambio (DECISIONS A20) |
 | createdAt | DateTime | Fecha de creación |
 | updatedAt | DateTime | Última actualización |
 
@@ -488,7 +490,7 @@ Estados: `incomplete`, `active`, `past_due`, `canceled`, `unpaid`.
 Stripe es la fuente principal del estado de facturación. La base de datos local mantiene una copia sincronizada mediante webhooks.
 
 #### TransferApproval
-Controla los enlaces privados para confirmar transferencias.
+Controla los enlaces privados para confirmar transferencias. **Ya no se crean** (Fase 14, DECISIONS A49): se confirma en el panel. La tabla se conserva para los correos ya enviados.
 
 | Campo | Tipo | Descripción |
 |---|---|---|
@@ -498,11 +500,11 @@ Controla los enlaces privados para confirmar transferencias.
 | expiresAt | DateTime | Expiración (por defecto, 7 días) |
 | pinAttempts | Integer | Intentos con PIN incorrecto |
 | usedAt | DateTime? | Fecha en que se usó para aprobar |
-| invalidatedAt | DateTime? | Fecha de invalidación (regeneración o exceso de intentos) |
+| invalidatedAt | DateTime? | Fecha de invalidación (exceso de intentos, cambio de la contratación o pago confirmado en el panel) |
 | approvedBy | String? | Identidad del aprobador (`"ferro"`) |
 | createdAt | DateTime | Creación |
 
-Un token es válido solo si `usedAt`, `invalidatedAt` son nulos, `expiresAt > now` y `pinAttempts < 5`. Al generar un enlace nuevo para un contrato, los anteriores se invalidan.
+Un token es válido solo si `usedAt`, `invalidatedAt` son nulos, `expiresAt > now` y `pinAttempts < 5`.
 
 #### InitialTest
 Las pruebas iniciales que se le piden a un cliente (Fase 12, DECISIONS A47).
@@ -536,19 +538,18 @@ Enlace del cliente a su formulario. No es de un solo uso: sirve hasta que vence.
 | expiresAt | DateTime | Expiración (30 días, `INITIAL_TEST_LINK_TTL_DAYS`) |
 | createdAt | DateTime | Creación |
 
-#### PlanDeliveryLink
-Los botones "Registrar entrega del plan" (DECISIONS A19): uno en cada correo de compra anterior a DECISIONS A46. **Ya no se crean:** el botón ahora abre la ficha del cliente en el panel (§7.9). La tabla se conserva para los correos ya enviados y se retira en la Fase 14.
+#### DailySummary
+Un registro por día del resumen que recibe Ferro (Fase 14, DECISIONS A49).
 
 | Campo | Tipo | Descripción |
 |---|---|---|
 | id | String / UUID | Identificador |
-| servicePeriodId | String (FK) | Mes al que pertenece |
-| tokenHash | String (UNIQUE) | Hash SHA-256 del token |
-| expiresAt | DateTime | Expiración (7 días, `TRANSFER_LINK_TTL_DAYS`) |
-| usedAt | DateTime? | Si con este botón se registró la entrega |
-| createdAt | DateTime | Creación |
-
-Un botón es válido si `expiresAt > now` y su ServicePeriod no tiene un PlanBlock sin quitar. Varios botones del mismo mes pueden estar vigentes a la vez; registrar la entrega con uno deja sin efecto a todos. No pide PIN: solo registra un dato de referencia.
+| date | Date (UNIQUE) | Día en `America/Mexico_City`; evita dos resúmenes el mismo día |
+| needPlan | Integer | Clientes que necesitan plan |
+| waitingTests | Integer | Clientes que no han enviado sus pruebas |
+| pendingTransfers | Integer | Transferencias por confirmar |
+| sentAt | DateTime? | Cuándo salió el correo |
+| createdAt | DateTime | Creación, antes de enviar |
 
 #### OTPVerification
 Códigos de un solo uso enviados a un correo: la verificación de los clientes y el inicio de sesión del panel (A43).
@@ -598,12 +599,12 @@ Registra los eventos recibidos de Stripe.
 La restricción UNIQUE de `stripeEventId` evita que un evento se procese dos veces.
 
 #### AuditLog
-Registra las operaciones sensibles (confirmación de transferencias, intentos fallidos de PIN, regeneración de enlaces, cancelaciones, cambios manuales).
+Registra las operaciones sensibles (confirmación de transferencias, intentos fallidos de PIN, cancelaciones, cambios manuales).
 
 | Campo | Tipo | Descripción |
 |---|---|---|
 | id | String / UUID | Identificador |
-| action | String | Acción (`transfer.approved`, `transfer.pin_failed`, `transfer.link_regenerated`, `plan.delivered`, `plan.corrected`, `plan.removed`, `plan.emailed`, `plan.email_failed`, `plan.pin_failed`, `tests.link_created`, `tests.links_cancelled`, `tests.submitted`, `tests.corrected`, `tests.notification_failed`, `tests.request_failed`, `tests.reminder_failed`, `tests.purged`, `admin.login`, `admin.login_failed`, `admin.logout`, …) |
+| action | String | Acción (`transfer.approved`, `transfer.pin_failed`, `summary.failed`, `plan.delivered`, `plan.corrected`, `plan.removed`, `plan.emailed`, `plan.email_failed`, `plan.pin_failed`, `tests.link_created`, `tests.links_cancelled`, `tests.submitted`, `tests.corrected`, `tests.notification_failed`, `tests.request_failed`, `tests.reminder_failed`, `tests.purged`, `admin.login`, `admin.login_failed`, `admin.logout`, …) |
 | actor | String | Quién la hizo (`ferro`, `customer:<id>`, `system`, `stripe`) |
 | entityType | String | Entidad afectada |
 | entityId | String | ID de la entidad |
@@ -667,7 +668,8 @@ Resend envía los correos electrónicos.
 | Tests Request | Cliente | Enlace a sus pruebas y guía adjunta: cambio de programa al renovar, recordatorio único o envío desde el panel; con el plazo de entrega a partir de que envía sus resultados (Fase 13, DECISIONS A48) |
 | Plan Delivery | Cliente | Ferro envía o reenvía el plan desde el panel: fechas del bloque, mensaje, PDF adjunto y botón "Contactar a Ferro por WhatsApp" (Fase 11, DECISIONS A45) |
 | Initial Tests | Entrenador | El cliente envió o corrigió sus pruebas: tabla de resultados (con el valor anterior de lo que cambió), comentario, ficha del panel y WhatsApp del cliente (Fase 12, DECISIONS A47) |
-| Transfer Pending | Entrenador | Nueva transferencia pendiente (incluye el enlace privado) |
+| Transfer Pending | Entrenador | Nueva transferencia pendiente, o el cliente cambió la que tenía: datos y botón a `/panel/transferencias`, sin token (DECISIONS A49) |
+| Daily Summary | Entrenador | Resumen diario (§7.8): cuántos clientes necesitan plan, cuántos no han enviado sus pruebas y cuántas transferencias hay por confirmar, con un enlace al panel (Fase 14, DECISIONS A49) |
 | Payment Received | Entrenador | Cada pago confirmado (pago único, transferencia, primer pago de suscripción): datos completos del cliente y de la compra, y botón "Registrar entrega del plan" |
 | Renewal Successful | Entrenador | Renovación exitosa: los mismos datos y su propio botón de entrega |
 | Subscription Renewed | Cliente | Renovación exitosa: programa, importe y nuevo periodo (RF-08; DECISIONS A31) |
@@ -891,9 +893,11 @@ Response:
   "status": "pending_payment"
 }
 ```
-En una transacción crea o asocia el Customer (como `POST /api/customers`), crea el contrato `pending_payment`, genera el token de aprobación (solo se guarda su hash) y escribe AuditLog (`transfer.requested`). Después envía el correo Transfer Pending a Ferro con el enlace `${APP_URL}/transfer/confirm/<token>`; si falla, el contrato se conserva y se registra `transfer.notification_failed`. La respuesta también incluye el programa, el importe y el enlace `wa.me` prellenado (RF-10).
+En una transacción crea o asocia el Customer (como `POST /api/customers`), crea el contrato `pending_payment` y escribe AuditLog (`transfer.requested`). Después envía el correo Transfer Pending a Ferro con el enlace `${APP_URL}/panel/transferencias`, donde la confirma (§7.9); si falla, el contrato se conserva y se registra `transfer.notification_failed`. La respuesta también incluye el programa, el importe y el enlace `wa.me` prellenado (RF-10).
 
 Aplica las reglas de §7.3 (un solo pendiente por cliente, vencimiento, suscripción activa, mes vigente). Un doble envío dentro de la misma sesión devuelve el mismo contrato sin reenviar el correo (DECISIONS A16). Rate limit: 10 por IP por hora.
+
+Lo que sigue solo atiende los enlaces de correos anteriores a la Fase 14, hasta que vencen (DECISIONS A49).
 
 **`GET /transfer/confirm/[token]`** — Página privada para que Ferro revise la transferencia.
 
@@ -901,7 +905,7 @@ Aplica las reglas de §7.3 (un solo pendiente por cliente, vencimiento, suscripc
 - Muestra: cliente, correo, programa, importe, método de pago, referencia y estado actual.
 - Incluye un campo de PIN y los botones "Sí, confirmar pago" y "No, regresar". "No, regresar" no envía nada al servidor.
 - Encabezados: `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`, `Cache-Control: no-store`.
-- Si el token expiró, ya se usó o fue invalidado, muestra el mensaje correspondiente y la opción de regenerar el enlace.
+- Si el token expiró, ya se usó o fue invalidado, muestra el mensaje correspondiente y, si sigue sin pagarse, un botón a las transferencias del panel.
 
 **`POST /api/transfers/confirm`** — Confirma la transferencia. Es la única acción posible: no existe `reject`.
 
@@ -916,7 +920,7 @@ Comportamiento:
 1. Calcula el hash del token y busca un TransferApproval válido.
 2. Verifica el PIN contra `FERRO_APPROVAL_PIN_HASH`. Si es incorrecto, incrementa `pinAttempts`, escribe la auditoría y responde con error; con 5 errores, invalida el token.
 3. Verifica que el contrato siga en `pending_payment` o en `expired` (pago tardío: se respeta y se audita `contract.paid_after_expiry`, DECISIONS A20).
-4. En una sola transacción: marca `usedAt` y `approvedBy = "ferro"`, crea el Payment (`method = transfer`, `succeeded`), el ServicePeriod (un mes desde la confirmación) y su PlanDeliveryLink, pasa el contrato a `active` (o `scheduled`) y escribe AuditLog (IP, user-agent).
+4. En una sola transacción: marca `usedAt` y `approvedBy = "ferro"`, crea el Payment (`method = transfer`, `succeeded`), el ServicePeriod (un mes desde la confirmación), pasa el contrato a `active` (o `scheduled`) y escribe AuditLog (IP, user-agent).
 5. Después de la transacción, envía Transfer Confirmed y Welcome al cliente y Payment Received (con el botón de entrega) a Ferro.
 
 Está protegido contra reenvíos y solicitudes duplicadas: un token usado o un contrato ya activo se rechazan sin efectos.
@@ -924,8 +928,6 @@ Está protegido contra reenvíos y solicitudes duplicadas: un token usado o un c
 Cada intento se cuenta (compare-and-set sobre `pinAttempts`) antes de comparar el PIN, así que con solicitudes simultáneas no se prueban más de 5 PIN por enlace; si el PIN es correcto, ese intento se descuenta al aprobar. Rate limit: 20 por IP cada 15 minutos (DECISIONS A23).
 
 Respuestas: `200` con `reference`, `status`, `serviceStartDate` y `serviceEndDate`; `400` datos inválidos (sin token o sin PIN); `403 invalid_pin` con `remainingAttempts`; `404 link_unavailable` (token inexistente); `410 link_unavailable` con `reason` `expired`, `used` o `invalidated` (también al quinto PIN incorrecto); `409 contract_not_pending`; `503` si falta `FERRO_APPROVAL_PIN_HASH`.
-
-**`POST /api/transfers/regenerate`** — Genera un enlace nuevo para un contrato que sigue en `pending_payment` o que venció (`expired`). Requiere el PIN de Ferro y la referencia del contrato (`{ reference, pin }`). Invalida los enlaces anteriores y envía uno nuevo al correo de Ferro; el token nunca viaja en la respuesta. Con un PIN incorrecto responde `403` igual exista o no la referencia. Rate limit: 10 por IP y 30 en total por hora (no hay un enlace que cuente los intentos). Respuestas: `200`, `403 invalid_pin`, `404 not_found`, `409 contract_not_pending`, `502 email_failed` (el enlace se generó pero el correo falló). Se ofrece en la página del enlace cuando está vencido, invalidado o no existe.
 
 ### 7.7 Suscripciones y Customer Portal
 **`POST /api/portal`**: requiere la sesión de verificación y no recibe body. Busca el `stripeCustomerId` del cliente de esa sesión y responde con la URL de una sesión del Stripe Customer Portal (`return_url` = la landing, `locale: es-419`). Si el cliente no tiene una suscripción, responde lo mismo que si no existiera, sin revelar nada (DECISIONS A33):
@@ -943,23 +945,7 @@ El sistema se entera por `customer.subscription.updated/deleted`: sincroniza Sub
 Avisos de los cambios (DECISIONS A33): cada evento de la suscripción compara la fila Subscription de antes y de después de copiar el estado de Stripe. Si `cancelAtPeriodEnd` pasa a `true` (por `cancel_at_period_end` o `cancel_at`), se avisa la cancelación programada; si vuelve a `false`, la cancelación deshecha; si cambia el programa, el cambio de programa. Solo para contratos `active` o `payment_failed` y nunca en la primera sincronización (el alta). Como el primer evento que ve un cambio lo copia, los siguientes ya no lo ven: un evento repetido o fuera de orden no repite el aviso. El motivo del fin sale de `cancellation_details.reason` (`payment_failed` → texto de cobros fallidos). Los correos se envían después de confirmar la transacción.
 
 ### 7.8 Entrega del plan
-Solo registra un dato de referencia (DECISIONS A19, A44): un PlanBlock por entrega. El botón "Registrar entrega del plan" de Payment Received y Renewal Successful abre la ficha del cliente, `${APP_URL}/panel/clientes/[id]` (§7.9, DECISIONS A46). La página y la ruta siguientes solo atienden los botones de correos anteriores, hasta que vencen.
-
-**`GET /plan/entrega/[token]`**: página de **solo lectura**, con los mismos encabezados que `/transfer/confirm/[token]`.
-- Muestra el cliente, el programa, la referencia, la fecha de pago y el periodo, la fecha (hoy por defecto), la duración (3, 4, 5, 6 semanas u otra), los días que cubriría el plan y un botón "Confirmar entrega".
-- Si ese mes ya tiene una entrega (también desde el panel), la muestra.
-- Si el token no existe o venció, muestra "Enlace no válido o vencido" y que la entrega se puede registrar desde la ficha del cliente en el panel (§7.9).
-
-**`POST /api/plan-delivery/confirm`**
-```json
-{ "token": "secure_random_token", "deliveredOn": "2026-11-27", "weeks": 4 }
-```
-1. Calcula el hash del token y busca un PlanDeliveryLink vigente.
-2. Valida `deliveredOn`: no puede ser futuro (en `America/Mexico_City`) ni anterior al día de `paidAt` ni a la entrega del bloque previo; `weeks`, de 1 a 12.
-3. En una transacción con la fila del cliente bloqueada: si el mes sigue sin entrega, crea el PlanBlock (los días los calcula `utils/plan-block.ts`), marca `usedAt` en el botón usado y escribe `plan.delivered` en AuditLog (IP, user-agent).
-4. Responde con el bloque. La página muestra "Fecha de entrega del plan confirmada".
-
-No cambia estados, periodos ni cobros, y no envía correos. Si el mes ya tenía una entrega, responde con ella (`alreadyRecorded: true`) sin cambiar nada. Rate limit por IP.
+Solo registra un dato de referencia (DECISIONS A19, A44): un PlanBlock por entrega. El botón "Registrar entrega del plan" de Payment Received y Renewal Successful abre la ficha del cliente, `${APP_URL}/panel/clientes/[id]`, donde se registra (§7.9, DECISIONS A46). `deliveredOn` no puede ser futuro (en `America/Mexico_City`) ni anterior al día de `paidAt` ni a la entrega del bloque previo; `weeks`, de 1 a 12. Los días del bloque los calcula `utils/plan-block.ts`, con la fila del cliente bloqueada. No cambia estados, periodos ni cobros, y no envía correos.
 
 **`GET /api/cron/daily`**: lo llama Vercel Cron una vez al día. Exige `Authorization: Bearer ${CRON_SECRET}`. Ejecuta tareas idempotentes:
 - Vencer los pendientes (`pending_payment → expired`).
@@ -969,10 +955,11 @@ No cambia estados, periodos ni cobros, y no envía correos. Si el mes ya tenía 
 - Purgar `rate_limit_buckets`.
 - Borrar las pruebas iniciales (y sus enlaces) de quien terminó su último mes pagado hace 12 meses o más, con `tests.purged` (Fase 13).
 - Mandar el recordatorio de las pruebas iniciales (Fase 13): `reminderDueOn` ya llegó, sin enviar, sin cancelar, sin recordatorio previo, con un mes pagado que no ha terminado y sin plan posterior. Marca `reminderSentAt` antes de enviar; solo lo deshace si Resend rechazó el correo, y entonces se intenta al día siguiente.
+- Mandar el resumen diario a Ferro (Fase 14, DECISIONS A49), al final: solo en días hábiles y solo si algún conteo es mayor que cero. Los conteos son los del panel (`listPanelCustomers`, `countPendingTransfers`). Crea la fila DailySummary (`date` UNIQUE) antes de enviar; solo la borra si Resend rechazó el correo. Un fallo se audita (`summary.failed`) y no hace fallar el cron. La respuesta incluye `summarySent`.
 
 Los días hábiles (sin sábados, domingos ni los días de descanso obligatorio de la LFT, art. 74) están en `src/utils/business-calendar.ts`; el panel los usa para contar los días que un cliente lleva esperando su plan. `vercel.json` programa el cron a las 14:05 UTC (8:05 en Ciudad de México) (DECISIONS A25).
 
-### 7.9 Panel de Ferro (Fases 9 a 11, DECISIONS B20, A43, A44, A45)
+### 7.9 Panel de Ferro (Fases 9 a 14, DECISIONS B20, A43, A44, A45, A49)
 Solo Ferro. Todas las respuestas llevan `Cache-Control: no-store`; `/panel` y `/api/panel` además `X-Robots-Tag: noindex, nofollow` y `Referrer-Policy: no-referrer` (`next.config.ts`). Las rutas `POST` exigen `application/json`, salvo las dos que envían un PDF (§9.5).
 
 **`POST /api/panel/login/request`** `{ "email": "…" }` → `200 { message }` para cualquier correo, también si el correo no se pudo enviar (queda en el log). Solo `PANEL_LOGIN_EMAIL` recibe un código (`OTPVerification.purpose = panel_login`, 10 minutos, 5 intentos). Rate limit: 10 por hora por IP; por correo, 1 cada 60 s y 5 por hora, contados igual para cualquier correo (`429`).
@@ -983,7 +970,7 @@ Solo Ferro. Todas las respuestas llevan `Cache-Control: no-store`; `/panel` y `/
 
 **`POST /api/panel/logout-all`** (exige sesión) → cierra todas las sesiones del panel (`admin.logout`, `all_devices`, cuántas) y borra la cookie → `200 { closed }`.
 
-**`POST /api/panel/deliveries`** (exige sesión) `{ "customerId": "uuid", "latestBlockId": "uuid" | null, "deliveredOn": "2026-12-18", "weeks": 4 }` → crea un PlanBlock con las reglas de §7.8 y `plan.delivered` con `source: "panel"`. El mes pagado (y su programa) es el último que ya había empezado el día de la entrega. `latestBlockId` es el bloque más reciente que mostraba la ficha: si ya no lo es (doble clic, otra pestaña, el botón del correo), responde `409 stale_block` y no registra nada. `200` con el bloque.
+**`POST /api/panel/deliveries`** (exige sesión) `{ "customerId": "uuid", "latestBlockId": "uuid" | null, "deliveredOn": "2026-12-18", "weeks": 4 }` → crea un PlanBlock con las reglas de §7.8 y `plan.delivered` con `source: "panel"`. El mes pagado (y su programa) es el último que ya había empezado el día de la entrega. `latestBlockId` es el bloque más reciente que mostraba la ficha: si ya no lo es (doble clic, otra pestaña), responde `409 stale_block` y no registra nada. `200` con el bloque.
 
 **`POST /api/panel/deliveries/correct`** (exige sesión) `{ "blockId", "deliveredOn", "weeks" }` → corrige el bloque más reciente, recalcula sus días y escribe `plan.corrected` con los valores de antes y después. También completa la duración de las entregas anteriores a la Fase 10.
 
@@ -997,9 +984,11 @@ Las tres: sin PIN (solo guardan un dato de referencia); `404` si el cliente o el
 
 Las dos, además de los errores de las otras tres: `400`/`422 invalid_file`, `413 file_too_large`, `403 invalid_pin` con `remainingAttempts`, `429 pin_locked` con `retryAfterSeconds` (§9.7). Rate limit: 40 por IP cada 15 minutos.
 
+**`POST /api/panel/transfers/confirm`** (exige sesión y PIN, Fase 14) `{ "contractId", "programSlug", "amount": "1200.00", "pin" }` → registra el pago de una transferencia pendiente o vencida. `programSlug` y `amount` son los que mostraba la lista y solo se comparan con la BD: si ya no coinciden, `409 stale_transfer`. Todo se comprueba antes de contar el intento de PIN y otra vez dentro de la transacción, con el contrato bloqueado. La transacción es la de §7.6 (Payment, ServicePeriod, estado, `transfer.approved` con `source: "panel"`) e invalida los enlaces que tuviera el contrato; después salen los mismos correos. `200` con `reference`, `status`, `serviceStartDate` y `serviceEndDate`; `404`; `409 contract_not_pending`; `403 invalid_pin` con `remainingAttempts`; `429 pin_locked` (§9.7); `503` sin hash del PIN. Usa el rate limit compartido del panel. No existe `reject`.
+
 Sin una sesión válida (sin cookie, alterada, vencida o cerrada), toda ruta que la exige responde `401 session_required`, sin datos, y borra la cookie.
 
-**Páginas.** `GET /panel/entrar` (si ya hay sesión, lleva a Clientes; con `?cliente=<uuid>`, a la ficha de ese cliente, también después de entrar: `utils/panel-links.ts` ignora cualquier valor que no sea un UUID); `GET /panel` → `/panel/clientes`; `GET /panel/clientes?filtro=pendientes|pruebas|activos|inactivos|todos&q=…` y `GET /panel/clientes/[id]`. Cada página valida la sesión contra la BD antes de leer datos (`requirePanelPageSession`) y si no hay una válida redirige a `/panel/entrar` (desde una ficha, con su `?cliente=`); `src/proxy.ts` además responde `307` a esas páginas cuando llegan sin cookie. Definiciones de los filtros y orden en DECISIONS A43, A44 y A48 (`panel-customers.service`, con la lógica pura en `utils/panel-customer-list.ts` y `utils/plan-block.ts`). Clientes manda a todos los clientes que pagaron y `components/panel/CustomerList` filtra y busca en el navegador mientras Ferro escribe, actualizando la URL con `history.replaceState`; `filtro` y `q` solo fijan la vista inicial.
+**Páginas.** `GET /panel/entrar` (si ya hay sesión, lleva a Clientes; con `?cliente=<uuid>`, a la ficha de ese cliente, también después de entrar: `utils/panel-links.ts` ignora cualquier valor que no sea un UUID; con `?seccion=transferencias`, a Transferencias); `GET /panel` → `/panel/clientes`; `GET /panel/clientes?filtro=pendientes|pruebas|activos|inactivos|todos&q=…`, `GET /panel/clientes/[id]` y `GET /panel/transferencias?estado=pendientes|vencidas|confirmadas` (vencidas y confirmadas, los últimos 90 días). Cada página valida la sesión contra la BD antes de leer datos (`requirePanelPageSession`) y si no hay una válida redirige a `/panel/entrar` (desde una ficha, con su `?cliente=`; desde Transferencias, con `?seccion=`); `src/proxy.ts` además responde `307` a esas páginas cuando llegan sin cookie. Definiciones de los filtros y orden en DECISIONS A43, A44 y A48 (`panel-customers.service`, con la lógica pura en `utils/panel-customer-list.ts` y `utils/plan-block.ts`). Clientes manda a todos los clientes que pagaron y `components/panel/CustomerList` filtra y busca en el navegador mientras Ferro escribe, actualizando la URL con `history.replaceState`; `filtro` y `q` solo fijan la vista inicial.
 
 ### 7.10 Pruebas iniciales (Fases 12 y 13, DECISIONS A47, A48)
 **Cuándo se piden.** `createServicePeriod` crea el InitialTest en la misma transacción que el mes pagado cuando ese mes es el "Mes 1" del cliente (`numberCustomerMonths`). El enlace se crea después, al mandar el correo (`createTestsInvitation`). Las pruebas del mes vigente son las más recientes del mismo programa pedidas desde ese "Mes 1" (`firstMonthOf`, `currentTests`); se esperan si no se enviaron, no se cancelaron y no hay un plan posterior.
@@ -1062,7 +1051,7 @@ Webhook checkout.session.completed / async_payment_succeeded
 Validar firma + idempotencia
   |
   v
-[Transacción] Payment(succeeded) + ServicePeriod (1 mes desde el pago) + PlanDeliveryLink + Contract -> active
+[Transacción] Payment(succeeded) + ServicePeriod (1 mes desde el pago) + Contract -> active
   |
   +--> Purchase Confirmation + Welcome (cliente)
   +--> Payment Received con botón de entrega (Ferro) -> §8.6
@@ -1083,13 +1072,13 @@ Stripe Checkout (subscription)
   |
   v
 invoice.paid (primera factura)
-  |--> Payment(succeeded) + ServicePeriod + PlanDeliveryLink + Contract -> active
+  |--> Payment(succeeded) + ServicePeriod + Contract -> active
   |--> Purchase Confirmation + Welcome (cliente), Payment Received con botón de entrega (Ferro)
   |
 Al cumplirse un mes del pago: renovación automática
   |
   +--> invoice.paid
-  |       +--> Payment nuevo + ServicePeriod nuevo + PlanDeliveryLink
+  |       +--> Payment nuevo + ServicePeriod nuevo
   |       +--> Extender serviceEndDate
   |       +--> Renewal Successful con botón de entrega (Ferro)
   |
@@ -1108,8 +1097,7 @@ Sesión verificada
   v
 POST /api/transfers
   |--> Contract (pending_payment) + referencia
-  |--> Token -> TransferApproval (hash, 7 días)
-  |--> Transfer Pending (Ferro, con enlace)
+  |--> Transfer Pending (Ferro, con enlace al panel)
   v
 Pantalla de transferencia pendiente
   |--> Botón WhatsApp (programa + referencia)
@@ -1117,19 +1105,20 @@ Pantalla de transferencia pendiente
 Cliente transfiere -> Ferro verifica en su banco
   |
   v
-Ferro abre el enlace (GET, solo lectura)
+Ferro abre /panel/transferencias (sin sesión, entrar primero)
   |
-  +--> "No, regresar" -> no se envía nada; sigue pending_payment
+  +--> "Cancelar" -> no se envía nada; sigue pending_payment
   |
   +--> PIN + "Sí, confirmar pago"
           |
           v
-       POST /api/transfers/confirm { token, pin }
+       POST /api/panel/transfers/confirm { contractId, programSlug, amount, pin }
           |
-          +--> PIN incorrecto -> pinAttempts++ ; a los 5, se invalida el token
+          +--> el cliente la cambió -> 409 stale_transfer; se recarga la lista
+          +--> PIN incorrecto -> 403; a los 5 seguidos, 15 minutos de bloqueo
           |
           v
-       [Transacción] token usado + Payment + ServicePeriod + PlanDeliveryLink + Contract -> active + AuditLog
+       [Transacción] Payment + ServicePeriod + Contract -> active + AuditLog
           |
           +--> Transfer Confirmed + Welcome (cliente)
           +--> Payment Received con botón de entrega (Ferro)
@@ -1148,7 +1137,7 @@ Cliente -> /suscripcion -> verificación OTP -> POST /api/portal -> Stripe Custo
 
 ### 8.6 Entrega del plan (solo referencia)
 ```
-Pago confirmado (cualquier método) -> ServicePeriod + PlanDeliveryLink
+Pago confirmado (cualquier método) -> ServicePeriod
   |--> Payment Received / Renewal Successful (Ferro): datos del cliente + botón "Registrar entrega del plan"
   v
 Ferro entrega el plan por WhatsApp o correo (3 a 5 días hábiles desde el pago o, si se pidieron, desde que llegan las pruebas)
@@ -1160,8 +1149,8 @@ Botón del correo (o Clientes) -> ficha del cliente en el panel (sin sesión, en
 "Registrar entrega": fecha (hoy por defecto) + duración -> POST /api/panel/deliveries (§7.9) -> PlanBlock
 Con "Enviar el plan por correo" (Fase 11): PDF + mensaje + PIN -> POST /api/panel/deliveries/email
   -> PlanBlock + PlanEmail -> correo al cliente -> si falla, la ficha avisa y ofrece "Intentar de nuevo".
-El cliente vuelve a "Pendientes de plan" cuando a su último bloque le quedan 3 días hábiles o menos (sin
-recordatorio por correo desde la Fase 9). Nada de esto cambia periodos ni cobros.
+El cliente vuelve a "Pendientes de plan" cuando a su último bloque le quedan 3 días hábiles o menos
+(`PLAN_NOTICE_BUSINESS_DAYS`) y cuenta en el resumen diario (§8.9). Nada de esto cambia periodos ni cobros.
 ```
 
 ### 8.7 Inicio de sesión del panel (Fase 9)
@@ -1186,6 +1175,18 @@ Cerrar sesión / cerrar todas -> revokedAt -> la cookie deja de servir al moment
 4. Después de la transacción, Ferro recibe el correo. Si falla, se registra (`tests.notification_failed`) y los resultados siguen en la ficha.
 5. La bitácora guarda qué campos cambiaron, nunca los valores.
 
+### 8.9 Resumen diario (Fase 14)
+```
+Cron 8:05 -> ¿día hábil? -> contar: necesitan plan, sin pruebas, transferencias por confirmar
+  |-- fin de semana, festivo o todo en cero: nada
+  v
+DailySummary (una fila por fecha) -> ya existe: nada
+  |
+  v
+Daily Summary (Ferro) -> enviado: sentAt
+  |-- Resend lo rechazó: se borra la fila (se puede repetir ese día) + summary.failed
+```
+
 ---
 
 ## 9. Seguridad
@@ -1208,19 +1209,19 @@ WHATSAPP_COMMUNITY_URL=
 APP_URL=
 FERRO_APPROVAL_PIN_HASH=
 OTP_SESSION_SECRET=
-TRANSFER_LINK_TTL_DAYS=7
 PENDING_CONTRACT_TTL_DAYS=7
+PLAN_NOTICE_BUSINESS_DAYS=3
 CRON_SECRET=
 PANEL_LOGIN_EMAIL=
 CSP_MODE=
 DIRECT_DATABASE_URL=
 ```
-`WHATSAPP_COMMUNITY_URL` (invitación al grupo de la comunidad HM, §6.4) y `PANEL_LOGIN_EMAIL` (único correo que entra al panel, §9.7; sin ella nadie entra) son opcionales en cualquier entorno; si están definidas, se validan. `CSP_MODE` (`report-only` por defecto o `enforce`, §9.5) y `DIRECT_DATABASE_URL` (conexión directa de Neon para
+`WHATSAPP_COMMUNITY_URL` (invitación al grupo de la comunidad HM, §6.4) y `PANEL_LOGIN_EMAIL` (único correo que entra al panel, §9.7; sin ella nadie entra ni se pueden confirmar transferencias) son opcionales en cualquier entorno; si están definidas, se validan. `CSP_MODE` (`report-only` por defecto o `enforce`, §9.5) y `DIRECT_DATABASE_URL` (conexión directa de Neon para
 `prisma migrate deploy`, §11.3) son opcionales en cualquier entorno y no los lee `config.ts` (DECISIONS A37).
 `STRIPE_SECRET_KEY` acepta una clave secreta (`sk_…`) o restringida (`rk_…`); en producción, Vercel usa una
 restringida (PLAN, Fase 8).
 Los valores reales nunca se suben al repositorio. `src/lib/config.ts` valida al iniciar que existan las variables obligatorias.
-En producción todas las variables son obligatorias salvo `TRANSFER_LINK_TTL_DAYS` (7 por defecto), `PENDING_CONTRACT_TTL_DAYS` (7 por defecto) y las opcionales de arriba (`PLAN_DELIVERY_REMINDER_BUSINESS_DAYS` se quitó en la Fase 9); en desarrollo y pruebas son opcionales para poder trabajar sin claves reales (modo desarrollo de cada servicio). Una variable definida siempre se valida en formato. La validación se ejecuta al arrancar el servidor (`src/instrumentation.ts`), no durante `next build` (DECISIONS A9). En producción y pruebas la configuración validada se guarda en memoria; en desarrollo se vuelve a leer en cada llamada para tomar los cambios de `.env.local` sin reiniciar (DECISIONS A30).
+En producción todas las variables son obligatorias salvo `PENDING_CONTRACT_TTL_DAYS` (7 por defecto), `PLAN_NOTICE_BUSINESS_DAYS` (3 por defecto, de 1 a 10) y las opcionales de arriba (`TRANSFER_LINK_TTL_DAYS` se quitó en la Fase 14); en desarrollo y pruebas son opcionales para poder trabajar sin claves reales (modo desarrollo de cada servicio). Una variable definida siempre se valida en formato. La validación se ejecuta al arrancar el servidor (`src/instrumentation.ts`), no durante `next build` (DECISIONS A9). En producción y pruebas la configuración validada se guarda en memoria; en desarrollo se vuelve a leer en cada llamada para tomar los cambios de `.env.local` sin reiniciar (DECISIONS A30).
 
 ### 9.2 Stripe
 - Verificar la firma de todos los webhooks.
@@ -1231,20 +1232,22 @@ En producción todas las variables son obligatorias salvo `TRANSFER_LINK_TTL_DAY
 - Comprobar el estado del pago antes de activar el servicio.
 
 ### 9.3 Enlaces privados y PIN de aprobación
+Las transferencias se confirman en el panel: hace falta la sesión (código al correo + PIN) y otra vez el PIN (§9.7, DECISIONS A49). Las reglas siguientes son de los enlaces de correos anteriores, que ya no se crean.
+
 El token del enlace de transferencia (TransferApproval):
 - Se genera con 32 bytes aleatorios criptográficamente seguros.
 - Es único y se guarda solo como hash SHA-256.
-- Expira en 7 días (configurable).
-- Es de un solo uso y se invalida al confirmar, al regenerar el enlace o tras 5 PIN incorrectos.
+- Expira en 7 días.
+- Es de un solo uso y se invalida al confirmar (también desde el panel), si el cliente cambia la contratación o tras 5 PIN incorrectos.
 
 El PIN de aprobación:
 - Lo conoce solo Ferro: de 6 a 12 dígitos, sin dígitos repetidos ni secuencias. Se guarda solo como hash bcrypt (costo 12) en `FERRO_APPROVAL_PIN_HASH`, generado con `npm run hash-pin` (en los archivos `.env` los `$` van escapados, DECISIONS A23).
 - Se compara en tiempo constante (la función de verificación de bcrypt).
-- Es un segundo factor: el enlace es lo que Ferro *tiene* (su correo) y el PIN lo que *sabe*. Un enlace reenviado, filtrado o abierto por un escáner de correo no basta para aprobar.
+- Es un segundo factor: la sesión del panel o el enlace es lo que Ferro *tiene* (su correo) y el PIN lo que *sabe*. Un enlace reenviado, filtrado o abierto por un escáner de correo no basta para aprobar.
 
-Abrir el enlace es solo lectura; confirmar requiere un POST explícito con el PIN. Los escáneres automáticos de enlaces no pueden aprobar transferencias. Si el enlace expira, el contrato sigue pendiente y se puede regenerar.
+Abrir el enlace es solo lectura; confirmar requiere un POST explícito con el PIN. Los escáneres automáticos de enlaces no pueden aprobar transferencias. Si el enlace expira, el contrato sigue pendiente y se confirma en el panel.
 
-El botón de entrega del plan abre el panel, que exige la sesión (DECISIONS A46). Los de correos anteriores (PlanDeliveryLink) usan el mismo tipo de token (32 bytes, solo el hash, 7 días de vigencia) y dejan de servir al registrarse la entrega, pero no piden PIN: solo guardan un dato de referencia. También son de solo lectura en el GET y escriben únicamente con un POST explícito, para que los escáneres de correo no registren una fecha falsa.
+El botón de entrega del plan abre el panel, que exige la sesión (DECISIONS A46). El resumen diario tampoco lleva enlaces de acción.
 
 El enlace de las pruebas iniciales (InitialTestLink) usa el mismo tipo de token (32 bytes, solo el hash) y vence a los 30 días. Es la excepción a "un solo uso": con él se guarda avance, se envía y se corrige. Solo da acceso a esas pruebas (DECISIONS A47).
 
@@ -1280,7 +1283,7 @@ Se pide y guarda solo la información necesaria para prestar el servicio y proce
 - La autorización la hace cada página y cada ruta contra la BD; el `proxy.ts` solo redirige sin cookie (optimista). El layout del panel no lee la sesión (no se vuelve a ejecutar en cada navegación).
 - Las piezas genéricas (`one-time-code`, `session`, `session-cookie`) no saben nada de Ferro; un inicio de sesión de clientes (fuera de alcance) las reutilizaría con otro propósito y otro `subject`.
 - Confirmar una transferencia sigue pidiendo el PIN aunque haya sesión (B20 b), y enviar un plan también (Fase 11, A45).
-- PIN al enviar un plan: cada intento se cuenta antes de comparar (`reserveAttempt`, en `rate_limit_buckets`). Con 5 incorrectos seguidos se bloquean los envíos 15 minutos desde el último; insistir no alarga el bloqueo y un PIN correcto borra la cuenta. Es una sola cuenta para todo el panel y no bloquea nada más.
+- PIN dentro del panel (`panel-pin.service`), al enviar un plan o confirmar una transferencia: cada intento se cuenta antes de comparar (`reserveAttempt`, en `rate_limit_buckets`). Con 5 incorrectos seguidos se bloquea esa operación 15 minutos desde el último; insistir no alarga el bloqueo y un PIN correcto borra la cuenta. Enviar planes y confirmar transferencias llevan cuentas separadas, cada una para todo el panel, y no bloquean nada más.
 
 ---
 
@@ -1297,14 +1300,15 @@ Se pide y guarda solo la información necesaria para prestar el servicio y proce
 | Pago fallido | Registrar el fallo y actualizar el estado |
 | Webhook duplicado | Ignorar el procesamiento repetido (responder 200) |
 | Firma de webhook inválida | Rechazar el evento (400) |
-| Token expirado o invalidado | Mostrar que el enlace no es válido, conservar el contrato pendiente y ofrecer regenerarlo |
+| Token expirado o invalidado | Mostrar que el enlace no es válido, conservar el contrato pendiente y llevar a las transferencias del panel |
 | Token ya usado | Rechazar una nueva confirmación |
 | PIN incorrecto | Rechazar, registrar en auditoría e incrementar intentos; con 5, invalidar el token |
 | Contrato ya activo | Evitar una nueva activación |
-| Entrega ya registrada | Mostrar la entrega registrada, sin cambios |
 | Bloque que ya no es el más reciente | `409 stale_block`; volver a cargar la ficha |
 | Falla el correo con el plan | La entrega queda registrada; la ficha avisa y ofrece "Intentar de nuevo" |
-| 5 PIN incorrectos al enviar un plan | `429 pin_locked`: envíos bloqueados 15 minutos; el resto del panel sigue |
+| 5 PIN incorrectos en el panel | `429 pin_locked`: esa operación (enviar planes o confirmar transferencias) se bloquea 15 minutos; el resto del panel sigue |
+| El cliente cambió la transferencia que Ferro iba a confirmar | `409 stale_transfer`; volver a cargar la lista |
+| Falla el resumen diario | Se registra; las demás tareas del cron siguen |
 | PDF no válido o de más de 4 MB | Rechazar sin registrar la entrega ni gastar un intento de PIN |
 | Pruebas iniciales incompletas o no válidas | Rechazar con el error de cada campo, sin guardar nada |
 | Corregir las pruebas después de recibir el plan | `409 plan_delivered`; solo se muestran los resultados |
@@ -1363,13 +1367,15 @@ El dominio se compra en GoDaddy (DECISIONS A17). Sus DNS se apuntan a Vercel y s
 - Generación de referencia.
 - Confirmación manual de transferencia con PIN.
 - "No, regresar" no cambia el contrato.
-- Enlace expirado y regeneración del enlace.
+- Enlace expirado.
+- Transferencias en el panel: qué sale en cada lista, días esperando, confirmar, pago tardío, contratación cambiada y dos confirmaciones a la vez.
+- Resumen diario: quién cuenta, días sin pendientes, fines de semana y festivos, que no se duplique y correo que falla.
 - Enlace de un solo uso.
 - Envío de correos.
 - Cancelación y cambio de plan desde el portal (webhooks).
 - Transiciones válidas e inválidas de estados del contrato.
 - Periodos: un mes desde la fecha de pago, fin de mes en meses cortos, pago tardío con un mes vigente (`scheduled`).
-- Registro de la entrega: GET sin efectos, fecha por defecto hoy, fecha futura o anterior al pago rechazada, botón vencido, varios botones del mismo mes, doble registro sin cambios.
+- Registro de la entrega: fecha futura o anterior al pago rechazada, y doble registro sin cambios.
 - Bloques de plan: fin del bloque, entrega adelantada, día del aviso con fines de semana y festivos, corregir y quitar solo el más reciente, dos registros a la vez, y qué cliente está pendiente de plan.
 - Envío del plan: con y sin PDF, correo que falla, reenvío, envío sin confirmar, doble clic y que ni el PDF ni el mensaje queden guardados.
 - Pruebas iniciales: formatos, límites y campos por programa, antigüedad de la marca, avance, envío, corrección hasta el plan, dos envíos a la vez y correo que falla.
@@ -1389,7 +1395,6 @@ Interacciones con:
 - Webhooks con firma inválida.
 - Webhooks duplicados y fuera de orden.
 - Tokens expirados, usados o invalidados.
-- El GET del botón de entrega no registra nada.
 - Cron sin `CRON_SECRET` o con uno incorrecto.
 - `GET /api/contracts/pending` y `POST /api/portal` sin sesión o con la sesión de otro correo.
 - PIN incorrecto e invalidación tras 5 intentos.
@@ -1402,6 +1407,7 @@ Interacciones con:
 - Envío del plan (Fase 11): sin sesión, sin el encabezado `X-HM-Panel`, PIN incorrecto, bloqueo temporal (y que el resto del panel siga), solicitudes simultáneas, archivo que no es PDF y archivo grande.
 - Pruebas iniciales (Fase 12): crear el enlace sin sesión, enlace inventado o vencido, rate limit, comentario escapado en el correo y ningún valor en la bitácora.
 - Pedir las pruebas (Fase 13): cada caso en que se piden o no, recordatorio único también con dos ejecuciones simultáneas, filtros con y sin pruebas, borrado a los 12 meses y envío desde el panel sin sesión.
+- Transferencias en el panel (Fase 14): sin sesión, PIN incorrecto, bloqueo temporal, importe o programa distinto del de la BD, enlace anterior invalidado y sin acción `reject`.
 
 ### 12.4 Pruebas de interfaz
 - Diseño responsive.
@@ -1411,7 +1417,7 @@ Interacciones con:
 - Botones de contratación.
 - Pantalla de pago pendiente.
 - Pantalla de confirmación de transferencia.
-- Pantalla de entrega del plan y su confirmación.
+- Transferencias del panel en celular y escritorio.
 - Formulario de pruebas iniciales en celular.
 - Aviso de registro pendiente (continuar o cambiar).
 - Mensajes de error y éxito.
@@ -1432,7 +1438,7 @@ Interacciones con:
 | 8 | Mecanismo de cancelación | **Definido:** Stripe Customer Portal con OTP (§7.7). |
 | 9 | Nuevas contrataciones con un periodo vigente | **Definido** en §7.3. |
 | 10 | WhatsApp oficial de Ferro | **Definido.** Variable de entorno en Vercel. |
-| 11 | Expiración y regeneración de enlaces privados | **Definido:** 7 días, un solo uso, invalidación tras 5 PIN incorrectos, regenerable. |
+| 11 | Expiración de enlaces privados | **Definido:** 7 días, un solo uso, invalidación tras 5 PIN incorrectos. Ya no se crean: las transferencias se confirman en el panel (A49). |
 | 12 | Política de privacidad y condiciones | Borrador publicado (DECISIONS A22). Faltan los datos del responsable y la revisión legal. |
 
 ### 13.1 Decisiones ya establecidas

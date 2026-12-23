@@ -154,16 +154,6 @@ export const transferConfirmSchema = z.object({
   pin: approvalPinSchema,
 });
 
-/** `POST /api/transfers/regenerate`. */
-export const transferRegenerateSchema = z.object({
-  reference: z
-    .string({ error: "Escribe la referencia." })
-    .trim()
-    .toUpperCase()
-    .regex(/^HM-\d{4}-\d{6,}$/, "La referencia tiene el formato HM-AAAA-NNNNNN."),
-  pin: approvalPinSchema,
-});
-
 // ─── Entrega del plan (Fase 4, DECISIONS A19) ───────────────────────────────
 
 const PLAN_MESSAGE_TOO_LONG = `El mensaje puede tener hasta ${PLAN_MESSAGE_MAX_LENGTH} caracteres.`;
@@ -181,12 +171,6 @@ const planBlockFields = {
     .min(MIN_PLAN_WEEKS, WEEKS_MESSAGE)
     .max(MAX_PLAN_WEEKS, WEEKS_MESSAGE),
 };
-
-/** `POST /api/plan-delivery/confirm`. */
-export const planDeliveryConfirmSchema = z.object({
-  token: z.string({ error: "Falta el enlace." }).min(1, "Falta el enlace.").max(128),
-  ...planBlockFields,
-});
 
 // ─── Panel de Ferro (Fase 9, DECISIONS A43) ─────────────────────────────────
 
@@ -238,6 +222,19 @@ export const panelDeliveryCorrectSchema = z.object({
 /** `POST /api/panel/deliveries/remove`. */
 export const panelDeliveryRemoveSchema = z.object({
   blockId: z.uuid({ error: "Falta el bloque." }),
+});
+
+/**
+ * `POST /api/panel/transfers/confirm` (Fase 14, DECISIONS A49). `programSlug` y `amount` son lo que
+ * Ferro veía en la lista: si el contrato cambió, se rechaza. Nunca fijan el importe, que sale de la BD.
+ */
+export const panelTransferConfirmSchema = z.object({
+  contractId: z.uuid({ error: "Falta la transferencia." }),
+  programSlug: z.string({ error: "Vuelve a cargar la página." }).min(1).max(64),
+  amount: z
+    .string({ error: "Vuelve a cargar la página." })
+    .regex(/^\d{1,8}\.\d{2}$/, "Vuelve a cargar la página."),
+  pin: approvalPinSchema,
 });
 
 /** `POST /api/panel/initial-tests/link` y `/cancel` (Fase 12, DECISIONS A47). */

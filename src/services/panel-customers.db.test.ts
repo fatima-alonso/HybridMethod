@@ -246,11 +246,13 @@ describe.skipIf(!testDatabaseUrl)("clientes del panel (Fase 9, DECISIONS B20 c)"
       correction: {
         range: { minDate: "2026-11-10", maxDate: "2026-12-18" },
         previousEndsOn: null,
+        noticeDays: 3,
       },
     });
     expect(detail!.newDelivery).toEqual({
       range: { minDate: "2026-11-12", maxDate: "2026-12-18" },
       previousEndsOn: "2026-12-09",
+      noticeDays: 3,
     });
     expect(detail!.payments).toHaveLength(2);
     expect(detail!.payments[0]).toMatchObject({ status: "succeeded", amount: "1200.00" });

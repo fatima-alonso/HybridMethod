@@ -21,11 +21,13 @@ export const PANEL_META = {
   loginTitle: "Entrar al panel",
   customersTitle: "Clientes",
   customerTitle: "Cliente",
+  transfersTitle: "Transferencias",
 } as const;
 
 export const PANEL_NAV = {
   label: "Panel",
   customers: "Clientes",
+  transfers: "Transferencias",
   logout: "Cerrar sesión",
   loggingOut: "Cerrando…",
   logoutAll: "Cerrar todas las sesiones",
@@ -72,6 +74,16 @@ export const PANEL_API_MESSAGES = {
       : `PIN incorrecto. Te quedan ${remaining} intentos.`,
   pinLocked: (minutes: number) =>
     `Demasiados PIN incorrectos. Podrás enviar planes en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}. Mientras, el resto del panel funciona igual: puedes registrar la entrega sin enviarla.`,
+  transferPinLocked: (minutes: number) =>
+    `Demasiados PIN incorrectos. Podrás confirmar transferencias en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}. Mientras, el resto del panel funciona igual.`,
+  invalidTransferPin: (remaining: number) =>
+    remaining === 1
+      ? "PIN incorrecto. Te queda 1 intento antes de que se bloqueen las confirmaciones por un rato."
+      : `PIN incorrecto. Te quedan ${remaining} intentos.`,
+  transferNotFound: "No se encontró esa transferencia.",
+  transferNotPending: "Esta transferencia ya no está pendiente de pago: no hay nada que confirmar.",
+  staleTransfer:
+    "El cliente cambió esta contratación y no se confirmó nada. Revisa los datos actualizados antes de confirmar.",
   planEmailFailed: "El correo no salió. El plan no se envió: intenta de nuevo en unos minutos.",
 } as const;
 
@@ -226,6 +238,42 @@ export const PLAN_EMAIL = {
   submit: "Enviar plan",
   sending: "Enviando…",
   sent: (email: string) => `El plan se envió a ${email}.`,
+} as const;
+
+/** Transferencias por confirmar (Fase 14, DECISIONS B20 b, A49). */
+export const PANEL_TRANSFERS = {
+  title: "Transferencias",
+  filters: { pendientes: "Por confirmar", vencidas: "Vencidas", confirmadas: "Confirmadas" },
+  empty: {
+    pendientes: "No hay transferencias por confirmar.",
+    vencidas: "No hay transferencias vencidas.",
+    confirmadas: "No hay transferencias confirmadas.",
+  },
+  hint: {
+    pendientes: "Confirma cada pago cuando lo veas en tu banco.",
+    vencidas: (days: number) =>
+      `Contrataciones de los últimos ${days} días que vencieron sin pago. Si el dinero llegó tarde, todavía puedes confirmarlo.`,
+    confirmadas: (days: number) => `Pagos confirmados en los últimos ${days} días.`,
+  },
+  waiting: (days: number) =>
+    days === 0 ? "Desde hoy" : days === 1 ? "Hace 1 día" : `Hace ${days} días`,
+  requestedOn: (date: string) => `Solicitada el ${date}`,
+  paidOn: (date: string) => `Confirmada el ${date}`,
+  open: "Confirmar pago",
+  openLabel: (reference: string) => `Confirmar pago de ${reference}`,
+  question: (amount: string, name: string) => `¿Recibiste ${amount} de ${name}?`,
+  pinLabel: "Tu PIN",
+  submit: "Sí, confirmar pago",
+  submitting: "Confirmando…",
+  cancel: "Cancelar",
+  confirmed: (name: string, start: string, end: string) =>
+    `Pago de ${name} confirmado. Su mes va del ${start} al ${end}. Le llegarán la confirmación y la bienvenida por correo.`,
+  /** Ya tenía un mes pagado: este pago cubre el siguiente (DECISIONS A20). */
+  confirmedScheduled: (name: string, start: string, end: string) =>
+    `Pago de ${name} confirmado por adelantado. Ya tenía un mes pagado hasta el ${start}, así que este cubre del ${start} al ${end}. Le llegarán la confirmación y la bienvenida por correo.`,
+  networkError:
+    "No hubo conexión con el servidor. Vuelve a cargar la página para ver si el pago quedó confirmado.",
+  genericError: DELIVERY_FIELDS.genericError,
 } as const;
 
 export const PAYMENT_TYPE_LABELS: Record<PaymentType, string> = {

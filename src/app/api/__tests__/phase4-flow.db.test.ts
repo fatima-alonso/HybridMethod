@@ -4,22 +4,19 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { hashApprovalPin } from "@/lib/approval-pin";
 import { resetConfigCache } from "@/lib/config";
 import { createTestPrisma, testDatabaseUrl, truncateAll } from "@/test/db";
+import { createTransferLink } from "@/test/transfer-link";
 import { syncProgramCatalog } from "@/services/program.service";
 
 import nextConfig from "../../../../next.config";
 
 /**
- * Fase 4 a través de las rutas: `POST /api/transfers/confirm` y `/regenerate`, con las pruebas de
- * seguridad del SDD §12.3 sobre tokens y PIN.
+ * Fase 4 a través de `POST /api/transfers/confirm`, con las pruebas de seguridad del SDD §12.3 sobre
+ * tokens y PIN. Desde la Fase 14 solo atiende los enlaces de correos anteriores (DECISIONS A49).
  */
 
-const sentLinks: string[] = [];
 vi.mock("@/services/email.service", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/email.service")>()),
-  sendTransferPendingEmail: async (input: { confirmUrl: string }) => {
-    sentLinks.push(input.confirmUrl);
-    return { mode: "console" };
-  },
+  sendTransferPendingEmail: async () => ({ mode: "console" }),
   sendTransferConfirmedEmail: async () => ({ mode: "console" }),
   sendWelcomeEmail: async () => ({ mode: "console" }),
   sendPaymentReceivedEmail: async () => ({ mode: "console" }),
@@ -27,7 +24,6 @@ vi.mock("@/services/email.service", async (importOriginal) => ({
 
 const { requestTransfer } = await import("@/services/transfer.service");
 const confirmRoute = await import("../transfers/confirm/route");
-const regenerateRoute = await import("../transfers/regenerate/route");
 
 const PIN = "482917";
 let ipCounter = 0;
@@ -45,8 +41,6 @@ function post(path: string, body: unknown, init: { ip?: string; contentType?: st
 
 const confirmReq = (body: unknown, init?: { ip?: string; contentType?: string }) =>
   confirmRoute.POST(post("/api/transfers/confirm", body, init));
-const regenerateReq = (body: unknown, init?: { ip?: string }) =>
-  regenerateRoute.POST(post("/api/transfers/regenerate", body, init));
 
 describe.skipIf(!testDatabaseUrl)("API de la Fase 4 con PostgreSQL", () => {
   const prisma = testDatabaseUrl ? createTestPrisma() : (undefined as never);
@@ -59,7 +53,6 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 4 con PostgreSQL", () => {
   beforeEach(async () => {
     await truncateAll(prisma);
     await syncProgramCatalog(prisma);
-    sentLinks.length = 0;
   });
   afterAll(async () => {
     delete process.env.DATABASE_URL;
@@ -79,7 +72,7 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 4 con PostgreSQL", () => {
       {},
       prisma,
     );
-    return { contract, token: sentLinks.at(-1)!.split("/").at(-1)! };
+    return { contract, token: await createTransferLink(contract.id, prisma, new Date()) };
   }
 
   describe("POST /api/transfers/confirm", () => {
@@ -209,46 +202,6 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 4 con PostgreSQL", () => {
         resetConfigCache();
       }
       expect((await prisma.transferApproval.findFirstOrThrow()).pinAttempts).toBe(0);
-    });
-  });
-
-  describe("POST /api/transfers/regenerate", () => {
-    it("genera y envía un enlace nuevo; el token no viaja en la respuesta", async () => {
-      const { contract, token } = await pendingTransfer();
-      const res = await regenerateReq({ reference: contract.reference.toLowerCase(), pin: PIN });
-      expect(res.status).toBe(200);
-      const text = await res.text();
-      const newToken = sentLinks.at(-1)!.split("/").at(-1)!;
-      expect(newToken).not.toBe(token);
-      expect(text).not.toContain(newToken);
-      expect(JSON.parse(text)).toMatchObject({ success: true, reference: contract.reference });
-
-      expect((await confirmReq({ token, pin: PIN })).status).toBe(410);
-      expect((await confirmReq({ token: newToken, pin: PIN })).status).toBe(200);
-    });
-
-    it("PIN incorrecto: 403 igual exista o no la referencia", async () => {
-      const { contract } = await pendingTransfer();
-      const a = await regenerateReq({ reference: contract.reference, pin: "111222" });
-      const b = await regenerateReq({ reference: "HM-2026-999999", pin: "111222" });
-      expect(a.status).toBe(403);
-      expect(await a.json()).toEqual(await b.json());
-      expect(sentLinks).toHaveLength(1);
-    });
-
-    it("contrato ya pagado: 409; referencia inexistente: 404", async () => {
-      const { contract, token } = await pendingTransfer();
-      expect((await regenerateReq({ reference: "HM-2026-999999", pin: PIN })).status).toBe(404);
-      await confirmReq({ token, pin: PIN });
-      expect((await regenerateReq({ reference: contract.reference, pin: PIN })).status).toBe(409);
-    });
-
-    it("tiene un límite global además del de IP", async () => {
-      let last: Response | undefined;
-      for (let i = 0; i < 31; i++) {
-        last = await regenerateReq({ reference: "HM-2026-999999", pin: "111222" });
-      }
-      expect(last?.status).toBe(429);
     });
   });
 

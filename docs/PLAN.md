@@ -1,13 +1,13 @@
 # Plan de desarrollo — THE HYBRID METHOD (MVP)
 
-Basado en SRS v1.14 y SDD v1.24 (ya incluyen las decisiones A1–A12, A14–A37 y A42–A44). Una fase por sesión de Claude Code → un PR por fase.
+Basado en SRS v1.19 y SDD v1.29 (ya incluyen las decisiones A1–A12, A14–A37 y A42–A49). Una fase por sesión de Claude Code → un PR por fase.
 Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respondió B1–B12 (DECISIONS A17–A22).
 Lanzado el 2026-12-06 en `https://hybrid-method.mx` (dominio en GoDaddy, hosting en Vercel).
 Todavía sin anunciar. Las Fases 9 a 14 agregan el panel de Ferro (DECISIONS B20, adelantado el 2026-12-15) y el diseño
 aprobado por Ferro el 2026-12-10 (DECISIONS B21): entrega del plan por bloques, envío del plan en PDF, pruebas iniciales
-y resumen diario. Como ya hay producción, cada fase se prueba en staging antes de publicarse.
+y resumen diario. La Fase 15 agrega editar y eliminar datos de clientes (DECISIONS B25). Como ya hay producción, cada fase se prueba en staging antes de publicarse.
 
 ---
 
@@ -471,7 +471,7 @@ Se conecta el formulario con el resto del flujo.
   pruebas, si se pidieron (DECISIONS B24). **Falta antes de publicar:** probar en staging con la checklist de
   `docs/LANZAMIENTO.md` §7.
 
-## Fase 14 — Resumen diario y transferencias en el panel ⬜ (RF-12, RF-22, RF-23)
+## Fase 14 — Resumen diario y transferencias en el panel ✅ (RF-11, RF-12, RF-13, RF-20, RF-23, RF-28, RN-04)
 Menos correos: el panel concentra lo pendiente.
 - **Resumen diario:** lunes a viernes a las 8:05 (Ciudad de México), sin festivos, solo si hay pendientes; un registro por
   día evita duplicados. Corto: cuántos clientes necesitan plan, cuántos esperan pruebas y cuántas transferencias hay por
@@ -485,9 +485,36 @@ Menos correos: el panel concentra lo pendiente.
   los usan (DECISIONS A46).
 - **Pruebas:** quién cuenta en el resumen, días sin pendientes, festivos, que no se duplique y la confirmación con PIN
   desde el panel.
+- **Hecho (2026-12-23, DECISIONS A49):** todo lo anterior. Transferencias tiene también Vencidas (para un pago tardío) y
+  Confirmadas. Se quitó regenerar el enlace; los de correos anteriores funcionan hasta que vencen. Variable nueva:
+  `PLAN_NOTICE_BUSINESS_DAYS`; `TRANSFER_LINK_TTL_DAYS` ya no se usa. La migración `20261224120000_daily_summary` agrega una
+  tabla y borra la de los botones de entrega. **Falta antes de publicar:** probar en staging con la checklist de
+  `docs/LANZAMIENTO.md` §7, y publicar 7 días o más después de publicar el cambio de DECISIONS A46.
+
+## Fase 15 — Editar y eliminar datos de clientes desde el panel ⬜ (RF-15, RF-16, RF-25)
+Propuesta del 2026-12-23 (DECISIONS B25). Dos partes, cada una con su PR; la segunda puede esperar. Al implementarla se
+integra como decisión en A y en el SRS/SDD.
+
+**Parte 1: editar**
+- **Nombre y WhatsApp** desde la ficha, con la sesión del panel y las mismas validaciones del formulario.
+- **Correo** con el PIN y un código enviado al correo nuevo, para comprobar que es del cliente. Reutiliza
+  `changeCustomerEmail` (DECISIONS A35): también lo cambia en Stripe y, si Stripe falla, no cambia nada.
+- Pagos, importes, contratos y fechas del mes pagado no se editan.
+- La bitácora guarda qué campo cambió, sin los valores.
+
+**Parte 2: eliminar datos personales**
+- Anonimiza en vez de borrar (DECISIONS B19): quita nombre, correo y WhatsApp de la BD y de Stripe, y borra sus
+  verificaciones y pruebas iniciales. Conserva los pagos con lo mínimo.
+- Pide el PIN y una confirmación clara: no se puede deshacer.
+- No se permite con una suscripción activa, un mes pagado vigente o una contratación pendiente.
+- **Antes de construirla:** definir con un contador o abogado qué datos se conservan y por cuánto tiempo.
+
+- **Pruebas:** sin sesión, PIN y código incorrectos, correo que ya es de otro cliente, fallo de Stripe sin cambios a medias,
+  casos en que no se permite eliminar, que no queden datos personales en ninguna tabla y que los pagos se conserven.
 
 ## Para después (sin fase)
+- Retirar `/transfer/confirm/[token]`, `POST /api/transfers/confirm` y TransferApproval, 7 días o más después de publicar la
+  Fase 14: sus enlaces ya no se crean (DECISIONS A49).
 - Números del negocio en el panel (ingresos por mes, cupones usados, renovaciones y cancelaciones programadas).
 - Promoción de varios meses en un solo pago (DECISIONS B16).
-- Script de borrado de datos de un cliente (DECISIONS B19).
 - Aviso a Ferro de cada nuevo inicio de sesión en el panel (DECISIONS B22).
