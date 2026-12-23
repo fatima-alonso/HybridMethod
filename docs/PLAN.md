@@ -7,7 +7,7 @@ Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respon
 Lanzado el 2026-12-06 en `https://hybrid-method.mx` (dominio en GoDaddy, hosting en Vercel).
 Todavía sin anunciar. Las Fases 9 a 14 agregan el panel de Ferro (DECISIONS B20, adelantado el 2026-12-15) y el diseño
 aprobado por Ferro el 2026-12-10 (DECISIONS B21): entrega del plan por bloques, envío del plan en PDF, pruebas iniciales
-y resumen diario. Como ya hay producción, cada fase se prueba en staging antes de publicarse.
+y resumen diario. La Fase 15 agrega editar y eliminar datos de clientes (DECISIONS B25). Como ya hay producción, cada fase se prueba en staging antes de publicarse.
 
 ---
 
@@ -491,10 +491,30 @@ Menos correos: el panel concentra lo pendiente.
   tabla y borra la de los botones de entrega. **Falta antes de publicar:** probar en staging con la checklist de
   `docs/LANZAMIENTO.md` §7, y publicar 7 días o más después de publicar el cambio de DECISIONS A46.
 
+## Fase 15 — Editar y eliminar datos de clientes desde el panel ⬜ (RF-15, RF-16, RF-25)
+Propuesta del 2026-12-23 (DECISIONS B25). Dos partes, cada una con su PR; la segunda puede esperar. Al implementarla se
+integra como decisión en A y en el SRS/SDD.
+
+**Parte 1: editar**
+- **Nombre y WhatsApp** desde la ficha, con la sesión del panel y las mismas validaciones del formulario.
+- **Correo** con el PIN y un código enviado al correo nuevo, para comprobar que es del cliente. Reutiliza
+  `changeCustomerEmail` (DECISIONS A35): también lo cambia en Stripe y, si Stripe falla, no cambia nada.
+- Pagos, importes, contratos y fechas del mes pagado no se editan.
+- La bitácora guarda qué campo cambió, sin los valores.
+
+**Parte 2: eliminar datos personales**
+- Anonimiza en vez de borrar (DECISIONS B19): quita nombre, correo y WhatsApp de la BD y de Stripe, y borra sus
+  verificaciones y pruebas iniciales. Conserva los pagos con lo mínimo.
+- Pide el PIN y una confirmación clara: no se puede deshacer.
+- No se permite con una suscripción activa, un mes pagado vigente o una contratación pendiente.
+- **Antes de construirla:** definir con un contador o abogado qué datos se conservan y por cuánto tiempo.
+
+- **Pruebas:** sin sesión, PIN y código incorrectos, correo que ya es de otro cliente, fallo de Stripe sin cambios a medias,
+  casos en que no se permite eliminar, que no queden datos personales en ninguna tabla y que los pagos se conserven.
+
 ## Para después (sin fase)
 - Retirar `/transfer/confirm/[token]`, `POST /api/transfers/confirm` y TransferApproval, 7 días o más después de publicar la
   Fase 14: sus enlaces ya no se crean (DECISIONS A49).
 - Números del negocio en el panel (ingresos por mes, cupones usados, renovaciones y cancelaciones programadas).
 - Promoción de varios meses en un solo pago (DECISIONS B16).
-- Script de borrado de datos de un cliente (DECISIONS B19).
 - Aviso a Ferro de cada nuevo inicio de sesión en el panel (DECISIONS B22).
