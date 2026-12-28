@@ -545,19 +545,24 @@ la lista de quienes esperan enviar sus pruebas (Fase 13).
   continuar, la página le dice que no hay lugares, no cobra nada y ofrece "Unirme a la lista" y "Regresar" (a elegir cómo
   pagar, sin guardar nada). Las renovaciones de los clientes actuales no pasan por la lista.
 - **Cuando se libera un lugar,** se aparta para el primero de la lista y le llega un correo para continuar con su pago, sin
-  llenar sus datos otra vez. Si no paga a tiempo, sigue la siguiente persona. Puede salirse de la lista.
+  llenar sus datos otra vez. Tiene **48 horas**; si no paga, sigue la siguiente persona. Puede salirse de la lista.
+- **Quien no renueva** (pago único o transferencia) conserva su lugar 7 días y se libera el **día 8**, un día después del
+  último recordatorio de la Fase 16. Ese correo le dice, con esta fase, que su lugar se guarda hasta el final del día.
+- **Una transferencia sin confirmar ocupa lugar** hasta que Ferro la confirma o vence la contratación pendiente (A20).
 - **Panel, sección "Lista de espera":** lugares ocupados y apartados de clientes y de amigos, la lista en orden y el botón
-  **Admitir**. Ferro puede admitir a quien quiera, aunque no sea su turno o el cupo esté lleno; la ventana se lo advierte.
+  **Admitir**. Ferro puede admitir a quien quiera, aunque no sea su turno o el cupo esté lleno; la ventana se lo advierte. También a un
+  sexto amigo ("6 de 5").
+- **Cambiar cupo:** Ferro cambia el 10 y el 5 desde el panel con su PIN. Si lo sube, se avisa a los siguientes de la lista; si
+  lo baja, nadie pierde su lugar y no entra nadie nuevo hasta que haya espacio.
 - **Amigos:** el cupón **solo se escribe en Stripe, al pagar**; no hay un campo propio. Con el cupo lleno, el amigo entra a la
   lista como cualquiera y Ferro lo admite. La ventana de admitir es una sola, con la casilla "Es mi amigo" sin marcar: marcada,
   aparta un lugar de amigos. La casilla no aplica el descuento. Lo que cuenta al final es el cupón del pago: sin él, ocupa
   lugar de cliente.
 - El cupo se revisa **en el servidor**, con un candado para que dos personas no tomen el último lugar a la vez.
 - **Aviso de privacidad:** agregar los datos que se guardan de quien está en la lista.
-- **Antes de construirla:** resolver las preguntas de DECISIONS B27. La principal: cuántos días se le guarda su lugar a quien
-  no ha renovado.
+- **Antes de construirla:** revisar en Stripe el cupón `HYBRIDFRIENDS` y los demás puntos abiertos de DECISIONS B27.
 - **Pruebas:** último lugar con dos solicitudes a la vez, renovaciones con el cupo lleno, turno vencido, admitir fuera de turno y
-  sobre el cupo, amigo con y sin cupón, transferencias pendientes, salir de la lista y permisos del panel.
+  sobre el cupo, límites del día 7 y 8, cambiar el cupo (PIN, subir y bajar), amigo con y sin cupón, transferencias pendientes, salir de la lista y permisos del panel.
 
 ## Para después (sin fase)
 - Actualizar también en Stripe el nombre y el WhatsApp que un cliente cambia al volver a contratar; un fallo de Stripe ahí no
