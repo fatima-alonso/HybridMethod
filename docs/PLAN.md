@@ -567,6 +567,10 @@ la lista de quienes esperan enviar sus pruebas (Fase 13).
   en Stripe. Antes de verificar el correo, la página no dice si está invitado. Con otro correo, entra a la lista y Ferro lo
   admite. Si los lugares de amigos están llenos, la ventana lo advierte. Ferro ve a los invitados que aún no se inscriben y
   puede quitar la invitación, lo que libera el lugar.
+- **Correos para amigos** (`docs/mockups/correo-amigos-propuesta.png`): uno al invitarlo ("Inscribirme", con el recordatorio de
+  usar ese mismo correo) y otro al admitirlo de la lista como amigo ("Continuar con mi pago", 48 horas, "Ya no me interesa").
+  Los dos explican cómo pagar $0: suscripción, cupón y revisar que diga $0. No escriben el código: dicen "el cupón que te dio
+  Ferro".
 - El cupo se revisa **en el servidor**, con un candado para que dos personas no tomen el último lugar a la vez.
 - **Aviso de privacidad:** agregar los datos que se guardan de quien está en la lista.
 - **Pruebas:** último lugar con dos solicitudes a la vez, renovaciones con el cupo lleno, turno vencido, admitir fuera de turno y
