@@ -515,6 +515,58 @@ integra como decisión en A y en el SRS/SDD.
 - **Pruebas:** sin sesión, PIN y código incorrectos, correo que ya es de otro cliente, fallo de Stripe sin cambios a medias,
   casos en que no se permite eliminar, que no queden datos personales en ninguna tabla y que los pagos se conserven.
 
+## Fase 16 — Recordatorios de renovación ⬜ (RF-13, RF-14, RF-25)
+Pedido de Ferro, diseño visto con la dueña del proyecto el 2026-12-28 (DECISIONS B26). Maqueta con los textos:
+`docs/mockups/recordatorios-propuesta.png`. Sin construir. Se trabaja en su propia sesión y PR, antes que la Fase 17. Al
+implementarla se integra como decisión en A y en el SRS/SDD.
+
+- **Tres correos automáticos** a quien pagó con **pago único o transferencia**: **3 días antes** de que termine su mes, y
+  **3 y 7 días después** si no ha renovado. Salen con el cron diario; Ferro no hace nada.
+- **El de 3 días antes no lleva botón de renovar:** no se paga por adelantado (DECISIONS A28), solo avisa desde qué día
+  puede pagar. Los otros dos llevan "Renovar mi mes". Los tres llevan "Escribirle a Ferro".
+- **No se envían** si ya pagó otro mes, si tiene una transferencia por confirmar, si su última contratación es una
+  suscripción, ni a quienes ya estaban inactivos antes de publicar la fase.
+- **Una sola vez cada uno**, aunque el cron se repita. Si un día no corre, no salen juntos ni con una fecha que ya no aplica.
+- **Dejar de recibirlos:** enlace al final del correo que abre una página; se confirma con un botón (abrir el enlace no
+  cambia nada). Solo quita estos recordatorios: pagos y plan siguen llegando.
+- **Ficha del panel:** cuáles se enviaron, cuál sigue y si el cliente pidió no recibirlos.
+- **Aviso de privacidad:** agregar estos recordatorios a "Para qué los usamos".
+- **Pruebas:** cada fecha y sus límites, pagar entre un correo y otro, transferencia por confirmar, suscripción, inactivos
+  anteriores, cron repetido, fallo de Resend, y baja con enlace válido, inválido y repetido.
+- **En staging:** con un cliente de pago único y otro de transferencia, cambiando la fecha en la BD y llamando al cron a mano.
+
+## Fase 17 — Cupo y lista de espera de clientes ⬜ (RF-04, RF-06, RF-25)
+Idea de la dueña del proyecto, maqueta aprobada por ella el 2026-12-28 (DECISIONS B27):
+`docs/mockups/lista-de-espera-propuesta.png`. Sin construir. Se trabaja en su propia sesión y PR, después de la Fase 16. No es
+la lista de quienes esperan enviar sus pruebas (Fase 13).
+
+- **Cupo:** 10 clientes activos y, aparte, 5 amigos de Ferro con el cupón `HYBRIDFRIENDS` (100 %, cortesía).
+- **Con el cupo lleno,** el cliente llena sus datos, verifica su correo y elige programa y forma de pago como hoy. Al
+  continuar, la página le dice que no hay lugares, no cobra nada y ofrece "Unirme a la lista" y "Regresar" (a elegir cómo
+  pagar, sin guardar nada). Las renovaciones de los clientes actuales no pasan por la lista.
+- **Cuando se libera un lugar,** se aparta para el primero de la lista y le llega un correo para continuar con su pago, sin
+  llenar sus datos otra vez. Tiene **48 horas**; si no paga, sigue la siguiente persona. Puede salirse de la lista.
+- **"Ya no me interesa"** (en ese correo) abre una página que pide confirmar con un botón; abrir el enlace no cambia nada. Al
+  confirmar, sale de la lista, su lugar se libera y se le avisa a la siguiente persona, sin esperar las 48 horas. Si Ferro lo
+  había admitido por encima del cupo, no se avisa a nadie más hasta que haya espacio.
+- **Quien no renueva** (pago único, transferencia o suscripción con los 3 cobros fallidos) conserva su lugar 7 días y se libera el **día 8**, un día después del
+  último recordatorio de la Fase 16. Ese correo le dice, con esta fase, que su lugar se guarda hasta el final del día.
+- **Quien canceló su suscripción** libera su lugar en cuanto termina su mes pagado, sin días de espera.
+- **Una transferencia sin confirmar ocupa lugar** hasta que Ferro la confirma o vence la contratación pendiente (A20).
+- **Panel, sección "Lista de espera":** lugares ocupados y apartados de clientes y de amigos, la lista en orden y el botón
+  **Admitir**. Ferro puede admitir a quien quiera, aunque no sea su turno o el cupo esté lleno; la ventana se lo advierte. También a un
+  sexto amigo ("6 de 5").
+- **Cambiar cupo:** Ferro cambia el 10 y el 5 desde el panel con su PIN. Si lo sube, se avisa a los siguientes de la lista; si
+  lo baja, nadie pierde su lugar y no entra nadie nuevo hasta que haya espacio.
+- **Amigos:** el cupón **solo se escribe en Stripe, al pagar**; no hay un campo propio. Con el cupo lleno, el amigo entra a la
+  lista como cualquiera y Ferro lo admite. La ventana de admitir es una sola, con la casilla "Es mi amigo" sin marcar: marcada,
+  aparta un lugar de amigos. La casilla no aplica el descuento. Lo que cuenta al final es el cupón del pago: sin él, ocupa
+  lugar de cliente.
+- El cupo se revisa **en el servidor**, con un candado para que dos personas no tomen el último lugar a la vez.
+- **Aviso de privacidad:** agregar los datos que se guardan de quien está en la lista.
+- **Pruebas:** último lugar con dos solicitudes a la vez, renovaciones con el cupo lleno, turno vencido, admitir fuera de turno y
+  sobre el cupo, límites del día 7 y 8, cambiar el cupo (PIN, subir y bajar), amigo con y sin cupón, transferencias pendientes, salir de la lista y permisos del panel.
+
 ## Para después (sin fase)
 - Actualizar también en Stripe el nombre y el WhatsApp que un cliente cambia al volver a contratar; un fallo de Stripe ahí no
   debe impedir la contratación (DECISIONS A50).
