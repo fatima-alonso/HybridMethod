@@ -35,6 +35,7 @@ Marca cada casilla al terminar. Ningún valor secreto se escribe en este archivo
 | `STRIPE_WEBHOOK_SECRET` | `whsec_…` del endpoint de staging | `whsec_…` del endpoint live |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | los de Resend (ver 3) | los de Resend |
 | `FERRO_NOTIFICATION_EMAIL`, `FERRO_WHATSAPP_NUMBER` | los de Ferro (o de prueba) | los de Ferro |
+| `STAGING_EMAIL_TO` | el correo de quien prueba: ahí llegan **todos** los correos; sin ella no sale ninguno | no se define (se ignora) |
 | `APP_URL` | `https://staging.<dominio>` | `https://<dominio>` |
 | `FERRO_APPROVAL_PIN_HASH` | `npm run hash-pin` (sin escapar los `$`) | el mismo PIN o uno distinto |
 | `OTP_SESSION_SECRET` | `openssl rand -base64 48` | **otro** valor distinto |
@@ -117,6 +118,9 @@ En **modo de prueba** para staging y en **modo live** para producción (repetir 
 - [ ] Si aparece alguna, anotar el dominio bloqueado y agregarlo a `STRIPE` en `src/lib/security-headers.ts` en un PR.
 
 ## 7. Prueba de punta a punta en staging
+
+Todos los correos de staging llegan a `STAGING_EMAIL_TO`, con `[Prueba → destinatario original]` en el asunto (DECISIONS A52):
+los clientes de prueba pueden llevar cualquier dirección. Al definir o cambiar la variable hace falta un redeploy.
 
 Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155` para 3D Secure):
 
