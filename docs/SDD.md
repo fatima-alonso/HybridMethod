@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.31 |
+| **Versión** | 1.32 |
 | **Estado** | Diseño técnico actualizado |
 | **Relacionado con** | SRS v1.21 |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
@@ -20,6 +20,7 @@
 | 1.10 | 2026-11-25 | Fase 4, parte 2 (DECISIONS A25): §4 `contract-request`, `service-period`, `delivery` y `cron` services; §7.3 respuestas (`outcome`, 201/200, 409) y `pendingAction`; §7.8 festivos de la LFT, horario del cron y reintento de recordatorios. |
 | 1.9 | 2026-11-24 | Fase 4, confirmación de transferencias (DECISIONS A23): §4 `transfer-approval.service`; §7.6 conteo de intentos antes de comparar el PIN, respuestas y rate limits de la confirmación y la regeneración; §9.3 PIN de 6 a 12 dígitos solo con bcrypt. |
 | 1.20 | 2026-12-04 | Fase 7C, revisión de seguridad (DECISIONS A36): §4 `security-headers`; §9.5 encabezados de seguridad, CSP en Report-Only, rutas `POST` solo JSON, IP de los rate limits; §9.6 los códigos de verificación se borran un día después de vencer. |
+| 1.32 | 2026-12-29 | Correos fuera de producción (DECISIONS A52): §6.2 y §9.1 `STAGING_EMAIL_TO`. |
 | 1.31 | 2026-12-29 | Fase 16 (DECISIONS A51): §4 `renewal-reminder.service`, `recordatorios/[token]` y `api/renewal-reminders`; §5 RenewalReminder, `Customer.renewalOptOutAt` y `ServicePeriod.remindRenewal`; §6.2 Renewal Reminder; §7.8 cron; §7.9 ficha; §7.11 baja; §8.11, §9.3, §10 y §12. |
 | 1.30 | 2026-12-23 | Fase 15, parte 1 (DECISIONS A50): §4 `panel-customer-edit.service` y `api/panel/customers`; §5.3 `OTPVerification.purpose` con `customer_email_change`; §6.2 Email Change Code; §7.9 editar datos y cambiar el correo; §8.10; §9.7; §10; §12.3. |
 | 1.29 | 2026-12-23 | Fase 14 (DECISIONS A49): §4 `panel-transfers`, `transfer-settlement`, `panel-pin` y `daily-summary` services; §5 DailySummary, sin PlanDeliveryLink, TransferApproval ya no se crea; §6.2 Transfer Pending al panel y Daily Summary; §7.6 sin regeneración; §7.8 resumen en el cron; §7.9 transferencias; §8.4, §8.6, §8.9; §9.1 `PLAN_NOTICE_BUSINESS_DAYS`; §9.3; §9.7; §10; §12. |
@@ -709,6 +710,8 @@ Con un cupón (Fase 7B), Purchase Confirmation, Payment Received, Subscription R
 
 El remitente ya está definido; se verifica en Resend junto con el dominio (Fase 8). En desarrollo, si no hay `RESEND_API_KEY`, los correos se registran en la consola.
 
+Fuera de producción (staging, previews y local con `RESEND_API_KEY`), todos los correos, también los de Ferro, van solo a `STAGING_EMAIL_TO`, con `[Prueba → destinatario original]` al inicio del asunto. Sin esa variable no se envía ninguno: el envío falla como si Resend lo rechazara y el registro lo dice. Producción la ignora (DECISIONS A52).
+
 Un fallo al enviar un correo nunca revierte una operación de pago ya confirmada: se registra y se puede reintentar.
 
 ### 6.3 Neon y PostgreSQL
@@ -1270,6 +1273,7 @@ NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
 RESEND_API_KEY=
 RESEND_FROM_EMAIL=
 FERRO_NOTIFICATION_EMAIL=
+STAGING_EMAIL_TO=
 FERRO_WHATSAPP_NUMBER=
 WHATSAPP_COMMUNITY_URL=
 
@@ -1287,6 +1291,7 @@ DIRECT_DATABASE_URL=
 `prisma migrate deploy`, §11.3) son opcionales en cualquier entorno y no los lee `config.ts` (DECISIONS A37).
 `STRIPE_SECRET_KEY` acepta una clave secreta (`sk_…`) o restringida (`rk_…`); en producción, Vercel usa una
 restringida (PLAN, Fase 8).
+`STAGING_EMAIL_TO` (§6.2) es opcional y solo cuenta fuera del sitio real, que se reconoce por `VERCEL_ENV=production` o, si Vercel no la expone, por una clave live de Stripe (DECISIONS A52).
 Los valores reales nunca se suben al repositorio. `src/lib/config.ts` valida al iniciar que existan las variables obligatorias.
 En producción todas las variables son obligatorias salvo `PENDING_CONTRACT_TTL_DAYS` (7 por defecto), `PLAN_NOTICE_BUSINESS_DAYS` (3 por defecto, de 1 a 10) y las opcionales de arriba (`TRANSFER_LINK_TTL_DAYS` se quitó en la Fase 14); en desarrollo y pruebas son opcionales para poder trabajar sin claves reales (modo desarrollo de cada servicio). Una variable definida siempre se valida en formato. La validación se ejecuta al arrancar el servidor (`src/instrumentation.ts`), no durante `next build` (DECISIONS A9). En producción y pruebas la configuración validada se guarda en memoria; en desarrollo se vuelve a leer en cada llamada para tomar los cambios de `.env.local` sin reiniciar (DECISIONS A30).
 

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetConfigCache } from "@/lib/config";
 
@@ -22,6 +22,9 @@ afterEach(() => {
 });
 
 describe("email.service", () => {
+  // El sitio real: los correos van a su destinatario.
+  beforeEach(() => vi.stubEnv("VERCEL_ENV", "production"));
+
   it("sin RESEND_API_KEY no llama a Resend (modo desarrollo)", async () => {
     vi.stubEnv("RESEND_API_KEY", "");
     resetConfigCache();
@@ -99,5 +102,68 @@ describe("email.service", () => {
     await expect(
       sendVerificationCodeEmail({ to: "ana@example.com", code: "1", expiresInMinutes: 10 }),
     ).rejects.toBeInstanceOf(EmailDeliveryError);
+  });
+});
+
+describe("correos fuera de producción (DECISIONS A52)", () => {
+  const code = { to: "ana@example.com", code: "123456", expiresInMinutes: 10 };
+
+  beforeEach(() => {
+    vi.stubEnv("RESEND_API_KEY", "re_test_123");
+    vi.stubEnv("FERRO_NOTIFICATION_EMAIL", "ferro@hm.example");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("STAGING_EMAIL_TO", "pruebas@hm.example");
+    resetConfigCache();
+    send.mockResolvedValue({ data: { id: "email_1" }, error: null });
+  });
+
+  it("el correo de un cliente va a STAGING_EMAIL_TO, con el destinatario original en el asunto", async () => {
+    await sendVerificationCodeEmail(code);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "pruebas@hm.example",
+        subject: expect.stringMatching(/^\[Prueba → ana@example\.com\] ./),
+      }),
+    );
+  });
+
+  it("los avisos para Ferro también se desvían", async () => {
+    await sendTransferPendingEmail({
+      reference: "HM-2026-000001",
+      customerName: "Ana",
+      customerEmail: "ana@example.com",
+      customerWhatsapp: "+525512345678",
+      programName: "HM RUN",
+      amount: "$1,200 MXN",
+      panelUrl: "https://hm.example/panel/transferencias",
+    });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: "pruebas@hm.example" }));
+  });
+
+  it.each(["preview", "development", ""])(
+    "sin STAGING_EMAIL_TO no se envía nada (VERCEL_ENV=%j)",
+    async (vercelEnv) => {
+      vi.stubEnv("VERCEL_ENV", vercelEnv);
+      vi.stubEnv("STAGING_EMAIL_TO", "");
+      resetConfigCache();
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      await expect(sendVerificationCodeEmail(code)).rejects.toBeInstanceOf(EmailDeliveryError);
+      expect(send).not.toHaveBeenCalled();
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("STAGING_EMAIL_TO"));
+      expect(log).not.toHaveBeenCalledWith(expect.stringContaining("ana@example.com"));
+    },
+  );
+
+  it("en producción se ignora STAGING_EMAIL_TO aunque esté definida", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    resetConfigCache();
+    await sendVerificationCodeEmail(code);
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "ana@example.com",
+        subject: expect.not.stringContaining("Prueba"),
+      }),
+    );
   });
 });

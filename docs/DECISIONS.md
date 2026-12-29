@@ -1,7 +1,7 @@
 # Decisiones — THE HYBRID METHOD
 
 Registro de decisiones y temas pendientes. Las decisiones A1–A8 ya están integradas en
-**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; A42 en **SRS v1.12** y **SDD v1.22**; A43 en **SRS v1.13** y **SDD v1.23**; A44 en **SRS v1.14** y **SDD v1.24**; A45 en **SRS v1.15** y **SDD v1.25**; A46 en **SRS v1.16** y **SDD v1.26**; A47 en **SRS v1.17** y **SDD v1.27**; A48 en **SRS v1.18** y **SDD v1.28**; A49 en **SRS v1.19** y **SDD v1.29**; A50 en **SRS v1.20** y **SDD v1.30**; A51 en **SRS v1.21** y **SDD v1.31**; A38, A39 y A40 son de contenido; A41 es de configuración de los servicios; este archivo conserva el porqué de cada una. Cuando se tome una
+**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; A42 en **SRS v1.12** y **SDD v1.22**; A43 en **SRS v1.13** y **SDD v1.23**; A44 en **SRS v1.14** y **SDD v1.24**; A45 en **SRS v1.15** y **SDD v1.25**; A46 en **SRS v1.16** y **SDD v1.26**; A47 en **SRS v1.17** y **SDD v1.27**; A48 en **SRS v1.18** y **SDD v1.28**; A49 en **SRS v1.19** y **SDD v1.29**; A50 en **SRS v1.20** y **SDD v1.30**; A51 en **SRS v1.21** y **SDD v1.31**; A52 en **SDD v1.32**; A38, A39 y A40 son de contenido; A41 es de configuración de los servicios; este archivo conserva el porqué de cada una. Cuando se tome una
 decisión nueva, se anota aquí y se actualizan el SRS/SDD en el mismo cambio.
 
 ## A. Decisiones tomadas (2026-11-23)
@@ -1258,6 +1258,20 @@ abren el formulario con su programa elegido.
   condiciones de contratación no cambian.
 
 La migración `20261229120000_renewal_reminders` agrega una tabla y dos columnas, y marca los meses ya terminados.
+
+### A52. Los correos de staging llegan a quien prueba (2026-12-29)
+Pedido de la dueña del proyecto: "que todos los correos me lleguen a mí". Integrada en **SDD v1.32** (§6.2, §9.1). El SRS no
+cambia.
+
+**Por qué.** `FERRO_NOTIFICATION_EMAIL` solo cubre los avisos para Ferro. Los del cliente salían a la dirección escrita en el
+formulario, y en staging unos correos inventados llegaron a buzones que pueden ser de personas reales.
+
+- **Fuera de producción** (staging, cualquier preview y local con `RESEND_API_KEY`), todos los correos van solo a
+  `STAGING_EMAIL_TO`. El asunto empieza con `[Prueba → destinatario original]` para saber a quién le habría llegado.
+- **Sin la variable no sale ningún correo.** Nunca se usa la dirección original como respaldo.
+- **Producción la ignora,** aunque se defina por error o con un valor inválido.
+- **Cómo se reconoce producción:** por `VERCEL_ENV=production`. `NODE_ENV` no sirve, porque en staging también vale
+  `production`. Si Vercel no expone `VERCEL_ENV`, decide si la clave de Stripe es live (A37).
 
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 

@@ -60,6 +60,8 @@ import {
  * - Con `RESEND_API_KEY`, se envía con Resend.
  * - Sin ella (solo desarrollo y pruebas: en producción es obligatoria), el correo se registra en la
  *   consola para poder probar los flujos sin claves reales (CLAUDE.md).
+ * - Fuera del sitio real (staging, previews, local con clave), todos van a `STAGING_EMAIL_TO`; sin
+ *   ella no se envía nada (DECISIONS A52). Todo correo debe salir por `sendEmail` para respetarlo.
  *
  * Un fallo al enviar lanza `EmailDeliveryError`; quien llama decide si eso detiene la operación
  * (un código OTP que no llegó) o solo se registra (nunca revierte un pago confirmado).
@@ -75,6 +77,21 @@ export class EmailDeliveryError extends Error {
 export type EmailAttachment = { filename: string; content: Uint8Array; contentType: string };
 export type EmailMessage = EmailContent & { to: string; attachments?: EmailAttachment[] };
 export type EmailResult = { mode: "resend"; id: string } | { mode: "console" };
+
+/**
+ * Destinatario y asunto finales (DECISIONS A52). Fuera del sitio real nunca se usa la dirección
+ * original como destino: solo aparece en el asunto, para distinguir a quién le habría llegado.
+ */
+function resolveDelivery(message: EmailMessage): { to: string; subject: string } {
+  const { isLiveSite, STAGING_EMAIL_TO } = getConfig();
+  if (isLiveSite) return { to: message.to, subject: message.subject };
+  if (!STAGING_EMAIL_TO) {
+    const reason = "falta STAGING_EMAIL_TO: fuera de producción no se envían correos sin ella";
+    console.error(`[email] Correo no enviado: ${reason}.`);
+    throw new EmailDeliveryError(`Correo no enviado (${reason}).`);
+  }
+  return { to: STAGING_EMAIL_TO, subject: `[Prueba → ${message.to}] ${message.subject}` };
+}
 
 export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
   const config = getConfig();
@@ -92,10 +109,11 @@ export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
     return { mode: "console" };
   }
 
+  const { to, subject } = resolveDelivery(message);
   const { data, error } = await resend.emails.send({
     from: config.RESEND_FROM_EMAIL ?? RESEND_DEV_FROM,
-    to: message.to,
-    subject: message.subject,
+    to,
+    subject,
     html: message.html,
     text: message.text,
     attachments: message.attachments,

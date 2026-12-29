@@ -35,6 +35,7 @@ Marca cada casilla al terminar. Ningún valor secreto se escribe en este archivo
 | `STRIPE_WEBHOOK_SECRET` | `whsec_…` del endpoint de staging | `whsec_…` del endpoint live |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | los de Resend (ver 3) | los de Resend |
 | `FERRO_NOTIFICATION_EMAIL`, `FERRO_WHATSAPP_NUMBER` | los de Ferro (o de prueba) | los de Ferro |
+| `STAGING_EMAIL_TO` | el correo de quien prueba: ahí llegan **todos** los correos; sin ella no sale ninguno | no se define (se ignora) |
 | `APP_URL` | `https://staging.<dominio>` | `https://<dominio>` |
 | `FERRO_APPROVAL_PIN_HASH` | `npm run hash-pin` (sin escapar los `$`) | el mismo PIN o uno distinto |
 | `OTP_SESSION_SECRET` | `openssl rand -base64 48` | **otro** valor distinto |
@@ -118,6 +119,9 @@ En **modo de prueba** para staging y en **modo live** para producción (repetir 
 
 ## 7. Prueba de punta a punta en staging
 
+Todos los correos de staging llegan a `STAGING_EMAIL_TO`, con `[Prueba → destinatario original]` en el asunto (DECISIONS A52):
+los clientes de prueba pueden llevar cualquier dirección. Al definir o cambiar la variable hace falta un redeploy.
+
 Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155` para 3D Secure):
 
 - [ ] **Pago único**: formulario → código por correo → tarjeta → correo de confirmación al cliente y aviso a Ferro.
@@ -169,8 +173,8 @@ Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155`
       cambia en la ficha y en el cliente de Stripe. "Administrar mi suscripción" abre con el correo nuevo y ya no con el
       anterior. En celular y en escritorio.
 - [ ] **Publicar la Fase 15**: su migración solo agrega un valor; la versión anterior sigue funcionando mientras se publica.
-- [ ] **Recordatorios de renovación (Fase 16)**: con un cliente de pago único y otro de transferencia, los dos con un correo tuyo y
-      pagados después de publicar la fase en staging. En la consola SQL de Neon **de staging**, mover el fin de su mes para que
+- [ ] **Recordatorios de renovación (Fase 16)**: con un cliente de pago único y otro de transferencia, con cualquier
+      correo (todos los avisos llegan a `STAGING_EMAIL_TO`). En la consola SQL de Neon **de staging**, mover el fin de su mes para que
       toque cada correo: 3 días después de hoy para el primero, 3 días antes para el segundo y 7 días antes para el tercero:
 
       ```sql
@@ -190,8 +194,11 @@ Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155`
       Pedir una transferencia y dejarla sin confirmar: no llega el siguiente. "Dejar de recibir estos recordatorios": abrir el
       enlace no cambia nada; con el botón, la ficha dice "El cliente pidió no recibirlos" y ya no llega ninguno. Usar un cliente
       con un solo mes pagado: la consulta mueve todos sus meses.
-- [ ] **Comprobar los inactivos (Fase 16)**: un cliente cuyo mes terminó **antes** de publicar la fase en staging dice en su ficha que
-      no se le envían, y no le llega nada al llamar al cron.
+- [ ] **Comprobar los inactivos (Fase 16)**: la migración pudo aplicarse en staging desde un preview, antes de que existiera tu
+      cliente de prueba. Para repetir lo que hará en producción: con otro cliente, mover el fin de su mes a 3 días antes de hoy
+      (consulta de arriba), ejecutar en staging
+      `UPDATE service_periods SET "remindRenewal" = false WHERE "endDate" <= (now() AT TIME ZONE 'UTC');` y llamar al cron. No le
+      llega nada y su ficha dice que no se le envían. Hacerlo al final: marca a todos los clientes con el mes terminado.
 - [ ] **Publicar la Fase 16**: su migración agrega una tabla y dos columnas; la versión anterior sigue funcionando mientras se
       publica. El primer envío es a las 8:05 del día siguiente, a los clientes que seguían activos al publicar.
 - [ ] Página 404 (`/no-existe`), privacidad y condiciones se ven bien en el celular.

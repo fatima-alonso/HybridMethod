@@ -1,6 +1,6 @@
 # Plan de desarrollo — THE HYBRID METHOD (MVP)
 
-Basado en SRS v1.21 y SDD v1.31 (ya incluyen las decisiones A1–A12, A14–A37 y A42–A51). Una fase por sesión de Claude Code → un PR por fase.
+Basado en SRS v1.21 y SDD v1.32 (ya incluyen las decisiones A1–A12, A14–A37 y A42–A52). Una fase por sesión de Claude Code → un PR por fase.
 Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respondió B1–B12 (DECISIONS A17–A22).
