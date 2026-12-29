@@ -64,6 +64,8 @@ const fields = {
   RESEND_API_KEY: prefixed("re_"),
   RESEND_FROM_EMAIL: z.string().min(3),
   FERRO_NOTIFICATION_EMAIL: z.email(),
+  /** Fuera de producción, el único correo que recibe algo (DECISIONS A52). En producción se ignora. */
+  STAGING_EMAIL_TO: z.email(),
   FERRO_WHATSAPP_NUMBER: whatsappNumber,
   WHATSAPP_COMMUNITY_URL: whatsappCommunityUrl,
 
@@ -104,6 +106,7 @@ const productionSchema = z.object({
   RESEND_API_KEY: required(fields.RESEND_API_KEY),
   RESEND_FROM_EMAIL: required(fields.RESEND_FROM_EMAIL),
   FERRO_NOTIFICATION_EMAIL: required(fields.FERRO_NOTIFICATION_EMAIL),
+  STAGING_EMAIL_TO: optional(fields.STAGING_EMAIL_TO),
   FERRO_WHATSAPP_NUMBER: required(fields.FERRO_WHATSAPP_NUMBER),
   /** Opcional también en producción: sin enlace, el correo de bienvenida no muestra el botón. */
   WHATSAPP_COMMUNITY_URL: optional(fields.WHATSAPP_COMMUNITY_URL),
@@ -124,6 +127,7 @@ const developmentSchema = z.object({
   RESEND_API_KEY: optional(fields.RESEND_API_KEY),
   RESEND_FROM_EMAIL: optional(fields.RESEND_FROM_EMAIL),
   FERRO_NOTIFICATION_EMAIL: optional(fields.FERRO_NOTIFICATION_EMAIL),
+  STAGING_EMAIL_TO: optional(fields.STAGING_EMAIL_TO),
   FERRO_WHATSAPP_NUMBER: optional(fields.FERRO_WHATSAPP_NUMBER),
   WHATSAPP_COMMUNITY_URL: optional(fields.WHATSAPP_COMMUNITY_URL),
   APP_URL: z.preprocess(
@@ -144,7 +148,10 @@ export type AppEnvironment = "production" | "development" | "test";
 /** En producción todos los campos existen; en desarrollo algunos pueden faltar. */
 export type AppConfig = DevelopmentConfig & {
   environment: AppEnvironment;
+  /** `NODE_ENV=production`: también es `true` en staging. Para saber si es el sitio real, `isLiveSite`. */
   isProduction: boolean;
+  /** El sitio real, el único que escribe a los clientes (DECISIONS A52). */
+  isLiveSite: boolean;
 };
 
 export class ConfigError extends Error {
@@ -160,6 +167,18 @@ function resolveEnvironment(nodeEnv: string | undefined): AppEnvironment {
 }
 
 /**
+ * Indica si es el sitio real y no staging, un preview o una computadora (DECISIONS A52).
+ *
+ * Manda `VERCEL_ENV`, que define Vercel. Si no está (se apagó en los ajustes de Vercel, u otro
+ * hosting), decide la clave de Stripe: la live solo existe en producción (DECISIONS A37). Así un
+ * ajuste perdido no deja a los clientes sin correos ni hace que staging les escriba.
+ */
+function resolveLiveSite(env: Record<string, string | undefined>): boolean {
+  if (env.VERCEL_ENV) return env.VERCEL_ENV === "production";
+  return /^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY ?? "");
+}
+
+/**
  * Valida un conjunto de variables de entorno. Exportada para pruebas;
  * la aplicación debe usar `getConfig()`.
  */
@@ -167,7 +186,9 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
   const environment = resolveEnvironment(env.NODE_ENV);
   const isProduction = environment === "production";
   const schema = isProduction ? productionSchema : developmentSchema;
-  const result = schema.safeParse(env);
+  const isLiveSite = resolveLiveSite(env);
+  // En el sitio real se descarta antes de validar: ni un valor equivocado puede afectar el arranque.
+  const result = schema.safeParse(isLiveSite ? { ...env, STAGING_EMAIL_TO: undefined } : env);
 
   if (!result.success) {
     // Solo se reportan nombres de variables y motivos, nunca sus valores (SDD §9.6).
@@ -180,7 +201,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
     throw new ConfigError(issues);
   }
 
-  return { ...result.data, environment, isProduction };
+  return { ...result.data, environment, isProduction, isLiveSite };
 }
 
 let cached: AppConfig | undefined;
