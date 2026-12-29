@@ -563,7 +563,7 @@ la lista de quienes esperan enviar sus pruebas (Fase 13).
   lugar de cliente.
 - El cupo se revisa **en el servidor**, con un candado para que dos personas no tomen el último lugar a la vez.
 - **Aviso de privacidad:** agregar los datos que se guardan de quien está en la lista.
-- **Antes de construirla:** revisar en Stripe el cupón `HYBRIDFRIENDS` y los demás puntos abiertos de DECISIONS B27.
+- **Antes de construirla:** confirmar qué pasa con el lugar de una suscripción que termina (propuesta en DECISIONS B27).
 - **Pruebas:** último lugar con dos solicitudes a la vez, renovaciones con el cupo lleno, turno vencido, admitir fuera de turno y
   sobre el cupo, límites del día 7 y 8, cambiar el cupo (PIN, subir y bajar), amigo con y sin cupón, transferencias pendientes, salir de la lista y permisos del panel.
 
