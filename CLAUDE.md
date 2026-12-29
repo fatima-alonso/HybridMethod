@@ -5,9 +5,9 @@ servicio de entrenamiento personalizado de fuerza, running y rendimiento híbrid
 
 ## Documentos de referencia (fuente de verdad)
 - `docs/SRS.md` — requisitos (RF-xx), reglas de negocio (RN-xx), no funcionales (RNF-xx). SRS v1.20.
-- `docs/SDD.md` — arquitectura, modelo de datos, API, flujos, seguridad. SDD v1.30.
+- `docs/SDD.md` — arquitectura, modelo de datos, API, flujos, seguridad. SDD v1.32.
 - `docs/PLAN.md` — fases de desarrollo y su estado.
-- `docs/DECISIONS.md` — registro de decisiones (A1–A12, A14–A37 y A42–A50 ya están integradas en el SRS/SDD; A13, A38, A39 y A40 son de contenido; A41, de configuración de los servicios) y pendientes.
+- `docs/DECISIONS.md` — registro de decisiones (A1–A12, A14–A37 y A42–A50 y A52 ya están integradas en el SRS/SDD; A13, A38, A39 y A40 son de contenido; A41, de configuración de los servicios) y pendientes.
 
 Para el diseño técnico, el SDD es la referencia principal. Cuando se tome una decisión nueva,
 se registra en DECISIONS.md y se actualizan el SRS/SDD en el mismo PR.
@@ -40,6 +40,8 @@ contratos, pagos y suscripciones solo ocurren dentro de `services/`.
   avance y corregir (DECISIONS A47).
 - El correo de un cliente es su identidad: desde el panel solo cambia con el PIN y un código enviado al correo nuevo
   (DECISIONS A50). Pagos, contratos y fechas no se editan.
+- Fuera de producción ningún correo va a su destinatario: todos llegan a `STAGING_EMAIL_TO` y, sin ella, no sale ninguno.
+  Todo correo se envía con `sendEmail` (DECISIONS A52).
 - Enviar un plan pide el PIN aunque haya sesión. El PDF no se guarda (DECISIONS A45).
 - Panel de Ferro (`/panel`, DECISIONS A43): solo entra `PANEL_LOGIN_EMAIL` con código de un solo uso + PIN. Cada
   página y cada ruta de `/api/panel` valida la sesión contra la BD (no basta el layout ni el `proxy.ts`).

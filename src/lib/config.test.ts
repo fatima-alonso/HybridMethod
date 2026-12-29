@@ -270,3 +270,26 @@ describe("getConfig (DECISIONS A30)", () => {
     expect(getConfig().STRIPE_WEBHOOK_SECRET).toBe("whsec_primero");
   });
 });
+
+describe("isLiveSite (DECISIONS A52)", () => {
+  const live = { ...validProductionEnv, STRIPE_SECRET_KEY: "rk_live_123" };
+
+  it("manda VERCEL_ENV sobre la clave de Stripe", () => {
+    expect(parseConfig({ ...validProductionEnv, VERCEL_ENV: "production" }).isLiveSite).toBe(true);
+    expect(parseConfig({ ...live, VERCEL_ENV: "preview" }).isLiveSite).toBe(false);
+  });
+
+  it("sin VERCEL_ENV decide si la clave de Stripe es live", () => {
+    expect(parseConfig(live).isLiveSite).toBe(true);
+    expect(parseConfig(validProductionEnv).isLiveSite).toBe(false);
+    expect(parseConfig({}).isLiveSite).toBe(false);
+  });
+
+  it("un STAGING_EMAIL_TO inválido no impide arrancar el sitio real, y sí staging", () => {
+    const env = { ...validProductionEnv, STAGING_EMAIL_TO: "no-es-un-correo" };
+    expect(parseConfig({ ...env, VERCEL_ENV: "production" }).STAGING_EMAIL_TO).toBeUndefined();
+    expect(issuesOf(() => parseConfig({ ...env, VERCEL_ENV: "preview" })).join()).toMatch(
+      /STAGING_EMAIL_TO/,
+    );
+  });
+});
