@@ -111,7 +111,7 @@ export async function purgeRateLimitBuckets(
   return count;
 }
 
-/** Límites de las Fases 3 a 15 (DECISIONS A16, A23, A26, A43, A45, A47 a A50). */
+/** Límites de las Fases 3 a 16 (DECISIONS A16, A23, A26, A43, A45, A47 a A51). */
 export const RATE_LIMITS = {
   /** Pedir código: por IP. */
   otpRequestIp: { scope: "otp-request:ip", limit: 20, windowMs: 60 * 60 * 1000 },
@@ -189,4 +189,6 @@ export const RATE_LIMITS = {
     limit: 10,
     windowMs: 60 * 60 * 1000,
   },
+  /** Dejar de recibir los recordatorios de renovación: por IP (Fase 16, DECISIONS A51). */
+  renewalOptOutIp: { scope: "renewal-opt-out:ip", limit: 30, windowMs: 15 * 60 * 1000 },
 } as const satisfies Record<string, RateLimitRule>;

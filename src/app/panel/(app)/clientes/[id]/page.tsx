@@ -22,6 +22,7 @@ import {
   testsWaitingLabel,
 } from "@/content/panel";
 import { formatDateString } from "@/content/plan-delivery";
+import { PANEL_RENEWAL } from "@/content/renewal";
 import { getPhoneCountryOptions, splitE164 } from "@/lib/phone";
 import type { PanelTestResult } from "@/services/initial-tests.service";
 import {
@@ -30,6 +31,7 @@ import {
   type PanelPeriod,
   type PanelPlanBlock,
 } from "@/services/panel-customers.service";
+import type { PanelRenewal, PanelRenewalReminder } from "@/services/renewal-reminder.service";
 import { formatBusinessDate, formatPrice } from "@/utils/format";
 import { testsOverdue } from "@/utils/panel-customer-list";
 import { buildWhatsAppLink } from "@/utils/whatsapp";
@@ -140,6 +142,8 @@ async function Customer({ params }: { params: Promise<{ id: string }> }) {
         </Section>
       ) : null}
 
+      {customer.renewal ? <RenewalSection renewal={customer.renewal} /> : null}
+
       <Section title={PANEL_CUSTOMER.periodsTitle}>
         <ul className="space-y-4">
           {customer.periods.map((period) => (
@@ -231,6 +235,48 @@ function DeliveriesSection({ customer }: { customer: PanelCustomerDetail }) {
       {blocks.length === 0 ? <p className="text-bone/75">{PANEL_CUSTOMER.noBlocks}</p> : null}
     </Section>
   );
+}
+
+const RENEWAL_NOTES = {
+  opted_out: PANEL_RENEWAL.optedOut,
+  pending_transfer: PANEL_RENEWAL.pendingTransfer,
+  before_launch: PANEL_RENEWAL.beforeLaunch,
+} as const;
+
+/** Recordatorios de renovación (Fase 16, RF-29): cuáles salieron, cuál sigue y si pidió no recibirlos. */
+function RenewalSection({ renewal }: { renewal: PanelRenewal }) {
+  return (
+    <Section title={PANEL_RENEWAL.title}>
+      {renewal.note ? (
+        <p className="border-l-4 border-volt pl-4">{RENEWAL_NOTES[renewal.note]}</p>
+      ) : null}
+      {renewal.reminders.length > 0 ? (
+        <ul className="divide-y divide-bone/10 border-y border-bone/10">
+          {renewal.reminders.map((reminder) => (
+            <li key={reminder.kind} className="py-3">
+              {PANEL_RENEWAL.kinds[reminder.kind]} ·{" "}
+              <span
+                className={reminder.state === "sent" ? "font-semibold text-volt" : "text-bone/75"}
+              >
+                {renewalReminderLabel(reminder)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Section>
+  );
+}
+
+function renewalReminderLabel(reminder: PanelRenewalReminder): string {
+  switch (reminder.state) {
+    case "sent":
+      return PANEL_RENEWAL.sent(formatBusinessDate(reminder.at));
+    case "scheduled":
+      return PANEL_RENEWAL.scheduled(formatDateString(reminder.on));
+    default:
+      return PANEL_RENEWAL[reminder.state];
+  }
 }
 
 /** Pruebas iniciales (Fases 12 y 13, RF-27): si se esperan, las enviadas y el botón para pedirlas. */

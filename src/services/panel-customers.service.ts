@@ -34,6 +34,7 @@ import {
   type PanelInitialTests,
 } from "./initial-tests.service";
 import { planEmailStatus, type PlanEmailStatus } from "./plan-email.service";
+import { summarizeRenewal, type PanelRenewal } from "./renewal-reminder.service";
 
 /**
  * Clientes en el panel de Ferro (Fase 9, DECISIONS B20 c, A43, A44, SDD §7.9). Solo lectura: lo
@@ -308,6 +309,8 @@ export type PanelCustomerDetail = {
   periods: PanelPeriod[];
   payments: PanelPayment[];
   subscriptions: PanelSubscription[];
+  /** Recordatorios de renovación (Fase 16); `null` si no le tocan, p. ej. con suscripción. */
+  renewal: PanelRenewal | null;
   /** Contratos que todavía esperan un pago (p. ej. una transferencia sin confirmar). */
   pendingContracts: Array<{ reference: string; programName: string; status: ContractStatus }>;
 };
@@ -341,7 +344,9 @@ export async function getPanelCustomer(
         include: {
           program: { select: { name: true } },
           payments: true,
-          servicePeriods: { include: { program: { select: { name: true } }, payment: true } },
+          servicePeriods: {
+            include: { program: { select: { name: true } }, payment: true, renewalReminders: true },
+          },
           subscription: true,
         },
       },
@@ -463,6 +468,7 @@ export async function getPanelCustomer(
     periods: panelPeriods,
     payments,
     subscriptions,
+    renewal: summarizeRenewal(customer, now),
     pendingContracts: customer.contracts
       .filter((contract) => contract.status === "pending_payment")
       .map((contract) => ({

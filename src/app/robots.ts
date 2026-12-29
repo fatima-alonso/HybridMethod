@@ -4,7 +4,8 @@ import { getAppUrl } from "@/lib/config";
 
 /**
  * `robots.txt` (Fase 8). No se rastrean la API ni las páginas que solo tienen sentido dentro de un
- * flujo (pago, suscripción), con un token (confirmación de transferencia, entrega del plan, pruebas iniciales) o con la
+ * flujo (pago, suscripción), con un token (confirmación de transferencia, entrega del plan, pruebas iniciales,
+ * recordatorios) o con la
  * sesión de Ferro (panel, Fase 9). Esas
  * páginas además llevan `noindex`; esto no es un control de acceso.
  */
@@ -15,6 +16,7 @@ export const DISALLOWED_PATHS = [
   "/transfer/",
   "/plan/",
   "/pruebas/",
+  "/recordatorios/",
   "/panel",
 ] as const;
 
