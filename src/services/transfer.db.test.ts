@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Prisma } from "@/generated/prisma/client";
-import { hashToken } from "@/lib/crypto";
 import { createTestPrisma, testDatabaseUrl, truncateAll } from "@/test/db";
+import { createTransferLink } from "@/test/transfer-link";
 import { isContractReference } from "@/utils/reference";
 
 import {
@@ -19,8 +19,7 @@ vi.mock("./email.service", async (importOriginal) => ({
   sendTransferPendingEmail: (...args: unknown[]) => sendTransferPendingEmail(...args),
 }));
 
-const { createTransferApproval, requestTransfer, transferConfirmUrl } =
-  await import("./transfer.service");
+const { requestTransfer } = await import("./transfer.service");
 
 describe.skipIf(!testDatabaseUrl)("transfer.service con PostgreSQL (RF-09)", () => {
   const prisma = testDatabaseUrl ? createTestPrisma() : (undefined as never);
@@ -39,12 +38,7 @@ describe.skipIf(!testDatabaseUrl)("transfer.service con PostgreSQL (RF-09)", () 
   });
   afterAll(() => prisma.$disconnect());
 
-  const sentToken = (): string => {
-    const call = sendTransferPendingEmail.mock.calls.at(-1)?.[0] as { confirmUrl: string };
-    return call.confirmUrl.split("/").at(-1) ?? "";
-  };
-
-  it("crea el cliente, el contrato pending_payment con el importe de la BD y el enlace", async () => {
+  it("crea el cliente, el contrato pending_payment con el importe de la BD", async () => {
     await prisma.program.update({
       where: { slug: "hm-run" },
       data: { monthlyPrice: new Prisma.Decimal("1350.50") },
@@ -58,14 +52,6 @@ describe.skipIf(!testDatabaseUrl)("transfer.service con PostgreSQL (RF-09)", () 
     expect(result.contract.amount.toFixed(2)).toBe("1350.50");
     expect(result.program.slug).toBe("hm-run");
 
-    const approval = await prisma.transferApproval.findFirstOrThrow();
-    const token = sentToken();
-    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(approval.tokenHash).toBe(hashToken(token));
-    expect(approval.tokenHash).not.toContain(token);
-    expect(approval.expiresAt.getTime() - now.getTime()).toBe(7 * 24 * 3600_000);
-    expect(approval).toMatchObject({ usedAt: null, invalidatedAt: null, pinAttempts: 0 });
-
     const audit = await prisma.auditLog.findFirstOrThrow();
     expect(audit).toMatchObject({
       action: "transfer.requested",
@@ -73,10 +59,11 @@ describe.skipIf(!testDatabaseUrl)("transfer.service con PostgreSQL (RF-09)", () 
       entityId: result.contract.id,
       ip: "1.2.3.4",
     });
-    expect(JSON.stringify(audit.metadata)).not.toContain(token);
+    // Se confirma en el panel: ya no hay un enlace con token (DECISIONS A49).
+    expect(await prisma.transferApproval.count()).toBe(0);
   });
 
-  it("avisa a Ferro con los datos del contrato y el enlace privado", async () => {
+  it("avisa a Ferro con los datos del contrato y el enlace al panel", async () => {
     const { contract } = await requestTransfer(input, {}, prisma, now);
     expect(sendTransferPendingEmail).toHaveBeenCalledTimes(1);
     expect(sendTransferPendingEmail).toHaveBeenCalledWith(
@@ -86,11 +73,8 @@ describe.skipIf(!testDatabaseUrl)("transfer.service con PostgreSQL (RF-09)", () 
         customerEmail: "ana@example.com",
         customerWhatsapp: "+525512345678",
         programName: "HM RUN",
-        confirmUrl: transferConfirmUrl(sentToken()),
+        panelUrl: "http://localhost:3000/panel/transferencias",
       }),
-    );
-    expect(transferConfirmUrl("abc", "https://hm.example")).toBe(
-      "https://hm.example/transfer/confirm/abc",
     );
   });
 
@@ -124,7 +108,6 @@ describe.skipIf(!testDatabaseUrl)("transfer.service con PostgreSQL (RF-09)", () 
     expect(a.contract.id).toBe(b.contract.id);
     expect([a.created, b.created].sort()).toEqual([false, true]);
     expect(await prisma.contract.count()).toBe(1);
-    expect(await prisma.transferApproval.count()).toBe(1);
     expect(sendTransferPendingEmail).toHaveBeenCalledTimes(1);
   });
 
@@ -145,14 +128,6 @@ describe.skipIf(!testDatabaseUrl)("transfer.service con PostgreSQL (RF-09)", () 
     const actions = (await prisma.auditLog.findMany()).map((a) => a.action).sort();
     expect(actions).toEqual(["transfer.notification_failed", "transfer.requested"]);
     expect(error).toHaveBeenCalled();
-  });
-
-  it("un enlace nuevo deja sin efecto los anteriores", async () => {
-    const { contract } = await requestTransfer(input, {}, prisma, now);
-    await createTransferApproval(contract.id, prisma, now, 7);
-    const approvals = await prisma.transferApproval.findMany({ orderBy: { createdAt: "asc" } });
-    expect(approvals).toHaveLength(2);
-    expect(approvals.filter((a) => a.invalidatedAt === null)).toHaveLength(1);
   });
 
   describe("un solo pendiente por cliente (DECISIONS A20)", () => {
@@ -194,9 +169,9 @@ describe.skipIf(!testDatabaseUrl)("transfer.service con PostgreSQL (RF-09)", () 
       expect(sendTransferPendingEmail).toHaveBeenCalledTimes(1);
     });
 
-    it("«cambiar» actualiza el mismo contrato, invalida su enlace y avisa a Ferro", async () => {
+    it("«cambiar» actualiza el mismo contrato, invalida el enlace anterior y avisa a Ferro", async () => {
       const first = await requestTransfer(input, {}, prisma, now);
-      const oldToken = sentToken();
+      await createTransferLink(first.contract.id, prisma, now);
       const changed = await requestTransfer(
         { ...input, programSlug: "hm-complete", pendingAction: "change" },
         { ip: "1.2.3.4" },
@@ -209,9 +184,7 @@ describe.skipIf(!testDatabaseUrl)("transfer.service con PostgreSQL (RF-09)", () 
       expect(changed.contract.amount.toFixed(2)).toBe("1800.00");
       expect(changed.program.slug).toBe("hm-complete");
       expect(sendTransferPendingEmail).toHaveBeenCalledTimes(2);
-      const old = await prisma.transferApproval.findUniqueOrThrow({
-        where: { tokenHash: hashToken(oldToken) },
-      });
+      const old = await prisma.transferApproval.findFirstOrThrow();
       expect(old.invalidatedAt).toEqual(later(1));
       const audit = await prisma.auditLog.findFirstOrThrow({
         where: { action: "contract.pending_changed" },
@@ -222,20 +195,17 @@ describe.skipIf(!testDatabaseUrl)("transfer.service con PostgreSQL (RF-09)", () 
       });
     });
 
-    it("mismo programa: reutiliza el pendiente; si su enlace ya no sirve, genera otro", async () => {
+    it("mismo programa: reutiliza el pendiente sin otro correo, aunque pasen días", async () => {
       const first = await requestTransfer(input, {}, prisma, now);
       const reused = await requestTransfer(input, {}, prisma, later(1));
       expect(reused.outcome).toBe("reused");
       expect(reused.contract.id).toBe(first.contract.id);
       expect(sendTransferPendingEmail).toHaveBeenCalledTimes(1);
 
-      // El enlace vence a los 7 días, pero el contrato sigue vivo por la actividad del día 1.
+      // El contrato sigue vivo por la actividad del día 1.
       const again = await requestTransfer(input, {}, prisma, later(7.5));
       expect(again.contract.id).toBe(first.contract.id);
-      expect(sendTransferPendingEmail).toHaveBeenCalledTimes(2);
-      expect(await prisma.auditLog.count({ where: { action: "transfer.link_regenerated" } })).toBe(
-        1,
-      );
+      expect(sendTransferPendingEmail).toHaveBeenCalledTimes(1);
     });
 
     it("un pendiente con 7 días sin actividad vence y se crea otro contrato", async () => {

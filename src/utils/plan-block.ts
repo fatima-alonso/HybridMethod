@@ -9,8 +9,6 @@ export const MIN_PLAN_WEEKS = 1;
 export const MAX_PLAN_WEEKS = 12;
 /** Duraciones que se ofrecen con un clic; cualquier otra se escribe en "Otra". */
 export const COMMON_PLAN_WEEKS = [3, 4, 5, 6] as const;
-/** Días hábiles antes del fin del bloque en que el cliente pasa a "Pendientes de plan". */
-export const PLAN_NOTICE_BUSINESS_DAYS = 3;
 
 export function isValidPlanWeeks(weeks: number): boolean {
   return Number.isInteger(weeks) && weeks >= MIN_PLAN_WEEKS && weeks <= MAX_PLAN_WEEKS;
@@ -20,8 +18,6 @@ export type PlanBlockDates = {
   startsOn: DateString;
   /** Último día del bloque, inclusive. */
   endsOn: DateString;
-  /** Día en que el cliente vuelve a "Pendientes de plan". */
-  noticeOn: DateString;
 };
 
 /**
@@ -36,13 +32,16 @@ export function planBlockDates(
   const startsOn =
     previousEndsOn && previousEndsOn >= deliveredOn ? addDays(previousEndsOn, 1) : deliveredOn;
   const endsOn = addDays(startsOn, weeks * 7 - 1);
-  return { startsOn, endsOn, noticeOn: planNoticeDate(endsOn) };
+  return { startsOn, endsOn };
 }
 
-/** Primer día en que faltan `PLAN_NOTICE_BUSINESS_DAYS` días hábiles o menos para `endsOn`. */
-export function planNoticeDate(endsOn: DateString): DateString {
+/**
+ * Día en que el cliente vuelve a "Pendientes de plan": el primero en que faltan `noticeDays` días
+ * hábiles o menos para `endsOn` (`PLAN_NOTICE_BUSINESS_DAYS` en la configuración, 3 por defecto).
+ */
+export function planNoticeDate(endsOn: DateString, noticeDays: number): DateString {
   let day = endsOn;
-  while (businessDaysBetween(addDays(day, -1), endsOn) <= PLAN_NOTICE_BUSINESS_DAYS) {
+  while (businessDaysBetween(addDays(day, -1), endsOn) <= noticeDays) {
     day = addDays(day, -1);
   }
   return day;
@@ -54,7 +53,7 @@ export type PlanStatus =
   | { kind: "none"; daysWaiting: number }
   /** Su último bloque ya terminó. */
   | { kind: "ended"; endsOn: DateString; daysWaiting: number }
-  /** Su último bloque termina en `PLAN_NOTICE_BUSINESS_DAYS` días hábiles o menos. */
+  /** Su último bloque termina en los días hábiles de anticipación o menos. */
   | { kind: "ending"; endsOn: DateString; daysLeft: number }
   /** Entrega anterior a la Fase 10: falta que Ferro complete la duración. */
   | { kind: "no_duration"; deliveredOn: DateString }
@@ -68,6 +67,7 @@ export function planStatus(
   latest: { deliveredOn: DateString; endsOn: DateString | null } | null,
   coveredSince: DateString,
   today: DateString,
+  noticeDays: number,
 ): PlanStatus {
   if (!latest) return { kind: "none", daysWaiting: businessDaysBetween(coveredSince, today) };
   const { deliveredOn, endsOn } = latest;
@@ -77,7 +77,7 @@ export function planStatus(
     return { kind: "ended", endsOn, daysWaiting: businessDaysBetween(since, today) };
   }
   const daysLeft = businessDaysBetween(today, endsOn);
-  return daysLeft <= PLAN_NOTICE_BUSINESS_DAYS
+  return daysLeft <= noticeDays
     ? { kind: "ending", endsOn, daysLeft }
     : { kind: "covered", endsOn };
 }
@@ -100,8 +100,8 @@ export function planUrgency(status: PlanStatus): number {
     case "ending":
       return -1 - status.daysLeft;
     case "no_duration":
-      return -2 - PLAN_NOTICE_BUSINESS_DAYS;
+      return -1000;
     case "covered":
-      return -3 - PLAN_NOTICE_BUSINESS_DAYS;
+      return -1001;
   }
 }

@@ -4,7 +4,6 @@ import {
   type Customer,
   type PaymentMethod,
   type Program,
-  type ServicePeriod,
 } from "@/generated/prisma/client";
 import { getConfig, getWhatsAppNumber } from "@/lib/config";
 import { getPrisma, type Db } from "@/lib/prisma";
@@ -18,12 +17,14 @@ import {
   sendPurchaseConfirmationEmail,
   sendRenewalSuccessfulEmail,
   sendSubscriptionRenewedEmail,
+  sendTestsRequestEmail,
   sendTransferConfirmedEmail,
   sendWelcomeEmail,
 } from "./email.service";
 import type { AppliedDiscount } from "./discount.service";
 import type { EmailDiscount } from "./email/templates";
-import { customerMonthNumber } from "./service-period.service";
+import { createTestsInvitation } from "./initial-tests.service";
+import { customerMonthNumber, type NewServicePeriod } from "./service-period.service";
 import { manageSubscriptionUrl } from "./subscription-notifications.service";
 
 /**
@@ -61,7 +62,8 @@ export type PaidNotificationInput = {
   contract: Contract;
   customer: Customer;
   program: Program;
-  servicePeriod: ServicePeriod;
+  /** Si con este mes se piden pruebas iniciales, el correo al cliente lleva su enlace (A48). */
+  servicePeriod: NewServicePeriod;
   method: PaymentMethod;
   /** Importe cobrado (puede venir de Stripe), decimal en texto. */
   amount: `${number}`;
@@ -139,7 +141,7 @@ export async function sendPaidNotifications(
     confirmation,
     [
       "welcome",
-      () =>
+      async () =>
         sendWelcomeEmail({
           to: customer.email,
           customerName: customer.fullName,
@@ -153,6 +155,9 @@ export async function sendPaidNotifications(
               )
             : null,
           communityUrl: getConfig().WHATSAPP_COMMUNITY_URL ?? null,
+          tests: servicePeriod.initialTestId
+            ? await createTestsInvitation(servicePeriod.initialTestId, program, "welcome", db)
+            : null,
         }),
     ],
     [
@@ -217,7 +222,7 @@ export type RenewalNotificationInput = Omit<PaidNotificationInput, "method" | "f
 
 /**
  * Renovación de una suscripción (RF-08, RF-17, SDD §8.3): al cliente, la confirmación de su
- * renovación; a Ferro, Renewal Successful con los datos y el botón de entrega de ese mes. `program`
+ * renovación y, si cambió de programa, las pruebas iniciales del nuevo; a Ferro, Renewal Successful con los datos y el botón de entrega de ese mes. `program`
  * es el programa de ese mes (puede cambiar desde el portal, A21).
  */
 export async function sendRenewalNotifications(
@@ -229,6 +234,7 @@ export async function sendRenewalNotifications(
   const serviceEnd = formatBusinessDate(servicePeriod.endDate);
   const amount = formatPrice(input.amount, input.currency);
   const discount = emailDiscount(input.amount, input.currency, input.discount);
+  const { initialTestId } = servicePeriod;
   await sendEach(
     [
       [
@@ -246,6 +252,21 @@ export async function sendRenewalNotifications(
             discount,
           }),
       ],
+      ...(initialTestId
+        ? [
+            [
+              "tests_request",
+              async () =>
+                sendTestsRequestEmail({
+                  kind: "program_change",
+                  to: customer.email,
+                  customerName: customer.fullName,
+                  programName: program.name,
+                  tests: await createTestsInvitation(initialTestId, program, "program_change", db),
+                }),
+            ] as const,
+          ]
+        : []),
       [
         "renewal_successful",
         async () =>

@@ -36,6 +36,19 @@ export function isE164(value: string): boolean {
   return Boolean(parsed?.isValid() && parsed.number === value);
 }
 
+/**
+ * Un número E.164 separado en país y número local, como lo pide el selector del formulario. Si no se
+ * puede volver al mismo número desde ahí (p. ej. sin país), se deja completo: el "+" manda.
+ */
+export function splitE164(value: string): { country: CountryCode; number: string } {
+  const parsed = parsePhoneNumberFromString(value);
+  const number = parsed?.formatNational();
+  if (parsed?.country && number && toE164(number, parsed.country) === value) {
+    return { country: parsed.country, number };
+  }
+  return { country: DEFAULT_PHONE_COUNTRY, number: value };
+}
+
 export type PhoneCountryOption = { code: CountryCode; label: string };
 
 /**

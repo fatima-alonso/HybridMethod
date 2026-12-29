@@ -1,13 +1,16 @@
 import { getConfig } from "@/lib/config";
 import { getResendClient, RESEND_DEV_FROM } from "@/lib/resend";
+import type { TestGuide } from "@/lib/test-guides";
 
 import {
+  dailySummaryEmail,
   extraPaymentAlertEmail,
   initialTestsEmail,
   paymentFailedAlertEmail,
   paymentFailedEmail,
   paymentNotCompletedEmail,
   paymentReceivedEmail,
+  emailChangeCodeEmail,
   panelLoginCodeEmail,
   planDeliveryEmail,
   purchaseConfirmationEmail,
@@ -19,10 +22,12 @@ import {
   subscriptionEndedEmail,
   subscriptionPlanChangedEmail,
   subscriptionRenewedEmail,
+  testsRequestEmail,
   transferConfirmedEmail,
   transferPendingEmail,
   verificationCodeEmail,
   welcomeEmail,
+  type DailySummaryEmailInput,
   type EmailContent,
   type ExtraPaymentAlertEmailInput,
   type InitialTestsEmailInput,
@@ -40,6 +45,8 @@ import {
   type SubscriptionEndedEmailInput,
   type SubscriptionPlanChangedEmailInput,
   type SubscriptionRenewedEmailInput,
+  type TestsInvite,
+  type TestsRequestEmailInput,
   type TransferConfirmedEmailInput,
   type TransferPendingEmailInput,
   type WelcomeEmailInput,
@@ -124,9 +131,23 @@ export function sendPanelLoginCodeEmail(input: {
   return sendEmail({ to: input.to, ...panelLoginCodeEmail(input) });
 }
 
+/** Email Change Code: al correo nuevo de un cliente, para comprobar que es suyo (Fase 15, A50). */
+export function sendEmailChangeCodeEmail(input: {
+  to: string;
+  code: string;
+  expiresInMinutes: number;
+}): Promise<EmailResult> {
+  return sendEmail({ to: input.to, ...emailChangeCodeEmail(input) });
+}
+
 /** Transfer Pending (Ferro), con el enlace privado de confirmación (RF-09, RF-13). */
 export function sendTransferPendingEmail(input: TransferPendingEmailInput): Promise<EmailResult> {
   return sendEmail({ to: ferroEmail(), ...transferPendingEmail(input) });
+}
+
+/** Daily Summary (Ferro): lo pendiente del día (Fase 14, DECISIONS B20 d, A49). */
+export function sendDailySummaryEmail(input: DailySummaryEmailInput): Promise<EmailResult> {
+  return sendEmail({ to: ferroEmail(), ...dailySummaryEmail(input) });
 }
 
 /** Transfer Confirmed (cliente): Ferro confirmó la transferencia (RF-12). */
@@ -136,9 +157,38 @@ export function sendTransferConfirmedEmail(
   return sendEmail({ to: input.to, ...transferConfirmedEmail(input) });
 }
 
-/** Welcome (cliente): el servicio se activó (RF-12, RF-14). */
-export function sendWelcomeEmail(input: WelcomeEmailInput & { to: string }): Promise<EmailResult> {
-  return sendEmail({ to: input.to, ...welcomeEmail(input) });
+type WithGuide = Omit<TestsInvite, "hasGuide"> & { guide: TestGuide | null };
+
+/** La guía de las pruebas como adjunto, si existe el archivo (Fase 13). */
+function guideAttachments(tests: WithGuide | null): EmailAttachment[] | undefined {
+  return tests?.guide ? [{ ...tests.guide, contentType: "application/pdf" }] : undefined;
+}
+
+/**
+ * Welcome (cliente): el servicio se activó (RF-12, RF-14). Si se le piden pruebas iniciales, con los
+ * siguientes pasos, su enlace y la guía (RF-27).
+ */
+export function sendWelcomeEmail(
+  input: Omit<WelcomeEmailInput, "tests"> & { to: string; tests: WithGuide | null },
+): Promise<EmailResult> {
+  const { tests } = input;
+  return sendEmail({
+    to: input.to,
+    ...welcomeEmail({ ...input, tests: tests && { ...tests, hasGuide: Boolean(tests.guide) } }),
+    attachments: guideAttachments(tests),
+  });
+}
+
+/** Tests Request (cliente): cambio de programa, recordatorio o envío desde el panel (RF-27). */
+export function sendTestsRequestEmail(
+  input: Omit<TestsRequestEmailInput, "tests"> & { to: string; tests: WithGuide },
+): Promise<EmailResult> {
+  const { tests } = input;
+  return sendEmail({
+    to: input.to,
+    ...testsRequestEmail({ ...input, tests: { ...tests, hasGuide: Boolean(tests.guide) } }),
+    attachments: guideAttachments(tests),
+  });
 }
 
 /** Payment Received (Ferro): pago registrado, incluida una transferencia confirmada (RF-13). */

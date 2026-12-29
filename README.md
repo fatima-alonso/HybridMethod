@@ -72,12 +72,12 @@ En desarrollo **todas las variables de entorno son opcionales**: sin claves real
 externo funciona en modo desarrollo (p. ej. los correos se registran en consola si falta
 `RESEND_API_KEY`). Si defines una variable, se valida su formato. En producción
 (`NODE_ENV=production`, incluido `npm start` y los previews de Vercel) todas son obligatorias salvo
-`TRANSFER_LINK_TTL_DAYS`, y el servidor no arranca si falta alguna. Detalle en
+las que tienen valor por defecto o son opcionales (ver `.env.example`), y el servidor no arranca si falta alguna. Detalle en
 [`src/lib/config.ts`](src/lib/config.ts) y en DECISIONS A9.
 
 Para probar el flujo de contratación (Fase 3) en local hace falta `DATABASE_URL` con las migraciones y el
 seed aplicados. Sin `RESEND_API_KEY`, el código de verificación aparece en la terminal de `npm run dev`
-(`[email:dev] … Tu código: 123456`), igual que el correo Transfer Pending con el enlace para Ferro.
+(`[email:dev] … Tu código: 123456`), igual que el correo Transfer Pending con el enlace al panel.
 
 ### Pagos con Stripe (Fase 5)
 
@@ -316,9 +316,9 @@ Antes de abrir un PR: `npm run lint`, `npm run typecheck` y `npm test` sin error
 
 ### Cambiar el correo de un cliente
 
-El correo es la identidad del cliente y no hay panel ni pantalla para cambiarlo (DECISIONS A35). Si un cliente lo
-necesita, Ferro te lo pide y lo cambias con el script, que lo hace en la BD y en Stripe a la vez y lo deja en la
-auditoría. Antes, confirma con el cliente (p. ej. Ferro por WhatsApp) que el correo nuevo es suyo.
+Ferro lo cambia desde la ficha del cliente, con su PIN y un código enviado al correo nuevo (DECISIONS A50). El script es
+para quien no tiene ficha (nunca ha pagado un mes) o no puede dar el código: lo cambia en la BD y en Stripe a la vez y
+lo deja en la auditoría (DECISIONS A35). Antes, confirma con el cliente (p. ej. Ferro por WhatsApp) que el correo nuevo es suyo.
 
 1. Revisa qué va a cambiar (no toca nada):
 
@@ -370,8 +370,8 @@ src/utils/           Utilidades puras
 
 ## Confirmación de transferencias (Ferro)
 
-Ferro confirma cada transferencia con el enlace privado que le llega por correo y su **PIN de
-aprobación** (DECISIONS A7, A23). Para configurar el PIN:
+Ferro confirma cada transferencia en `/panel/transferencias` con su **PIN de aprobación** (DECISIONS A23, A49).
+El correo de cada transferencia nueva lleva ahí. Para configurar el PIN:
 
 1. Ejecuta `npm run hash-pin` y escribe el PIN (de 6 a 12 dígitos; se piden dos veces y no se
    muestran). El PIN nunca se guarda.
@@ -379,8 +379,9 @@ aprobación** (DECISIONS A7, A23). Para configurar el PIN:
    `\` porque Next.js los expande en los archivos `.env`. En Vercel se pega el valor sin escapar,
    tal como lo imprime el script.
 
-Si el enlace vence (7 días) o se desactiva tras 5 PIN incorrectos, la misma página permite generar uno
-nuevo con la referencia del contrato y el PIN. Sin `FERRO_APPROVAL_PIN_HASH`, la confirmación responde
+Con 5 PIN incorrectos seguidos se bloquean las confirmaciones 15 minutos. Si el dinero llegó después de que
+la contratación venció, se confirma desde "Vencidas". Los enlaces de correos anteriores a la Fase 14
+(`/transfer/confirm/<token>`) funcionan hasta que vencen. Sin `FERRO_APPROVAL_PIN_HASH`, la confirmación responde
 que no está configurada: no existe un PIN por defecto.
 
 ## Entrega del plan y cron diario
@@ -390,26 +391,33 @@ Cada pago confirmado abre un mes (ServicePeriod) y el correo "Pago registrado" a
 12 semanas; es solo de referencia, no cambia el periodo ni los cobros (DECISIONS A19, A44).
 
 `GET /api/cron/daily` vence pendientes, inicia y termina meses y purga el rate limit, los códigos vencidos y
-las sesiones viejas del panel. Desde la Fase 9 ya no envía el recordatorio diario por cliente: los pendientes
-se ven en el panel (DECISIONS A43). En Vercel lo llama Vercel Cron (`vercel.json`). En local, con
+las sesiones viejas del panel. También le manda a Ferro el resumen diario: en días hábiles y solo si hay
+clientes que necesitan plan o no han enviado sus pruebas, o transferencias por confirmar (DECISIONS A49). En Vercel lo llama Vercel Cron (`vercel.json`). En local, con
 `CRON_SECRET` en `.env.local`:
 
 ```bash
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/daily
 ```
 
-## Panel de Ferro (Fases 9 a 12)
+## Panel de Ferro (Fases 9 a 15)
 
 `/panel` es solo para Ferro (DECISIONS B20, A43). Entra con su correo (`PANEL_LOGIN_EMAIL`), un código de un
 solo uso que le llega ahí y su PIN (`FERRO_APPROVAL_PIN_HASH`); la sesión dura 14 días en su dispositivo.
 Clientes muestra los filtros Pendientes de plan, Activos, Inactivos y Todos, con búsqueda; la ficha tiene el
 contacto, los planes entregados, los meses pagados, los pagos y la suscripción, y desde ahí se registran, corrigen
 y quitan las entregas del plan. Un cliente activo está pendiente de plan si no tiene ninguno, si el último ya
-terminó o si termina en 3 días hábiles o menos (DECISIONS A44).
+terminó o si termina en 3 días hábiles o menos (`PLAN_NOTICE_BUSINESS_DAYS`, DECISIONS A44).
 
 Al registrar una entrega también puede enviarle el plan al cliente en PDF (hasta 4 MB), con su PIN. El PDF no se
 guarda. Si el correo falla, la entrega queda registrada y la ficha ofrece "Intentar de nuevo"; con 5 PIN incorrectos
 seguidos se bloquean los envíos 15 minutos (DECISIONS A45).
+
+En la ficha también edita el nombre y el WhatsApp del cliente, y cambia su correo con el PIN y un código enviado al
+correo nuevo (DECISIONS A50). En local, ese código también aparece en la consola.
+
+Las pruebas iniciales se piden solas con el pago (cliente nuevo, cambio de programa o regreso tras un mes o más,
+DECISIONS A48) y el cliente queda en "Esperando pruebas" hasta que las envía. Las guías en PDF que se adjuntan van en
+`assets/guias/` (ver su README). Desde la ficha se puede reenviar el enlace por correo.
 
 "Pedir pruebas iniciales" crea el enlace del formulario del cliente (`/pruebas/<token>`), que vence a los 30 días. Los
 resultados llegan a Ferro por correo y quedan en la ficha (DECISIONS A47). Las pruebas de cada programa están en

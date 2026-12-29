@@ -87,8 +87,7 @@ describe("email.service", () => {
       customerWhatsapp: "+525512345678",
       programName: "HM RUN",
       amount: "$1,200 MXN",
-      confirmUrl: "https://hm.example/transfer/confirm/x",
-      expiresAt: "1 de diciembre",
+      panelUrl: "https://hm.example/panel/transferencias",
     });
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: "ferro@hm.example" }));
   });

@@ -117,7 +117,13 @@ describe.skipIf(!testDatabaseUrl)("clientes del panel (Fase 9, DECISIONS B20 c)"
     await customerWith("Diego Sin Pago", [], { pendingOnly: true });
 
     const pending = await listPanelCustomers({ filter: "pendientes" }, prisma, now);
-    expect(pending.counts).toEqual({ pendientes: 1, activos: 2, inactivos: 1, todos: 3 });
+    expect(pending.counts).toEqual({
+      pendientes: 1,
+      pruebas: 0,
+      activos: 2,
+      inactivos: 1,
+      todos: 3,
+    });
     expect(pending.rows.map((r) => r.id)).toEqual([ana.id]);
     expect(pending.rows[0]).toMatchObject({
       active: true,
@@ -240,11 +246,13 @@ describe.skipIf(!testDatabaseUrl)("clientes del panel (Fase 9, DECISIONS B20 c)"
       correction: {
         range: { minDate: "2026-11-10", maxDate: "2026-12-18" },
         previousEndsOn: null,
+        noticeDays: 3,
       },
     });
     expect(detail!.newDelivery).toEqual({
       range: { minDate: "2026-11-12", maxDate: "2026-12-18" },
       previousEndsOn: "2026-12-09",
+      noticeDays: 3,
     });
     expect(detail!.payments).toHaveLength(2);
     expect(detail!.payments[0]).toMatchObject({ status: "succeeded", amount: "1200.00" });

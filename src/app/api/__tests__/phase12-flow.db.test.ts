@@ -260,7 +260,7 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 12 (pruebas iniciales) con Pos
     ]);
     // La bitácora dice qué campo cambió, nunca el valor.
     expect(audit[2]!.metadata).toMatchObject({ changedFields: ["run5kTime"] });
-    expect(JSON.stringify(audit)).not.toMatch(/1490|1530/);
+    expect(JSON.stringify(audit.map((entry) => entry.metadata))).not.toMatch(/1490|1530/);
   });
 
   it("se corrige solo hasta recibir el plan; si Ferro quita la entrega, se vuelve a poder", async () => {
@@ -338,7 +338,7 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 12 (pruebas iniciales) con Pos
       expect(await getInitialTestsView(token, prisma)).toEqual({ state: "expired" });
       expect((await send(submitRoute, token)).status).toBe(404);
     }
-    expect(await tests()).toEqual({ open: false, pending: null, results: [] });
+    expect(await tests()).toMatchObject({ open: false, pending: null, results: [] });
     // Repetirlo no hace nada más.
     expect(await cancel()).toMatchObject({ status: 200 });
     expect(await prisma.auditLog.count({ where: { action: "tests.links_cancelled" } })).toBe(1);

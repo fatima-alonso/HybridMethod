@@ -1,4 +1,4 @@
-/** Campos de una entrega (fecha y duración), comunes a la página del botón y al panel (A44). */
+/** Campos de una entrega del plan en el panel: fecha y duración (DECISIONS A44). */
 export const DELIVERY_FIELDS = {
   dateLabel: "Fecha de entrega",
   dateHint: "Hoy por defecto. Cámbiala si entregaste el plan otro día.",
@@ -25,40 +25,6 @@ export const DELIVERY_DATE_MESSAGES = {
   future: DELIVERY_FIELDS.dateFuture,
   before_payment: DELIVERY_FIELDS.dateBeforePayment,
   before_previous: DELIVERY_FIELDS.dateBeforePrevious,
-} as const;
-
-/**
- * Textos del registro de la entrega del plan (DECISIONS A19, A44): la página del botón y los
- * mensajes de `POST /api/plan-delivery/confirm`.
- */
-export const DELIVERY_PAGE = {
-  metaTitle: "Registrar entrega del plan",
-  title: "Registrar entrega del plan",
-  readOnlyNote:
-    "Abrir este enlace no registra nada. La entrega solo se guarda cuando presionas «Confirmar entrega». Es solo de referencia: no cambia el periodo ni los cobros.",
-  labels: {
-    customerName: "Cliente",
-    programName: "Programa",
-    reference: "Referencia",
-    amount: "Importe",
-    paidAt: "Fecha de pago",
-    period: "Periodo",
-  },
-  period: (start: string, end: string) => `Del ${start} al ${end}`,
-  confirm: "Confirmar entrega",
-  confirming: "Guardando…",
-  confirmedTitle: "Fecha de entrega del plan confirmada",
-  confirmed: (date: string) => `Plan entregado el ${date}.`,
-  alreadyTitle: "Entrega ya registrada",
-  invalidTitle: "Enlace no válido o vencido",
-  invalid:
-    "Este botón ya no funciona. Si la entrega sigue pendiente, regístrala desde tu panel, en la ficha del cliente.",
-  unavailable: "No se pudo cargar la información. Intenta de nuevo en unos minutos.",
-} as const;
-
-export const DELIVERY_API_MESSAGES = {
-  linkNotFound: DELIVERY_PAGE.invalid,
-  linkExpired: DELIVERY_PAGE.invalid,
 } as const;
 
 const dateFormatter = new Intl.DateTimeFormat("es-MX", {

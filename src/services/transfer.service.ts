@@ -1,10 +1,10 @@
 import type { Contract, Customer, Program } from "@/generated/prisma/client";
 import { getConfig } from "@/lib/config";
-import { generateToken, hashToken } from "@/lib/crypto";
 import { getPrisma, type Db } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
 import type { CustomerDataInput } from "@/lib/validations";
-import { formatBusinessDateTime, formatPrice } from "@/utils/format";
+import { formatPrice } from "@/utils/format";
+import { PANEL_TRANSFERS_PATH } from "@/utils/panel-links";
 
 import { recordAudit } from "./audit.service";
 import {
@@ -21,40 +21,10 @@ import { PendingNotTransferError } from "./errors";
 /**
  * Transferencias bancarias (RF-09, SDD §7.6, §8.4).
  *
- * Crear la contratación por transferencia (cliente + contrato `pending_payment` + referencia +
- * enlace privado para Ferro) y avisarle por correo. La revisión del enlace, la confirmación con
- * PIN y la regeneración del enlace están en `transfer-approval.service.ts` (Fase 4).
+ * Crear la contratación por transferencia (cliente + contrato `pending_payment` + referencia) y
+ * avisarle a Ferro por correo, con un enlace al panel. Ahí la confirma con su PIN
+ * (`panel-transfers.service`, Fase 14, DECISIONS A49).
  */
-
-export const TRANSFER_APPROVAL_MAX_PIN_ATTEMPTS = 5;
-
-/** Ruta del enlace privado de confirmación (SDD §7.6). */
-export function transferConfirmUrl(token: string, appUrl: string = getConfig().APP_URL): string {
-  return `${appUrl}/transfer/confirm/${token}`;
-}
-
-/**
- * Crea un enlace de aprobación para el contrato: 32 bytes aleatorios, solo se guarda el SHA-256,
- * vence en `TRANSFER_LINK_TTL_DAYS` (7 por defecto) y deja sin efecto los enlaces anteriores
- * (SDD §5.3, §9.3). Devuelve el token en claro, que solo viaja en el correo de Ferro.
- */
-export async function createTransferApproval(
-  contractId: string,
-  db: Db = getPrisma(),
-  now: Date = new Date(),
-  ttlDays: number = getConfig().TRANSFER_LINK_TTL_DAYS,
-): Promise<{ token: string; expiresAt: Date }> {
-  const token = generateToken();
-  const expiresAt = new Date(now.getTime() + ttlDays * 24 * 60 * 60 * 1000);
-  await db.transferApproval.updateMany({
-    where: { contractId, usedAt: null, invalidatedAt: null },
-    data: { invalidatedAt: now },
-  });
-  await db.transferApproval.create({
-    data: { contractId, tokenHash: hashToken(token), expiresAt, createdAt: now },
-  });
-  return { token, expiresAt };
-}
 
 export type TransferRequestInput = {
   /** Correo verificado, tomado de la sesión de verificación (nunca del body). */
@@ -78,31 +48,15 @@ export type TransferRequestResult = {
   created: boolean;
 };
 
-/** ¿El contrato tiene un enlace de aprobación que todavía sirve? */
-async function hasUsableApproval(contractId: string, db: Db, now: Date): Promise<boolean> {
-  const approval = await db.transferApproval.findFirst({
-    where: {
-      contractId,
-      usedAt: null,
-      invalidatedAt: null,
-      expiresAt: { gt: now },
-      pinAttempts: { lt: TRANSFER_APPROVAL_MAX_PIN_ATTEMPTS },
-    },
-    select: { id: true },
-  });
-  return approval !== null;
-}
-
 /**
  * Contratación por transferencia (RF-09, SDD §7.6), con las reglas de SDD §7.3 (DECISIONS A20):
  * 1. En una transacción con el candado del cliente: crea o actualiza el cliente (A4) y resuelve
  *    la contratación (`resolveContractRequest`): contrato nuevo, pendiente reutilizado, retomado o
- *    cambiado. Si hace falta, crea el enlace de aprobación y escribe la auditoría.
- * 2. Después, si se generó un enlace, envía Transfer Pending a Ferro. Si el correo falla, la
- *    contratación se conserva, se registra el fallo y Ferro puede regenerar el enlace.
+ *    cambiado, y escribe la auditoría.
+ * 2. Después, si es nuevo o cambió, envía Transfer Pending a Ferro. Si el correo falla, la
+ *    contratación se conserva, se registra el fallo y Ferro la ve igual en el panel.
  *
- * Un pendiente reutilizado que todavía tiene un enlace vigente no genera otro ni reenvía el correo
- * (así un doble envío no duplica nada, A16). Lanza `PendingContractExistsError`,
+ * Un pendiente reutilizado no reenvía el correo (así un doble envío no duplica nada, A16). Lanza `PendingContractExistsError`,
  * `SubscriptionActiveError` o `ActivePeriodError` según las reglas.
  *
  * Quien llama debe haber validado la sesión de verificación (RN-12).
@@ -148,13 +102,12 @@ export async function requestTransfer(
       await detachCheckoutSession(contract.id, staleSessionId, tx);
     }
 
-    let approval: { token: string; expiresAt: Date } | null = null;
-    if (
-      outcome === "created" ||
-      outcome === "changed" ||
-      !(await hasUsableApproval(contract.id, tx, now))
-    ) {
-      approval = await createTransferApproval(contract.id, tx, now);
+    if (outcome === "changed") {
+      // Un enlace de confirmación enviado antes de la Fase 14 ya no corresponde (DECISIONS A20).
+      await tx.transferApproval.updateMany({
+        where: { contractId: contract.id, usedAt: null, invalidatedAt: null },
+        data: { invalidatedAt: now },
+      });
     }
     if (outcome === "created") {
       await recordAudit(
@@ -169,30 +122,17 @@ export async function requestTransfer(
         },
         tx,
       );
-    } else if (approval) {
-      await recordAudit(
-        {
-          action: "transfer.link_regenerated",
-          actor: `customer:${customer.id}`,
-          entityType: "Contract",
-          entityId: contract.id,
-          ip: context.ip,
-          userAgent: context.userAgent,
-          metadata: { reference: contract.reference, reason: outcome },
-        },
-        tx,
-      );
     }
-    return { customer, contract, program, outcome, approval, staleSessionId };
+    return { customer, contract, program, outcome, staleSessionId };
   });
 
-  const { customer, contract, program, outcome, approval, staleSessionId } = result;
+  const { customer, contract, program, outcome, staleSessionId } = result;
   const stripe = staleSessionId ? getStripe() : null;
   if (stripe && staleSessionId) {
     await expireCheckoutSessionQuietly(stripe, staleSessionId, contract.reference);
   }
-  if (approval) {
-    await notifyFerro(customer, contract, program, approval, db);
+  if (outcome === "created" || outcome === "changed") {
+    await notifyFerro(customer, contract, program, db);
   }
   return { customer, contract, program, outcome, created: outcome === "created" };
 }
@@ -202,37 +142,23 @@ export function formatContractAmount(contract: Pick<Contract, "amount" | "curren
   return formatPrice(contract.amount.toFixed(2) as `${number}`, contract.currency);
 }
 
-/**
- * Envía Transfer Pending a Ferro con el enlace privado. Lanza si el correo falla: quien llama
- * decide si eso se registra (al crear la transferencia) o se informa (al regenerar el enlace).
- */
-export async function sendTransferPendingNotification(
-  customer: Customer,
-  contract: Contract,
-  program: Program,
-  approval: { token: string; expiresAt: Date },
-): Promise<void> {
-  await sendTransferPendingEmail({
-    reference: contract.reference,
-    customerName: customer.fullName,
-    customerEmail: customer.email,
-    customerWhatsapp: customer.whatsapp,
-    programName: program.name,
-    amount: formatContractAmount(contract),
-    confirmUrl: transferConfirmUrl(approval.token),
-    expiresAt: `${formatBusinessDateTime(approval.expiresAt)} (hora del centro de México)`,
-  });
-}
-
+/** Transfer Pending a Ferro, con el enlace al panel. Si falla, se registra: la contratación sigue. */
 async function notifyFerro(
   customer: Customer,
   contract: Contract,
   program: Program,
-  approval: { token: string; expiresAt: Date },
   db: Db,
 ): Promise<void> {
   try {
-    await sendTransferPendingNotification(customer, contract, program, approval);
+    await sendTransferPendingEmail({
+      reference: contract.reference,
+      customerName: customer.fullName,
+      customerEmail: customer.email,
+      customerWhatsapp: customer.whatsapp,
+      programName: program.name,
+      amount: formatContractAmount(contract),
+      panelUrl: `${getConfig().APP_URL}${PANEL_TRANSFERS_PATH}`,
+    });
   } catch (error) {
     console.error(
       `[transfer] No se pudo enviar Transfer Pending para ${contract.reference}:`,

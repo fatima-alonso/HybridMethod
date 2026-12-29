@@ -142,6 +142,39 @@ export function panelLoginCodeEmail(input: {
   return { subject, html, text };
 }
 
+// ─── Email Change Code (correo nuevo del cliente, Fase 15) ──────────────────
+
+/** No lleva el nombre ni otros datos del cliente: el correo pudo escribirse mal y ser de otra persona. */
+export function emailChangeCodeEmail(input: {
+  code: string;
+  expiresInMinutes: number;
+}): EmailContent {
+  const subject = "Confirma tu correo nuevo · THE HYBRID METHOD";
+  const intro =
+    "Pediste usar este correo en THE HYBRID METHOD. Para confirmar que es tuyo, mándale este código a Ferro por WhatsApp:";
+  const expiry = `Vence en ${input.expiresInMinutes} minutos y solo se puede usar una vez.`;
+  const ignore = "Si no pediste este cambio, ignora este correo y no compartas el código.";
+  const html = layout(
+    subject,
+    `<h1 style="margin:0 0 12px;font-size:22px;">Confirma tu correo nuevo</h1>
+<p style="margin:0 0 16px;">${intro}</p>
+<p style="margin:0 0 16px;font-size:36px;font-weight:800;letter-spacing:10px;font-family:'Courier New',monospace;">${escapeHtml(input.code)}</p>
+<p style="margin:0 0 8px;">${expiry}</p>
+<p style="margin:0;color:${COLORS.muted};font-size:14px;">${ignore}</p>`,
+  );
+  const text = [
+    "Confirma tu correo nuevo",
+    "",
+    intro,
+    "",
+    `Tu código: ${input.code}`,
+    "",
+    expiry,
+    ignore,
+  ].join("\n");
+  return { subject, html, text };
+}
+
 // ─── Transfer Pending (Ferro) ───────────────────────────────────────────────
 
 export type TransferPendingEmailInput = {
@@ -152,9 +185,8 @@ export type TransferPendingEmailInput = {
   programName: string;
   /** Importe ya formateado (p. ej. "$1,200 MXN"). */
   amount: string;
-  confirmUrl: string;
-  /** Fecha de vencimiento del enlace ya formateada. */
-  expiresAt: string;
+  /** Transferencias por confirmar en el panel (Fase 14, DECISIONS A49). */
+  panelUrl: string;
 };
 
 export function transferPendingEmail(input: TransferPendingEmailInput): EmailContent {
@@ -173,20 +205,70 @@ export function transferPendingEmail(input: TransferPendingEmailInput): EmailCon
     `<h1 style="margin:0 0 12px;font-size:22px;">Nueva contratación por transferencia</h1>
 <p style="margin:0;">El cliente verificó su correo y eligió pagar por transferencia. Te escribirá por WhatsApp para pedirte los datos bancarios.</p>
 ${rows(details)}
-<p style="margin:0;">Cuando veas el pago en tu banco, abre el enlace y confirma con tu PIN:</p>
-${button(input.confirmUrl, "Revisar y confirmar pago")}
-<p style="margin:0 0 8px;color:${COLORS.muted};font-size:14px;">Abrir el enlace no confirma nada: la confirmación solo ocurre con tu PIN. El enlace vence el ${escapeHtml(input.expiresAt)}; si vence, el contrato sigue pendiente y puedes generar uno nuevo.</p>
-<p style="margin:0;color:${COLORS.muted};font-size:14px;">No reenvíes este correo: el enlace es privado.</p>`,
+<p style="margin:0;">Cuando veas el pago en tu banco, confírmalo en tu panel con tu PIN:</p>
+${button(input.panelUrl, "Ver en el panel")}
+<p style="margin:0;color:${COLORS.muted};font-size:14px;">Abrir el panel no confirma nada: la confirmación solo ocurre con tu PIN.</p>`,
   );
   const text = [
     "Nueva contratación por transferencia",
     "",
     ...details.map(([label, value]) => `${label}: ${value}`),
     "",
-    "Cuando veas el pago en tu banco, abre este enlace y confirma con tu PIN:",
-    input.confirmUrl,
+    "Cuando veas el pago en tu banco, confírmalo en tu panel con tu PIN:",
+    input.panelUrl,
     "",
-    `Abrir el enlace no confirma nada. Vence el ${input.expiresAt}. No reenvíes este correo.`,
+    "Abrir el panel no confirma nada: la confirmación solo ocurre con tu PIN.",
+  ].join("\n");
+  return { subject, html, text };
+}
+
+// ─── Daily Summary (Ferro, Fase 14) ─────────────────────────────────────────
+
+export type DailySummaryEmailInput = {
+  /** Clientes que necesitan plan. */
+  needPlan: number;
+  /** Clientes que no han enviado sus pruebas iniciales. */
+  waitingTests: number;
+  pendingTransfers: number;
+  /** Fecha ya formateada. */
+  date: string;
+  panelUrl: string;
+};
+
+const counted = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
+
+/** Lo pendiente del día (DECISIONS B20 d, A49): solo cantidades y un enlace al panel. */
+export function dailySummaryEmail(input: DailySummaryEmailInput): EmailContent {
+  const { needPlan, waitingTests, pendingTransfers } = input;
+  const subject = `Pendientes de hoy · ${input.date}`;
+  const lines = [
+    needPlan > 0 ? counted(needPlan, "cliente necesita plan", "clientes necesitan plan") : null,
+    waitingTests > 0
+      ? counted(
+          waitingTests,
+          "cliente no ha enviado sus pruebas iniciales",
+          "clientes no han enviado sus pruebas iniciales",
+        )
+      : null,
+    pendingTransfers > 0
+      ? counted(pendingTransfers, "transferencia por confirmar", "transferencias por confirmar")
+      : null,
+  ].filter((line) => line !== null);
+  const html = layout(
+    subject,
+    `<h1 style="margin:0 0 12px;font-size:22px;">Tus pendientes de hoy</h1>
+<ul style="margin:0;padding:0 0 0 20px;">${lines
+      .map((line) => `<li style="margin:0 0 8px;">${escapeHtml(line)}</li>`)
+      .join("")}</ul>
+${button(input.panelUrl, "Abrir el panel")}`,
+  );
+  const text = [
+    "Tus pendientes de hoy",
+    "",
+    ...lines.map((line) => `- ${line}`),
+    "",
+    `Abrir el panel: ${input.panelUrl}`,
   ].join("\n");
   return { subject, html, text };
 }
@@ -234,8 +316,56 @@ ${rows(details)}
 
 // ─── Welcome (cliente) ──────────────────────────────────────────────────────
 
-/** Plazo de entrega del plan (RN-07, SDD §6.2, DECISIONS A19). */
-export const PLAN_DELIVERY_NOTICE = "Ferro te entregará tu plan en 3 a 5 días hábiles.";
+/** Plazo de entrega del plan (RN-07, SDD §6.2, DECISIONS A19, A48): depende de si se piden pruebas. */
+const PLAN_DELIVERY_NOTICE = {
+  fromPayment:
+    "Ferro te entregará tu plan en 3 a 5 días hábiles a partir de la confirmación de tu pago.",
+  fromTests:
+    "Ferro te entregará tu plan en 3 a 5 días hábiles a partir de que envíes los resultados de tus pruebas.",
+} as const;
+
+/** Enlace personal del cliente a sus pruebas iniciales (Fase 13, DECISIONS A48). */
+export type TestsInvite = {
+  url: string;
+  /** Vencimiento del enlace, ya formateado. */
+  expiresOn: string;
+  /** La guía del programa va adjunta. */
+  hasGuide: boolean;
+};
+
+const TESTS_BUTTON = "Registrar mis pruebas";
+
+function testsSteps(tests: TestsInvite, programName: string): string[] {
+  return [
+    tests.hasGuide
+      ? `Haz las pruebas iniciales de ${programName}. La guía en PDF adjunta explica cada una.`
+      : `Haz las pruebas iniciales de ${programName}.`,
+    `Registra tus resultados con el botón «${TESTS_BUTTON}». Puedes guardar tu avance y terminar después.`,
+    "Con tus resultados, Ferro prepara tu plan.",
+  ];
+}
+
+const testsLinkNote = (tests: TestsInvite) =>
+  `El enlace es personal, no lo compartas. Funciona hasta el ${tests.expiresOn}.`;
+
+function testsHtml(tests: TestsInvite, programName: string): string {
+  const steps = testsSteps(tests, programName)
+    .map((step) => `<li style="margin:0 0 8px;">${escapeHtml(step)}</li>`)
+    .join("");
+  return `<ol style="margin:0;padding:0 0 0 22px;">${steps}</ol>
+${button(tests.url, TESTS_BUTTON)}
+<p style="margin:0 0 16px;color:${COLORS.muted};font-size:14px;">${escapeHtml(testsLinkNote(tests))}</p>`;
+}
+
+function testsText(tests: TestsInvite, programName: string): string[] {
+  return [
+    ...testsSteps(tests, programName).map((step, index) => `${index + 1}. ${step}`),
+    "",
+    `${TESTS_BUTTON}:`,
+    tests.url,
+    testsLinkNote(tests),
+  ];
+}
 
 export type WelcomeEmailInput = {
   customerName: string;
@@ -246,21 +376,34 @@ export type WelcomeEmailInput = {
   whatsappUrl: string | null;
   /** Invitación al grupo de WhatsApp de la comunidad HM (DECISIONS A42), o `null` si no hay. */
   communityUrl?: string | null;
+  /** Pruebas iniciales, o `null` si en este pago no se piden (DECISIONS A48). */
+  tests?: TestsInvite | null;
 };
 
 const COMMUNITY_INVITE = "Únete también al grupo de WhatsApp de la comunidad HM.";
 const COMMUNITY_BUTTON = "Unirme a la comunidad HM";
+const NEXT_STEPS = "Tus siguientes pasos";
 
 export function welcomeEmail(input: WelcomeEmailInput): EmailContent {
   const subject = `Bienvenido a ${input.programName} · THE HYBRID METHOD`;
+  const { tests } = input;
+  const deliveryNotice = tests ? PLAN_DELIVERY_NOTICE.fromTests : PLAN_DELIVERY_NOTICE.fromPayment;
+  // Una sola acción principal en naranja: registrar las pruebas, si se piden.
+  const whatsappButton = tests ? outlineButton : button;
   const html = layout(
     subject,
     `<h1 style="margin:0 0 12px;font-size:22px;">Bienvenido a THE HYBRID METHOD</h1>
 <p style="margin:0 0 16px;">Hola ${escapeHtml(input.customerName)}, ya eres parte de <strong>${escapeHtml(input.programName)}</strong>.</p>
 <p style="margin:0 0 16px;"><strong>Periodo de pago:</strong> del ${escapeHtml(input.serviceStart)} al ${escapeHtml(input.serviceEnd)}</p>
-<p style="margin:0 0 16px;"><strong>${PLAN_DELIVERY_NOTICE}</strong></p>
+${
+  tests
+    ? `<h2 style="margin:0 0 10px;font-size:18px;">${NEXT_STEPS}</h2>
+${testsHtml(tests, input.programName)}`
+    : ""
+}
+<p style="margin:0 0 16px;"><strong>${deliveryNotice}</strong></p>
 <p style="margin:0;">Ferro te va a escribir por WhatsApp para conocer tus objetivos y arrancar con tu programa.${input.whatsappUrl ? " Si quieres adelantarte, escríbele tú:" : ""}</p>
-${input.whatsappUrl ? button(input.whatsappUrl, "Escribirle a Ferro") : ""}
+${input.whatsappUrl ? whatsappButton(input.whatsappUrl, "Escribirle a Ferro") : ""}
 ${
   input.communityUrl
     ? `<p style="margin:16px 0 0;">${COMMUNITY_INVITE}</p>
@@ -276,11 +419,72 @@ ${outlineButton(input.communityUrl, COMMUNITY_BUTTON)}`
     "",
     `Periodo de pago: del ${input.serviceStart} al ${input.serviceEnd}`,
     "",
-    PLAN_DELIVERY_NOTICE,
+    ...(tests ? [NEXT_STEPS, ...testsText(tests, input.programName), ""] : []),
+    deliveryNotice,
     "",
     "Ferro te va a escribir por WhatsApp para conocer tus objetivos y arrancar con tu programa.",
     ...(input.whatsappUrl ? ["Si quieres adelantarte, escríbele tú:", input.whatsappUrl] : []),
     ...(input.communityUrl ? ["", COMMUNITY_INVITE, input.communityUrl] : []),
+  ].join("\n");
+  return { subject, html, text };
+}
+
+// ─── Tests Request (cliente, Fase 13) ───────────────────────────────────────
+
+export type TestsRequestEmailInput = {
+  /** Cambio de programa al renovar, recordatorio automático o envío de Ferro desde el panel. */
+  kind: "program_change" | "reminder" | "request";
+  customerName: string;
+  programName: string;
+  tests: TestsInvite;
+};
+
+const TESTS_REQUEST_COPY: Record<
+  TestsRequestEmailInput["kind"],
+  { subject: (program: string) => string; title: string; lead: (program: string) => string }
+> = {
+  program_change: {
+    subject: (program) => `Tus pruebas iniciales de ${program} · THE HYBRID METHOD`,
+    title: "Empiezas un programa nuevo",
+    lead: (program) =>
+      `ya estás en ${program}. Para preparar tu plan, Ferro necesita los resultados de sus pruebas iniciales.`,
+  },
+  reminder: {
+    subject: (program) => `Recuerda registrar tus pruebas de ${program} · THE HYBRID METHOD`,
+    title: "Faltan tus pruebas iniciales",
+    lead: (program) =>
+      `todavía no recibimos los resultados de tus pruebas iniciales de ${program}. Ferro los necesita para preparar tu plan.`,
+  },
+  request: {
+    subject: (program) => `Tus pruebas iniciales de ${program} · THE HYBRID METHOD`,
+    title: "Tus pruebas iniciales",
+    lead: (program) =>
+      `Ferro necesita los resultados de tus pruebas iniciales de ${program} para preparar tu plan.`,
+  },
+};
+
+export function testsRequestEmail(input: TestsRequestEmailInput): EmailContent {
+  const copy = TESTS_REQUEST_COPY[input.kind];
+  const subject = copy.subject(input.programName);
+  const lead = `Hola ${input.customerName}, ${copy.lead(input.programName)}`;
+  const html = layout(
+    subject,
+    `<h1 style="margin:0 0 12px;font-size:22px;">${copy.title}</h1>
+<p style="margin:0 0 16px;">${escapeHtml(lead)}</p>
+${testsHtml(input.tests, input.programName)}
+<p style="margin:0 0 16px;"><strong>${PLAN_DELIVERY_NOTICE.fromTests}</strong></p>
+<p style="margin:0;color:${COLORS.muted};font-size:14px;">Si tienes dudas, escríbele a Ferro por WhatsApp.</p>`,
+  );
+  const text = [
+    copy.title,
+    "",
+    lead,
+    "",
+    ...testsText(input.tests, input.programName),
+    "",
+    PLAN_DELIVERY_NOTICE.fromTests,
+    "",
+    "Si tienes dudas, escríbele a Ferro por WhatsApp.",
   ].join("\n");
   return { subject, html, text };
 }
@@ -480,7 +684,7 @@ function paidWithDeliveryButton(
 ${rows(details)}
 <p style="margin:0;">Cuando le entregues el plan, regístralo en su ficha del panel. Desde ahí también puedes enviárselo por correo en PDF:</p>
 ${button(input.deliveryUrl, DELIVERY_BUTTON)}
-<p style="margin:0;color:${COLORS.muted};font-size:14px;">Si no tienes la sesión iniciada, primero te pide entrar al panel. Los clientes que necesitan un plan nuevo aparecen en «Pendientes de plan».</p>`,
+<p style="margin:0;color:${COLORS.muted};font-size:14px;">Si no tienes la sesión iniciada, primero te pide entrar al panel. Los clientes que necesitan un plan nuevo aparecen en «Pendientes de plan»; los que todavía no envían sus pruebas iniciales, en «Esperando pruebas».</p>`,
   );
   const text = [
     copy.title,

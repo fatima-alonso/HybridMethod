@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 
+import { EditCustomer } from "@/components/panel/EditCustomer";
 import { LatestBlockActions, RegisterDelivery } from "@/components/panel/PlanBlockActions";
 import { RequestInitialTests } from "@/components/panel/RequestInitialTests";
 import { buttonSecondary } from "@/components/shared/styles";
@@ -18,8 +19,10 @@ import {
   PAYMENT_TYPE_LABELS,
   planStatusLabel,
   SUBSCRIPTION_STATUS_LABELS,
+  testsWaitingLabel,
 } from "@/content/panel";
 import { formatDateString } from "@/content/plan-delivery";
+import { getPhoneCountryOptions, splitE164 } from "@/lib/phone";
 import type { PanelTestResult } from "@/services/initial-tests.service";
 import {
   getPanelCustomer,
@@ -28,6 +31,7 @@ import {
   type PanelPlanBlock,
 } from "@/services/panel-customers.service";
 import { formatBusinessDate, formatPrice } from "@/utils/format";
+import { testsOverdue } from "@/utils/panel-customer-list";
 import { buildWhatsAppLink } from "@/utils/whatsapp";
 
 import { requirePanelPageSession } from "../../../_lib/session";
@@ -36,7 +40,7 @@ export const metadata: Metadata = { title: PANEL_META.customerTitle };
 
 /**
  * `GET /panel/clientes/[id]` (SDD §7.9): contacto, planes entregados, estado de la suscripción,
- * meses pagados y pagos. Desde aquí se registran, corrigen y quitan las entregas del plan, y se
+ * meses pagados y pagos. Desde aquí se editan los datos de contacto (Fase 15), se registran, corrigen y quitan las entregas del plan, y se
  * envía el plan en PDF. Exige la sesión del panel.
  */
 export default function PanelCustomerPage({ params }: PageProps<"/panel/clientes/[id]">) {
@@ -58,7 +62,7 @@ export default function PanelCustomerPage({ params }: PageProps<"/panel/clientes
 async function Customer({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
-  await requirePanelPageSession(id);
+  await requirePanelPageSession({ customerId: id });
 
   let customer: PanelCustomerDetail | null;
   try {
@@ -96,34 +100,17 @@ async function Customer({ params }: { params: Promise<{ id: string }> }) {
           <WhatsAppIcon className="size-5" />
           {PANEL_CUSTOMER.whatsappButton}
         </a>
+        <EditCustomer
+          customerId={customer.id}
+          fullName={customer.fullName}
+          whatsapp={splitE164(customer.whatsapp)}
+          countries={getPhoneCountryOptions()}
+        />
       </Section>
 
       <InitialTestsSection customer={customer} />
 
-      <Section title={PANEL_CUSTOMER.blocksTitle}>
-        <RegisterDelivery
-          customerId={customer.id}
-          customerEmail={customer.email}
-          latestBlockId={customer.blocks[0]?.id ?? null}
-          planNotSent={Boolean(customer.blocks[0]?.email.problem)}
-          highlighted={customer.pendingPlan}
-          testResults={
-            customer.tests.results[0] ? (
-              <TestsForDelivery result={customer.tests.results[0]} />
-            ) : null
-          }
-          {...customer.newDelivery}
-        />
-        {customer.blocks.length === 0 ? (
-          <p className="text-bone/75">{PANEL_CUSTOMER.noBlocks}</p>
-        ) : (
-          <ul className="space-y-4">
-            {customer.blocks.map((block) => (
-              <BlockCard key={block.id} block={block} customerEmail={customer.email} />
-            ))}
-          </ul>
-        )}
-      </Section>
+      <DeliveriesSection customer={customer} />
 
       {customer.subscriptions.length > 0 ? (
         <Section title={PANEL_CUSTOMER.subscriptionsTitle}>
@@ -212,9 +199,43 @@ async function Customer({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-/** Pruebas iniciales (Fase 12, RF-27): si se esperan, las enviadas y el botón para pedirlas. */
+/**
+ * Planes entregados y el formulario del siguiente. Si el cliente necesita plan, "Registrar entrega" va
+ * primero; con un plan en curso, solo un enlace debajo de ese plan (DECISIONS A44). El formulario
+ * cambia de lugar dentro de la misma lista, con su `key`, para no perder su aviso al guardar.
+ */
+function DeliveriesSection({ customer }: { customer: PanelCustomerDetail }) {
+  const { blocks, tests } = customer;
+  const early = customer.plan?.kind === "covered";
+  const register = (
+    <li key="register" className="space-y-4">
+      <RegisterDelivery
+        customerId={customer.id}
+        customerEmail={customer.email}
+        latestBlockId={blocks[0]?.id ?? null}
+        planNotSent={Boolean(blocks[0]?.email.problem)}
+        highlighted={customer.pendingPlan}
+        early={early}
+        testResults={tests.results[0] ? <TestsForDelivery result={tests.results[0]} /> : null}
+        {...customer.newDelivery}
+      />
+    </li>
+  );
+  const items = blocks.map((block) => (
+    <BlockCard key={block.id} block={block} customerEmail={customer.email} />
+  ));
+  items.splice(early ? 1 : 0, 0, register);
+  return (
+    <Section title={PANEL_CUSTOMER.blocksTitle}>
+      <ul className="space-y-4">{items}</ul>
+      {blocks.length === 0 ? <p className="text-bone/75">{PANEL_CUSTOMER.noBlocks}</p> : null}
+    </Section>
+  );
+}
+
+/** Pruebas iniciales (Fases 12 y 13, RF-27): si se esperan, las enviadas y el botón para pedirlas. */
 function InitialTestsSection({ customer }: { customer: PanelCustomerDetail }) {
-  const { pending, open, results } = customer.tests;
+  const { pending, open, canEmail, results } = customer.tests;
   const [latest, ...earlier] = results;
   // Sin mes vigente no se pueden pedir: la sección solo aparece si hay algo que mostrar.
   if (!customer.active && !latest) return null;
@@ -224,6 +245,10 @@ function InitialTestsSection({ customer }: { customer: PanelCustomerDetail }) {
         <p className="border-l-4 border-volt pl-4">
           {PANEL_TESTS.pending(pending.programName, formatBusinessDate(pending.requestedAt))}
           {pending.hasProgress ? ` ${PANEL_TESTS.pendingWithProgress}` : null}
+          {pending.reminderSentAt
+            ? ` ${PANEL_TESTS.reminded(formatBusinessDate(pending.reminderSentAt))}`
+            : null}
+          {open ? null : ` ${PANEL_TESTS.pendingWithoutLink}`}
         </p>
       ) : null}
       {latest ? (
@@ -252,7 +277,15 @@ function InitialTestsSection({ customer }: { customer: PanelCustomerDetail }) {
       ) : pending ? null : (
         <p className="text-bone/75">{PANEL_TESTS.empty}</p>
       )}
-      {customer.active ? <RequestInitialTests customerId={customer.id} open={open} /> : null}
+      {customer.active ? (
+        <RequestInitialTests
+          customerId={customer.id}
+          customerEmail={customer.email}
+          open={open}
+          waiting={Boolean(pending)}
+          canEmail={canEmail}
+        />
+      ) : null}
     </Section>
   );
 }
@@ -289,6 +322,7 @@ function TestsForDelivery({ result }: { result: PanelTestResult }) {
 }
 
 function StatusBadges({ customer }: { customer: PanelCustomerDetail }) {
+  const waitingDays = customer.testsWaitingDays;
   const badges: Array<string | null> = [
     customer.active ? PANEL_CUSTOMER.status.active : PANEL_CUSTOMER.status.inactive,
     customer.pendingPlan ? PANEL_CUSTOMER.status.pendingPlan : null,
@@ -309,7 +343,18 @@ function StatusBadges({ customer }: { customer: PanelCustomerDetail }) {
             {badge}
           </li>
         ))}
-      {customer.plan ? (
+      {waitingDays !== null ? (
+        <li
+          className={
+            testsOverdue(waitingDays)
+              ? "self-center bg-volt px-3 py-1 font-semibold text-ink"
+              : "self-center px-1 text-bone/85"
+          }
+        >
+          {testsWaitingLabel(waitingDays)}
+        </li>
+      ) : null}
+      {customer.plan && !(waitingDays !== null && customer.plan.kind === "none") ? (
         <li className="self-center px-1 text-bone/85">{planStatusLabel(customer.plan)}</li>
       ) : null}
     </ul>

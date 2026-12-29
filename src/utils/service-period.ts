@@ -69,13 +69,18 @@ function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-/** Mismo día (o el último del mes si no existe) del mes siguiente, a la misma hora local. */
-export function addOneBusinessMonth(date: Date): Date {
+/** Mismo día (o el último del mes si no existe) `months` meses después, a la misma hora local. */
+export function addBusinessMonths(date: Date, months: number): Date {
   const p = localParts(date);
-  const year = p.month === 12 ? p.year + 1 : p.year;
-  const month = p.month === 12 ? 1 : p.month + 1;
+  const index = p.year * 12 + (p.month - 1) + months;
+  const year = Math.floor(index / 12);
+  const month = (index % 12) + 1;
   const day = Math.min(p.day, daysInMonth(year, month));
   return fromLocal({ ...p, year, month, day });
+}
+
+export function addOneBusinessMonth(date: Date): Date {
+  return addBusinessMonths(date, 1);
 }
 
 export type ServicePeriod = { serviceStartDate: Date; serviceEndDate: Date };
@@ -101,10 +106,7 @@ type CustomerMonth = {
  * que ve Ferro en el panel y en el correo de renovación.
  */
 export function numberCustomerMonths(periods: readonly CustomerMonth[]): Map<string, number> {
-  const sorted = [...periods].sort(
-    (a, b) =>
-      a.startDate.getTime() - b.startDate.getTime() || a.paidAt.getTime() - b.paidAt.getTime(),
-  );
+  const sorted = sortMonths(periods);
   const numbers = new Map<string, number>();
   let previous: CustomerMonth | undefined;
   let month = 0;
@@ -116,6 +118,27 @@ export function numberCustomerMonths(periods: readonly CustomerMonth[]): Map<str
     previous = period;
   }
   return numbers;
+}
+
+function sortMonths<T extends CustomerMonth>(periods: readonly T[]): T[] {
+  return [...periods].sort(
+    (a, b) =>
+      a.startDate.getTime() - b.startDate.getTime() || a.paidAt.getTime() - b.paidAt.getTime(),
+  );
+}
+
+/**
+ * El "Mes 1" del que viene un mes pagado: cuando el cliente llegó, cambió de programa o regresó. Con
+ * ese pago se piden las pruebas iniciales (B21 d, DECISIONS A48).
+ */
+export function firstMonthOf<T extends CustomerMonth>(periods: readonly T[], monthId: string): T {
+  const numbers = numberCustomerMonths(periods);
+  const sorted = sortMonths(periods);
+  let index = sorted.findIndex((period) => period.id === monthId);
+  while (index > 0 && numbers.get(sorted[index]!.id) !== 1) index -= 1;
+  const first = sorted[index];
+  if (!first) throw new Error("El mes pagado no es de este cliente.");
+  return first;
 }
 
 /** ¿Pasó un mes o más, en días del negocio, entre el fin de un mes pagado y el siguiente? */

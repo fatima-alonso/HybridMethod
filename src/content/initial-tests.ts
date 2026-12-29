@@ -138,6 +138,10 @@ export const TESTS_API_MESSAGES = {
   linkUnavailable: TESTS_PAGE.invalid,
   planDelivered: "Ferro ya preparó tu plan: estos resultados ya no se pueden cambiar.",
   alreadySubmitted: "Ya habías enviado tus resultados. Vuelve a cargar la página para corregirlos.",
+  emailAlreadySubmitted:
+    "Este cliente ya envió sus pruebas. Si las tiene que corregir, crea un enlace y mándaselo por WhatsApp.",
+  emailFailed: "El correo no salió. Intenta de nuevo en unos minutos o crea un enlace y cópialo.",
+  tooManyEmails: "Ya le mandaste varios correos a este cliente. Intenta de nuevo en una hora.",
   noCurrentMonth: "Este cliente no tiene un mes pagado vigente.",
 } as const;
 
@@ -148,6 +152,8 @@ export const PANEL_TESTS = {
   pending: (program: string, date: string) =>
     `Esperando las pruebas de ${program}, pedidas el ${date}.`,
   pendingWithProgress: "El cliente ya guardó avance, pero no las ha enviado.",
+  reminded: (date: string) => `Se le mandó un recordatorio el ${date}.`,
+  pendingWithoutLink: "Su enlace ya no funciona: mándale otro.",
   latest: "Más recientes",
   submittedOn: (date: string) => `Enviadas el ${date}`,
   correctedOn: (date: string) => `corregidas el ${date}`,
@@ -156,6 +162,10 @@ export const PANEL_TESTS = {
   request: "Pedir pruebas iniciales",
   newLink: "Crear otro enlace",
   requesting: "Creando enlace…",
+  sendEmail: "Enviar enlace por correo",
+  resendEmail: "Reenviar enlace por correo",
+  sendingEmail: "Enviando correo…",
+  emailSent: (email: string) => `El enlace se envió a ${email}.`,
   linkReady: (program: string, date: string) =>
     `Enlace de las pruebas de ${program}. Cópialo y mándaselo al cliente por WhatsApp. Funciona hasta el ${date}.`,
   linkOnce: "Solo se muestra esta vez. Si lo pierdes, crea otro.",
@@ -163,7 +173,7 @@ export const PANEL_TESTS = {
   close: "Cerrar",
   cancel: "Cancelar enlace",
   cancelQuestion:
-    "¿Cancelar el enlace? El cliente ya no podrá abrir el formulario. Lo que haya guardado o enviado no se borra: si después creas otro enlace, abre las mismas pruebas.",
+    "¿Cancelar el enlace? El cliente ya no podrá abrir el formulario. Lo que haya guardado o enviado no se borra: si después creas otro enlace, abre las mismas pruebas. Si todavía no las envía, deja de estar en «Esperando pruebas» y puedes prepararle su plan sin ellas.",
   confirmCancel: "Sí, cancelar enlace",
   cancelling: "Cancelando…",
   keep: "No, dejarlo",

@@ -56,9 +56,11 @@ enum SubscriptionStatus {
 
 /// Para qué sirve un código de un solo uso (Fase 9, DECISIONS A43). Un código solo vale para su
 /// propósito: el de un cliente nunca abre el panel y el del panel nunca crea contratos.
+/// `customer_email_change`: comprueba el correo nuevo de un cliente (Fase 15, DECISIONS A50).
 enum OneTimeCodePurpose {
   customer_verification
   panel_login
+  customer_email_change
 }
 
 /// Pruebas iniciales (Fase 12, DECISIONS A47): con avance guardado, o enviadas a Ferro.
@@ -208,11 +210,10 @@ model ServicePeriod {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  contract      Contract           @relation(fields: [contractId], references: [id], onDelete: Restrict)
-  payment       Payment            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  program       Program            @relation(fields: [programId], references: [id], onDelete: Restrict)
-  deliveryLinks PlanDeliveryLink[]
-  planBlocks    PlanBlock[]
+  contract   Contract    @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  payment    Payment     @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  program    Program     @relation(fields: [programId], references: [id], onDelete: Restrict)
+  planBlocks PlanBlock[]
 
   @@unique([contractId, sequence])
   @@index([programId])
@@ -284,6 +285,12 @@ model InitialTest {
   /// Primer envío. Las correcciones no lo cambian.
   submittedAt DateTime?
   correctedAt DateTime?
+  /// Día en que toca el único recordatorio (2 días naturales después del pago). Nulo si las pidió
+  /// Ferro a mano (Fase 13, DECISIONS A48).
+  reminderDueOn  DateTime?      @db.Date
+  reminderSentAt DateTime?
+  /// Ferro canceló el enlace: ya no se esperan, hasta que mande otro.
+  cancelledAt DateTime?
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
@@ -293,6 +300,7 @@ model InitialTest {
 
   @@index([customerId, createdAt])
   @@index([programId])
+  @@index([reminderDueOn])
   @@map("initial_tests")
 }
 
@@ -340,7 +348,8 @@ model Subscription {
   @@map("subscriptions")
 }
 
-/// Enlace privado para que Ferro confirme una transferencia (DECISIONS A7).
+/// Enlace privado para que Ferro confirme una transferencia (DECISIONS A7). Desde la Fase 14 ya no
+/// se crean: las transferencias se confirman en el panel (A49). Los enviados sirven hasta que vencen.
 /// Válido solo si `usedAt` e `invalidatedAt` son nulos, `expiresAt > now` y `pinAttempts < 5`.
 model TransferApproval {
   id            String    @id @default(uuid()) @db.Uuid
@@ -360,25 +369,8 @@ model TransferApproval {
   @@map("transfer_approvals")
 }
 
-/// Botón "Registrar entrega del plan" del correo de compra (DECISIONS A19). Válido si
-/// `expiresAt > now` y su mes no tiene un PlanBlock vigente (sin quitar). Sin PIN.
-model PlanDeliveryLink {
-  id              String    @id @default(uuid()) @db.Uuid
-  servicePeriodId String    @db.Uuid
-  /// SHA-256 del token; el token en claro nunca se guarda.
-  tokenHash       String    @unique
-  expiresAt       DateTime
-  usedAt          DateTime?
-  createdAt       DateTime  @default(now())
-
-  servicePeriod ServicePeriod @relation(fields: [servicePeriodId], references: [id], onDelete: Restrict)
-
-  @@index([servicePeriodId])
-  @@map("plan_delivery_links")
-}
-
 /// Código de un solo uso enviado a un correo (DECISIONS A4, A43). Solo se guarda el hash.
-/// `purpose` separa la verificación de clientes del inicio de sesión del panel.
+/// `purpose` separa la verificación de clientes, el inicio de sesión del panel y el cambio de correo.
 model OTPVerification {
   id         String             @id @default(uuid()) @db.Uuid
   customerId String?            @db.Uuid
@@ -443,6 +435,24 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+/// Resumen diario que recibió Ferro (Fase 14, DECISIONS A49). La fila se crea antes de enviar el
+/// correo: `date` UNIQUE garantiza uno por día. Sin pendientes no hay correo ni fila.
+model DailySummary {
+  id               String    @id @default(uuid()) @db.Uuid
+  /// Día en America/Mexico_City.
+  date             DateTime  @unique @db.Date
+  /// Clientes que necesitan plan.
+  needPlan         Int
+  /// Clientes que no han enviado sus pruebas iniciales.
+  waitingTests     Int
+  /// Transferencias por confirmar.
+  pendingTransfers Int
+  sentAt           DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@map("daily_summaries")
 }
 
 /// Contadores de rate limit por ventana fija (DECISIONS A16). Se guardan en la BD porque en

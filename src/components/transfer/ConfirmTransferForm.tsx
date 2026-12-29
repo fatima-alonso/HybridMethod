@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 
@@ -9,13 +10,12 @@ import { buttonPrimary, buttonSecondary } from "@/components/shared/styles";
 import { CONFIRM_PAGE } from "@/content/transfer-approval";
 import { approvalPinSchema } from "@/lib/validations";
 import { formatBusinessDate } from "@/utils/format";
+import { PANEL_TRANSFERS_PATH } from "@/utils/panel-links";
 
-import { RegenerateLinkForm } from "./RegenerateLinkForm";
 import { inputClass } from "./styles";
 
 type Props = {
   token: string;
-  reference: string;
 };
 
 type Confirmed = {
@@ -31,7 +31,7 @@ type Confirmed = {
  * Solo "Sí, confirmar pago" llama al servidor (`POST /api/transfers/confirm`). "No, regresar"
  * no envía nada: regresa a la página anterior o al inicio, y el contrato sigue pendiente.
  */
-export function ConfirmTransferForm({ token, reference }: Props) {
+export function ConfirmTransferForm({ token }: Props) {
   const router = useRouter();
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,7 +106,7 @@ export function ConfirmTransferForm({ token, reference }: Props) {
         <p role="alert" className="border-2 border-volt p-5 font-semibold">
           {error}
         </p>
-        <RegenerateLinkForm reference={reference} />
+        <PanelTransfersLink />
       </div>
     );
   }
@@ -162,5 +162,14 @@ export function ConfirmTransferForm({ token, reference }: Props) {
       </div>
       <p className="text-sm text-bone/70">{CONFIRM_PAGE.backNote}</p>
     </form>
+  );
+}
+
+/** Un enlace que ya no sirve: el pago se confirma en el panel (Fase 14, DECISIONS A49). */
+export function PanelTransfersLink() {
+  return (
+    <Link href={PANEL_TRANSFERS_PATH} className={buttonPrimary}>
+      {CONFIRM_PAGE.panel}
+    </Link>
   );
 }

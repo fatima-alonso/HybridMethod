@@ -16,6 +16,13 @@ describe("proxy del panel (Fase 9)", () => {
       `http://localhost:3000/panel/entrar?cliente=${id}`,
     );
 
+    const transfers = proxy(
+      new NextRequest("http://localhost:3000/panel/transferencias?estado=vencidas"),
+    );
+    expect(transfers.headers.get("location")).toBe(
+      "http://localhost:3000/panel/entrar?seccion=transferencias",
+    );
+
     const withCookie = proxy(
       new NextRequest("http://localhost:3000/panel/clientes", {
         headers: { cookie: `${panelCookieName(false)}=cualquier-valor` },
@@ -28,6 +35,10 @@ describe("proxy del panel (Fase 9)", () => {
   it("usa el mismo nombre de cookie que la app y solo cubre las páginas con datos", () => {
     expect(panelCookieName(false)).toBe("hm_panel");
     expect(panelCookieName(true)).toBe("__Host-hm_panel");
-    expect(config.matcher).toEqual(["/panel/clientes", "/panel/clientes/:path*"]);
+    expect(config.matcher).toEqual([
+      "/panel/clientes",
+      "/panel/clientes/:path*",
+      "/panel/transferencias",
+    ]);
   });
 });

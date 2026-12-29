@@ -32,15 +32,6 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Botón "Registrar entrega del plan" (SDD §7.8): mismo trato que el enlace de confirmación.
-        source: "/plan/entrega/:token*",
-        headers: [
-          { key: "Referrer-Policy", value: "no-referrer" },
-          { key: "X-Robots-Tag", value: "noindex, nofollow" },
-          { key: "Cache-Control", value: "no-store" },
-        ],
-      },
-      {
         // Formulario de pruebas iniciales (Fase 12, DECISIONS A47): el token del cliente va en la URL.
         source: "/pruebas/:token*",
         headers: PRIVATE_HEADERS,
@@ -61,6 +52,8 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Las guías de pruebas se leen del disco al mandar los correos (Fase 13, DECISIONS A48).
+  outputFileTracingIncludes: { "/api/**/*": ["./assets/guias/*.pdf"] },
   partialPrefetching: true,
   turbopack: {
     rules: {

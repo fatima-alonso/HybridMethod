@@ -71,3 +71,10 @@ export function hashOtpCode(email: string, code: string): string {
 export function hashToken(token: string): string {
   return sha256Hex(token);
 }
+
+/** Formato de los tokens que genera `generateToken()` (32 bytes en base64url). */
+const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+export function isWellFormedToken(token: string): boolean {
+  return TOKEN_PATTERN.test(token);
+}

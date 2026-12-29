@@ -429,7 +429,7 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 5 (Stripe) con PostgreSQL", ()
 
       const after = await prisma.contract.findUniqueOrThrow({
         where: { id: contract.id },
-        include: { payments: true, servicePeriods: { include: { deliveryLinks: true } } },
+        include: { payments: true, servicePeriods: true },
       });
       expect(after.status).toBe("active");
       expect(after.payments).toHaveLength(1);
@@ -441,7 +441,6 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 5 (Stripe) con PostgreSQL", ()
       });
       expect(after.payments[0]!.amount.toFixed(2)).toBe("1200.00");
       expect(after.servicePeriods).toHaveLength(1);
-      expect(after.servicePeriods[0]!.deliveryLinks).toHaveLength(0);
       expect(after.serviceEndDate!.getTime()).toBeGreaterThan(after.serviceStartDate!.getTime());
 
       expect(sent.map((s) => s.kind)).toEqual([

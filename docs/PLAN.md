@@ -1,13 +1,13 @@
 # Plan de desarrollo — THE HYBRID METHOD (MVP)
 
-Basado en SRS v1.14 y SDD v1.24 (ya incluyen las decisiones A1–A12, A14–A37 y A42–A44). Una fase por sesión de Claude Code → un PR por fase.
+Basado en SRS v1.20 y SDD v1.30 (ya incluyen las decisiones A1–A12, A14–A37 y A42–A50). Una fase por sesión de Claude Code → un PR por fase.
 Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respondió B1–B12 (DECISIONS A17–A22).
 Lanzado el 2026-12-06 en `https://hybrid-method.mx` (dominio en GoDaddy, hosting en Vercel).
 Todavía sin anunciar. Las Fases 9 a 14 agregan el panel de Ferro (DECISIONS B20, adelantado el 2026-12-15) y el diseño
 aprobado por Ferro el 2026-12-10 (DECISIONS B21): entrega del plan por bloques, envío del plan en PDF, pruebas iniciales
-y resumen diario. Como ya hay producción, cada fase se prueba en staging antes de publicarse.
+y resumen diario. La Fase 15 agrega editar y eliminar datos de clientes (DECISIONS B25). Como ya hay producción, cada fase se prueba en staging antes de publicarse.
 
 ---
 
@@ -453,7 +453,7 @@ El cliente registra sus resultados en la página; Ferro los ve en el panel y rec
   información deportiva no se guarda en el sitio, y falta el borrado a los 12 meses. En staging sí se prueba
   (checklist en `docs/LANZAMIENTO.md` §7).
 
-## Fase 13 — Cuándo se piden las pruebas, recordatorio y lista de espera ⬜
+## Fase 13 — Cuándo se piden las pruebas, recordatorio y lista de espera ✅ (RF-14, RF-25, RF-27, RN-06)
 Se conecta el formulario con el resto del flujo.
 - **Cuándo se piden:** cliente nuevo, cambio de programa (las del programa nuevo) y regreso después de un mes o más sin
   mes pagado. Quien paga mes con mes sin interrupción no las repite.
@@ -466,8 +466,12 @@ Se conecta el formulario con el resto del flujo.
 - **Privacidad:** el aviso de privacidad menciona los resultados de pruebas, su uso y su plazo (revisión legal
   recomendada).
 - **Pruebas:** cada caso en que se piden o no, el recordatorio único, los filtros con y sin pruebas, y el borrado.
+- **Hecho (2026-12-22, DECISIONS A48):** todo lo anterior. La migración `20261223120000_tests_requests` solo agrega columnas.
+  Las tres guías en PDF ya están en `assets/guias/`, y los 3 a 5 días hábiles de la entrega cuentan desde que llegan las
+  pruebas, si se pidieron (DECISIONS B24). **Falta antes de publicar:** probar en staging con la checklist de
+  `docs/LANZAMIENTO.md` §7.
 
-## Fase 14 — Resumen diario y transferencias en el panel ⬜ (RF-12, RF-22, RF-23)
+## Fase 14 — Resumen diario y transferencias en el panel ✅ (RF-11, RF-12, RF-13, RF-20, RF-23, RF-28, RN-04)
 Menos correos: el panel concentra lo pendiente.
 - **Resumen diario:** lunes a viernes a las 8:05 (Ciudad de México), sin festivos, solo si hay pendientes; un registro por
   día evita duplicados. Corto: cuántos clientes necesitan plan, cuántos esperan pruebas y cuántas transferencias hay por
@@ -481,9 +485,102 @@ Menos correos: el panel concentra lo pendiente.
   los usan (DECISIONS A46).
 - **Pruebas:** quién cuenta en el resumen, días sin pendientes, festivos, que no se duplique y la confirmación con PIN
   desde el panel.
+- **Hecho (2026-12-23, DECISIONS A49):** todo lo anterior. Transferencias tiene también Vencidas (para un pago tardío) y
+  Confirmadas. Se quitó regenerar el enlace; los de correos anteriores funcionan hasta que vencen. Variable nueva:
+  `PLAN_NOTICE_BUSINESS_DAYS`; `TRANSFER_LINK_TTL_DAYS` ya no se usa. La migración `20261224120000_daily_summary` agrega una
+  tabla y borra la de los botones de entrega. **Falta antes de publicar:** probar en staging con la checklist de
+  `docs/LANZAMIENTO.md` §7, y publicar 7 días o más después de publicar el cambio de DECISIONS A46.
+
+## Fase 15 — Editar y eliminar datos de clientes desde el panel 🟡 (RF-15, RF-16, RF-25)
+Propuesta del 2026-12-23 (DECISIONS B25). Dos partes, cada una con su PR; la segunda puede esperar. Al implementarla se
+integra como decisión en A y en el SRS/SDD.
+
+**Parte 1: editar** ✅
+- **Nombre y WhatsApp** desde la ficha, con la sesión del panel y las mismas validaciones del formulario. También en Stripe.
+- **Correo** con el PIN y un código enviado al correo nuevo, para comprobar que es del cliente. Reutiliza
+  `changeCustomerEmail` (DECISIONS A35): también lo cambia en Stripe y, si Stripe falla, no cambia nada.
+- Pagos, importes, contratos y fechas del mes pagado no se editan.
+- La bitácora guarda qué campo cambió, sin los valores.
+- **Hecho (2026-12-23, DECISIONS A50):** todo lo anterior. El PIN y el código se piden juntos al confirmar. La migración
+  `20261225120000_customer_email_change` solo agrega un valor a un enum. **Falta antes de publicar:** probar en staging con
+  la checklist de `docs/LANZAMIENTO.md` §7, con un cliente que tenga cliente de Stripe.
+
+**Parte 2: eliminar datos personales** ⬜
+- Anonimiza en vez de borrar (DECISIONS B19): quita nombre, correo y WhatsApp de la BD y de Stripe, y borra sus
+  verificaciones y pruebas iniciales. Conserva los pagos con lo mínimo.
+- Pide el PIN y una confirmación clara: no se puede deshacer.
+- No se permite con una suscripción activa, un mes pagado vigente o una contratación pendiente.
+- **Antes de construirla:** definir con un contador o abogado qué datos se conservan y por cuánto tiempo.
+
+- **Pruebas:** sin sesión, PIN y código incorrectos, correo que ya es de otro cliente, fallo de Stripe sin cambios a medias,
+  casos en que no se permite eliminar, que no queden datos personales en ninguna tabla y que los pagos se conserven.
+
+## Fase 16 — Recordatorios de renovación ⬜ (RF-13, RF-14, RF-25)
+Pedido de Ferro, diseño visto con la dueña del proyecto el 2026-12-28 (DECISIONS B26). Maqueta con los textos:
+`docs/mockups/recordatorios-propuesta.png`. Sin construir. Se trabaja en su propia sesión y PR, antes que la Fase 17. Al
+implementarla se integra como decisión en A y en el SRS/SDD.
+
+- **Tres correos automáticos** a quien pagó con **pago único o transferencia**: **3 días antes** de que termine su mes, y
+  **3 y 7 días después** si no ha renovado. Salen con el cron diario; Ferro no hace nada.
+- **El de 3 días antes no lleva botón de renovar:** no se paga por adelantado (DECISIONS A28), solo avisa desde qué día
+  puede pagar. Los otros dos llevan "Renovar mi mes". Los tres llevan "Escribirle a Ferro".
+- **No se envían** si ya pagó otro mes, si tiene una transferencia por confirmar, si su última contratación es una
+  suscripción, ni a quienes ya estaban inactivos antes de publicar la fase.
+- **Una sola vez cada uno**, aunque el cron se repita. Si un día no corre, no salen juntos ni con una fecha que ya no aplica.
+- **Dejar de recibirlos:** enlace al final del correo que abre una página; se confirma con un botón (abrir el enlace no
+  cambia nada). Solo quita estos recordatorios: pagos y plan siguen llegando.
+- **Ficha del panel:** cuáles se enviaron, cuál sigue y si el cliente pidió no recibirlos.
+- **Aviso de privacidad:** agregar estos recordatorios a "Para qué los usamos".
+- **Pruebas:** cada fecha y sus límites, pagar entre un correo y otro, transferencia por confirmar, suscripción, inactivos
+  anteriores, cron repetido, fallo de Resend, y baja con enlace válido, inválido y repetido.
+- **En staging:** con un cliente de pago único y otro de transferencia, cambiando la fecha en la BD y llamando al cron a mano.
+
+## Fase 17 — Cupo y lista de espera de clientes ⬜ (RF-04, RF-06, RF-25)
+Idea de la dueña del proyecto, maqueta aprobada por ella el 2026-12-28 (DECISIONS B27):
+`docs/mockups/lista-de-espera-propuesta.png`. Sin construir. Se trabaja en su propia sesión y PR, después de la Fase 16. No es
+la lista de quienes esperan enviar sus pruebas (Fase 13).
+
+- **Cupo:** 10 clientes activos y, aparte, 5 amigos de Ferro con el cupón `HYBRIDFRIENDS` (100 %, cortesía).
+- **Con el cupo lleno,** el cliente llena sus datos, verifica su correo y elige programa y forma de pago como hoy. Al
+  continuar, la página le dice que no hay lugares, no cobra nada y ofrece "Unirme a la lista" y "Regresar" (a elegir cómo
+  pagar, sin guardar nada). Las renovaciones de los clientes actuales no pasan por la lista.
+- **Cuando se libera un lugar,** se aparta para el primero de la lista y le llega un correo para continuar con su pago, sin
+  llenar sus datos otra vez. Tiene **48 horas**; si no paga, sigue la siguiente persona. Puede salirse de la lista.
+- **"Ya no me interesa"** (en ese correo) abre una página que pide confirmar con un botón; abrir el enlace no cambia nada. Al
+  confirmar, sale de la lista, su lugar se libera y se le avisa a la siguiente persona, sin esperar las 48 horas. Si Ferro lo
+  había admitido por encima del cupo, no se avisa a nadie más hasta que haya espacio.
+- **Quien no renueva** (pago único, transferencia o suscripción con los 3 cobros fallidos) conserva su lugar 7 días y se libera el **día 8**, un día después del
+  último recordatorio de la Fase 16. Ese correo le dice, con esta fase, que su lugar se guarda hasta el final del día.
+- **Quien canceló su suscripción** libera su lugar en cuanto termina su mes pagado, sin días de espera.
+- **Una transferencia sin confirmar ocupa lugar** hasta que Ferro la confirma o vence la contratación pendiente (A20).
+- **Panel, sección "Lista de espera":** lugares ocupados y apartados de clientes y de amigos, la lista en orden y el botón
+  **Admitir**. Ferro puede admitir a quien quiera, aunque no sea su turno o el cupo esté lleno; la ventana se lo advierte. También a un
+  sexto amigo ("6 de 5").
+- **Cambiar cupo:** Ferro cambia el 10 y el 5 desde el panel con su PIN. Si lo sube, se avisa a los siguientes de la lista; si
+  lo baja, nadie pierde su lugar y no entra nadie nuevo hasta que haya espacio.
+- **Amigos:** el cupón **solo se escribe en Stripe, al pagar**; no hay un campo propio. Con el cupo lleno, el amigo entra a la
+  lista como cualquiera y Ferro lo admite. La ventana de admitir es una sola, con la casilla "Es mi amigo" sin marcar: marcada,
+  aparta un lugar de amigos. La casilla no aplica el descuento. Lo que cuenta al final es el cupón del pago: sin él, ocupa
+  lugar de cliente.
+- **Invitar amigo:** Ferro registra en el panel el correo de su amigo y se aparta un lugar de amigos. Cuando el amigo se
+  inscribe y **verifica ese correo**, pasa directo al pago aunque no haya lugares para clientes; el cupón se sigue escribiendo
+  en Stripe. Antes de verificar el correo, la página no dice si está invitado. Con otro correo, entra a la lista y Ferro lo
+  admite. Si los lugares de amigos están llenos, la ventana lo advierte. Ferro ve a los invitados que aún no se inscriben y
+  puede quitar la invitación, lo que libera el lugar.
+- **Correos para amigos** (`docs/mockups/correo-amigos-propuesta.png`): uno al invitarlo ("Inscribirme", con el recordatorio de
+  usar ese mismo correo) y otro al admitirlo de la lista como amigo ("Continuar con mi pago", 48 horas, "Ya no me interesa").
+  Los dos explican cómo pagar $0: suscripción, cupón y revisar que diga $0. No escriben el código: dicen "el cupón que te dio
+  Ferro".
+- El cupo se revisa **en el servidor**, con un candado para que dos personas no tomen el último lugar a la vez.
+- **Aviso de privacidad:** agregar los datos que se guardan de quien está en la lista.
+- **Pruebas:** último lugar con dos solicitudes a la vez, renovaciones con el cupo lleno, turno vencido, admitir fuera de turno y
+  sobre el cupo, límites del día 7 y 8, cambiar el cupo (PIN, subir y bajar), amigo con y sin cupón, amigo invitado (correo verificado, otro correo, invitación quitada), transferencias pendientes, salir de la lista y permisos del panel.
 
 ## Para después (sin fase)
+- Actualizar también en Stripe el nombre y el WhatsApp que un cliente cambia al volver a contratar; un fallo de Stripe ahí no
+  debe impedir la contratación (DECISIONS A50).
+- Retirar `/transfer/confirm/[token]`, `POST /api/transfers/confirm` y TransferApproval, 7 días o más después de publicar la
+  Fase 14: sus enlaces ya no se crean (DECISIONS A49).
 - Números del negocio en el panel (ingresos por mes, cupones usados, renovaciones y cancelaciones programadas).
 - Promoción de varios meses en un solo pago (DECISIONS B16).
-- Script de borrado de datos de un cliente (DECISIONS B19).
 - Aviso a Ferro de cada nuevo inicio de sesión en el panel (DECISIONS B22).

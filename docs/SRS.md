@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.17 |
+| **Versión** | 1.20 |
 | **Estado** | Actualizado para desarrollo |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 | **Tipo de sistema** | Landing page informativa y plataforma básica de contratación y pagos |
@@ -15,6 +15,9 @@
 | 1.4 | 2026-11-23 | Se incorporan las decisiones de `docs/DECISIONS.md` (A1–A8): verificación de correo obligatoria antes de contratar, confirmación de transferencias con enlace + PIN, eliminación de la acción de rechazo, mismo precio para el pago único y la suscripción, y expiración de enlaces definida. |
 | 1.5 | 2026-11-23 | RF-05: se define el formato permitido del número de WhatsApp (DECISIONS A11). |
 | 1.6 | 2026-11-23 | RF-04/RF-05: WhatsApp de cualquier país con selector de lada (México por defecto), validado por país y guardado en E.164 (DECISIONS A15, reemplaza a A11). |
+| 1.20 | 2026-12-23 | Fase 15, parte 1 (DECISIONS B25, A50): el entrenador edita el nombre, el WhatsApp y el correo de un cliente desde su ficha (RF-15, RF-16, RF-25, §3.3 y §12). |
+| 1.19 | 2026-12-23 | Fase 14 (DECISIONS B20, B21, A49): las transferencias se confirman en el panel con el PIN (RF-09, RF-11, RF-12, RF-13, RF-20, RN-04, §9.3); RF-28 resumen diario; RF-23 sin los botones de entrega con enlace; §2, §10, §12 y §13. |
+| 1.18 | 2026-12-22 | Fase 13 (DECISIONS B21, A48): RF-27 cuándo se piden las pruebas, recordatorio y borrado a los 12 meses; RF-14 correos con el enlace; RF-25 "Esperando pruebas"; RF-23 y RN-07 desde cuándo cuenta la entrega del plan. |
 | 1.17 | 2026-12-22 | Fase 12 (DECISIONS B21, A47): RF-27 formulario de pruebas iniciales por programa; RF-13, RF-25, RN-06, §2, §3, §10 y §12. |
 | 1.16 | 2026-12-22 | El botón del correo de compra abre la ficha del cliente en el panel (DECISIONS A46): RF-20, RF-23, §2 y §10. |
 | 1.15 | 2026-12-22 | Fase 11 (DECISIONS B20, B21, A45): RF-26 envío del plan en PDF por correo desde el panel, con el PIN; RF-14, RF-25, RN-07, §1, §2, §3.3 y §10. |
@@ -69,7 +72,7 @@ La comunicación posterior a la contratación y la entrega de los planes de entr
 7. Selección del método de pago.
 8. Integración con Stripe.
 9. Registro de transferencias bancarias pendientes de confirmación.
-10. Confirmación manual de transferencias por parte del entrenador (enlace privado + PIN).
+10. Confirmación manual de transferencias por parte del entrenador, desde su panel y con su PIN.
 11. Gestión de suscripciones y renovaciones automáticas.
 12. Registro de clientes, contratos y pagos.
 13. Notificaciones por correo electrónico.
@@ -77,8 +80,9 @@ La comunicación posterior a la contratación y la entrega de los planes de entr
 15. Cancelación de suscripciones y cambio de programa en el Stripe Customer Portal, con acceso por OTP.
 17. Registro informativo de la fecha de entrega y la duración de cada plan por parte del entrenador; los pendientes se ven en su panel.
 16. Acceso directo a WhatsApp para contactar al entrenador.
-18. Panel solo para el entrenador, con inicio de sesión sin contraseña (código de un solo uso a su correo y su PIN), para ver a sus clientes y registrar la entrega de los planes (RF-24, RF-25), y enviarles el plan en PDF por correo (RF-26).
+18. Panel solo para el entrenador, con inicio de sesión sin contraseña (código de un solo uso a su correo y su PIN), para ver a sus clientes y registrar la entrega de los planes (RF-24, RF-25), enviarles el plan en PDF por correo (RF-26) y confirmar transferencias (RF-11).
 19. Formulario de pruebas iniciales por programa, que el cliente llena con un enlace personal y el entrenador ve en su panel (RF-27).
+20. Resumen diario por correo al entrenador con lo que tiene pendiente (RF-28).
 
 ### 2.2 Funcionalidades fuera del alcance
 El sistema no incluirá:
@@ -137,9 +141,9 @@ Recibe notificaciones sobre:
 - Cancelaciones de suscripciones.
 - Pruebas iniciales recibidas o corregidas.
 
-Entra a su panel (RF-24) para ver a sus clientes activos, inactivos y pendientes de plan, y registra en el sistema la fecha en que entrega cada plan desde la ficha del cliente, que también se abre con el botón del correo de compra (RF-23, RF-25).
+Entra a su panel (RF-24) para ver a sus clientes activos, inactivos y pendientes de plan, y registra en el sistema la fecha en que entrega cada plan desde la ficha del cliente, que también se abre con el botón del correo de compra (RF-23, RF-25). Ahí también corrige los datos de contacto del cliente.
 
-En el caso de las transferencias, verifica manualmente que recibió el dinero y confirma el pago con el enlace privado que recibe por correo y su PIN personal.
+En el caso de las transferencias, verifica manualmente que recibió el dinero y confirma el pago en su panel con su PIN personal.
 
 ---
 
@@ -267,7 +271,7 @@ Cuando el cliente seleccione transferencia bancaria, el sistema deberá:
 2. Crear un contrato en estado `pending_payment`.
 3. Generar una referencia única de contratación.
 4. Registrar el programa y el importe.
-5. Enviar una notificación al correo del entrenador con el enlace privado de confirmación.
+5. Enviar una notificación al correo del entrenador con un enlace a las transferencias de su panel.
 6. Mostrar una pantalla de transferencia pendiente.
 7. Permitir que el cliente contacte al entrenador por WhatsApp.
 
@@ -285,52 +289,44 @@ El mensaje deberá generarse con información del contexto, por ejemplo:
 Se usará el número oficial de WhatsApp del entrenador, pendiente de configurar.
 
 ### RF-11. Confirmación manual de transferencias
-El entrenador recibirá por correo un enlace privado para revisar y confirmar una transferencia.
+El entrenador revisa y confirma las transferencias en la sección **Transferencias** de su panel (RF-24, DECISIONS A49), con tres listas:
+- **Por confirmar:** las pendientes, la más antigua primero, con cliente, correo, programa, importe, referencia, días esperando y un botón de WhatsApp.
+- **Vencidas:** las de los últimos 90 días que vencieron sin pago (RF-21). Si el dinero llegó tarde, se pueden confirmar.
+- **Confirmadas:** los pagos por transferencia de los últimos 90 días. Solo lectura.
 
-El enlace deberá abrir una pantalla de confirmación que muestre:
-- Nombre del cliente.
-- Correo electrónico.
-- Programa contratado.
-- Importe.
-- Método de pago.
-- Referencia del contrato.
-- Estado actual del pago.
-
-La pantalla deberá preguntar:
-
-> ¿Confirmas que recibiste el pago?
-
-e incluirá un campo para que el entrenador escriba su **PIN de aprobación**.
-
-Se mostrarán dos opciones:
+"Confirmar pago" pregunta si recibió ese importe de ese cliente y pide el **PIN de aprobación**, aunque haya sesión:
 - **Sí, confirmar pago:** envía la confirmación junto con el PIN.
-- **No, regresar:** cierra o regresa sin enviar nada al sistema.
+- **Cancelar:** no envía nada al sistema.
 
-Abrir el enlace no confirma el pago. La confirmación solo se ejecuta cuando el entrenador escribe un PIN válido y selecciona explícitamente "Sí, confirmar pago".
+Abrir la página no confirma nada. La confirmación solo se ejecuta cuando el entrenador escribe un PIN válido y selecciona explícitamente "Sí, confirmar pago".
+
+Tras 5 PIN incorrectos seguidos, las confirmaciones se bloquean 15 minutos; el resto del panel sigue funcionando.
 
 El contrato sigue en `pending_payment` mientras el entrenador no lo apruebe. No existe una acción de rechazo.
 
 ### RF-12. Activación después de la confirmación
 Cuando el entrenador confirme una transferencia, el sistema deberá:
-- Validar que el enlace sea válido, esté vigente y no se haya usado.
+- Validar la sesión del panel (o el enlace, si es de un correo anterior a DECISIONS A49).
 - Validar el PIN del entrenador.
+- Verificar que el programa y el importe sigan siendo los que veía el entrenador. Si el cliente los cambió, no se confirma y se vuelve a mostrar la lista.
 - Verificar que el contrato siga pendiente de pago (`pending_payment`, o `expired` si venció sin pagarse: el pago se respeta, RF-21).
 - Registrar el pago como exitoso.
 - Registrar quién confirmó el pago y cuándo.
-- Invalidar el enlace usado.
+- Invalidar los enlaces de confirmación que tuviera el contrato.
 - Cambiar el contrato a `active` y activar el periodo de servicio: un mes desde la fecha de confirmación (RF-22).
 - Enviar al cliente un correo de confirmación y bienvenida.
 - Enviar al entrenador el correo de compra con el botón para registrar la entrega del plan (RF-23).
 
 ### RF-13. Notificaciones al entrenador
 El sistema deberá enviar un correo al entrenador cuando ocurra alguno de estos eventos:
-- Nueva contratación por transferencia (incluye el enlace privado de confirmación).
+- Nueva contratación por transferencia, o cambio de la que estaba pendiente (con un enlace a las transferencias del panel).
 - Cada pago confirmado (pago único, transferencia, primer pago y renovaciones de la suscripción): correo de compra con los datos del cliente y el botón para registrar la entrega del plan (RF-23).
 - Pago fallido.
 - Cancelación de suscripción: cuando el cliente la pide y cuando termina (DECISIONS A33).
 - Cambio de programa de una suscripción y cancelación deshecha (DECISIONS A33).
 - Confirmación manual de una transferencia.
 - Pruebas iniciales enviadas o corregidas por un cliente (RF-27).
+- Resumen diario de pendientes (RF-28).
 
 La dirección de correo definitiva ya está disponible y deberá agregarse a la configuración del sistema.
 
@@ -338,7 +334,8 @@ La dirección de correo definitiva ya está disponible y deberá agregarse a la 
 El sistema deberá enviar:
 - El código de verificación de correo.
 - La confirmación de compra.
-- El correo de bienvenida, con el aviso de que Ferro entregará el plan en 3 a 5 días hábiles y, si está configurado, el botón para unirse al grupo de WhatsApp de la comunidad HM (DECISIONS A42).
+- El correo de bienvenida, con el aviso de que Ferro entregará el plan en 3 a 5 días hábiles (desde el pago o, si se piden pruebas, desde que las envía; RN-07) y, si está configurado, el botón para unirse al grupo de WhatsApp de la comunidad HM (DECISIONS A42). Si se le piden pruebas iniciales, también los siguientes pasos, la guía en PDF de su programa y el botón "Registrar mis pruebas" (RF-27).
+- Las pruebas iniciales de su programa nuevo, si cambió de programa al renovar su suscripción, y un solo recordatorio si no las ha enviado (RF-27).
 - Su plan de entrenamiento en PDF, cuando el entrenador lo envía desde el panel (RF-26).
 - La confirmación de pago.
 - La confirmación de cancelación de la suscripción, al pedirla (con la fecha en que termina el servicio), y el aviso cuando la suscripción termina (DECISIONS A33).
@@ -353,9 +350,12 @@ Antes de crear cualquier contratación, el sistema deberá verificar el correo e
 - Si el correo no existe, se creará el cliente después de verificarlo.
 - No se usará un sistema tradicional de usuario y contraseña.
 - No se mostrará información privada sin una verificación previa.
+- Si un cliente necesita cambiar de correo, lo cambia el entrenador desde su panel, después de comprobar con un código que el correo nuevo es del cliente (RF-25, DECISIONS A50). Su historial se conserva.
 
 ### RF-16. Registro de clientes y contratos
 El sistema deberá guardar los datos básicos de los clientes, sus programas, contratos, métodos de pago y el estado de sus suscripciones.
+
+El entrenador puede corregir el nombre, el WhatsApp y el correo de un cliente (RF-25). Los pagos, importes, contratos y fechas no se editan.
 
 ### RF-17. Renovaciones
 El sistema deberá registrar cada renovación exitosa como un nuevo pago asociado a la suscripción correspondiente.
@@ -373,16 +373,13 @@ El cliente podrá cancelar su suscripción en el Stripe Customer Portal, al que 
 La cancelación se aplica al final del periodo: impide las renovaciones futuras sin quitar el servicio ya pagado. En el mismo portal, el cliente puede cambiar de programa (el cambio aplica en la siguiente renovación) y actualizar su tarjeta.
 
 ### RF-20. Enlaces privados de confirmación
-Los enlaces para confirmar transferencias deberán:
-- Ser únicos.
-- Usar tokens seguros.
-- Guardar únicamente el hash del token.
-- Expirar a los 7 días (valor configurable).
-- Ser de un solo uso.
-- Invalidarse después de la confirmación.
-- Invalidarse después de 5 intentos con un PIN incorrecto.
+Las transferencias se confirman en el panel (RF-11) y los correos ya no llevan un enlace de confirmación (DECISIONS A49). Los enlaces de correos anteriores siguen funcionando hasta que vencen:
+- Son únicos, con tokens seguros, y solo se guarda el hash del token.
+- Expiran a los 7 días y son de un solo uso.
+- Abrirlos es solo lectura; confirmar pide el PIN y una acción explícita.
+- Se invalidan después de la confirmación (también desde el panel), si el cliente cambia la contratación y después de 5 intentos con un PIN incorrecto.
 
-Si un enlace expira o se invalida, el contrato no se elimina ni se cancela: sigue en `pending_payment` y se puede generar un enlace nuevo.
+Si un enlace ya no sirve, su página lleva al panel. No se generan enlaces nuevos.
 
 El botón de entrega del plan (RF-23) no usa un enlace seguro: abre la ficha del cliente en el panel, que exige la sesión del entrenador (DECISIONS A46).
 
@@ -401,15 +398,15 @@ No se paga por adelantado (RF-21). Solo si se confirma un pago tardío mientras 
 La fecha de entrega del plan no cambia el periodo ni los cobros.
 
 ### RF-23. Registro de la entrega del plan
-El entrenador entrega el primer plan de 3 a 5 días hábiles después del pago. Cada plan cubre un **bloque** de 1 a 12 semanas, que no tiene que coincidir con el mes pagado. El sistema guardará la fecha de entrega y la duración **solo como dato de referencia** (DECISIONS A19, A44): no cambian el periodo ni los cobros.
+El entrenador entrega el primer plan de 3 a 5 días hábiles después del pago o, si se pidieron pruebas iniciales (RF-27), después de que el cliente las envía (DECISIONS A48). Cada plan cubre un **bloque** de 1 a 12 semanas, que no tiene que coincidir con el mes pagado. El sistema guardará la fecha de entrega y la duración **solo como dato de referencia** (DECISIONS A19, A44): no cambian el periodo ni los cobros.
 
 - Al registrar una entrega, el entrenador indica la fecha (hoy por defecto) y la duración: 3, 4, 5, 6 semanas u otra. Antes de guardar, el sistema le muestra qué días cubre el plan y cuándo aparecerá el cliente en "Pendientes de plan".
 - El bloque empieza el día de la entrega. Si el plan se entrega antes de que termine el bloque anterior, empieza al día siguiente de que ese termine.
+- Con un plan en curso que todavía no está por terminar, la ficha ofrece "Adelantar siguiente plan" en lugar del botón "Registrar entrega".
 - La fecha no puede ser futura, anterior al día del pago ni anterior a la entrega del bloque previo.
 - **Desde el panel** (RF-25): registra la entrega en la ficha del cliente. Solo en el bloque más reciente puede **corregir** la fecha o la duración, o **quitar** el registro, con una confirmación. Todo queda en la bitácora.
 - **Desde el correo de compra:** después de cada pago confirmado, el entrenador recibe un correo con todos los datos del cliente y de la compra, y un botón **"Registrar entrega del plan"**. El botón abre la ficha de ese cliente en el panel (DECISIONS A46); si no hay una sesión iniciada, primero pide entrar y después abre esa ficha. Abrirlo no registra nada.
-- Los botones de los correos anteriores a ese cambio siguen abriendo la página con enlace de un solo mes hasta que vencen, a los 7 días.
-- Ya no se envía un recordatorio diario por correo (DECISIONS A43): los pendientes se ven en el panel.
+- Ya no se envía un recordatorio diario por cliente (DECISIONS A43): los pendientes se ven en el panel y el resumen diario dice cuántos son (RF-28).
 
 ### RF-24. Inicio de sesión del entrenador
 Solo el entrenador entra al panel (`/panel`), sin contraseña (DECISIONS B20, A43).
@@ -424,11 +421,12 @@ Solo el entrenador entra al panel (`/panel`), sin contraseña (DECISIONS B20, A4
 ### RF-25. Panel de clientes
 En el panel, el entrenador ve a sus clientes sin depender del correo (DECISIONS B20, A43).
 
-- **Filtros:** Pendientes de plan (con un mes pagado vigente y sin ningún plan, o cuyo último plan ya terminó o termina en 3 días hábiles o menos), Activos (mes pagado vigente; incluye a los pendientes), Inactivos (pagaron alguna vez y hoy no tienen un mes vigente) y Todos. Quien nunca pagó no aparece.
+- **Filtros:** Pendientes de plan (con un mes pagado vigente y sin ningún plan, o cuyo último plan ya terminó o termina en 3 días hábiles o menos, valor configurable; no incluye a quien falta de enviar sus pruebas), Esperando pruebas (se le pidieron sus pruebas iniciales y no las ha enviado; se resalta desde 5 días hábiles, DECISIONS A48), Activos (mes pagado vigente; incluye a los de los dos filtros anteriores), Inactivos (pagaron alguna vez y hoy no tienen un mes vigente) y Todos. Quien nunca pagó no aparece.
 - Búsqueda por nombre o correo mientras se escribe, sin botón de buscar (palabras a medias, sin importar acentos). Cada cliente muestra programa, modalidad, fin del mes pagado, cómo va su plan (días hábiles esperándolo o cuándo termina) y un botón de WhatsApp.
 - **Ficha del cliente:** contacto, planes entregados (fecha, duración y días que cubre cada uno), estado de la suscripción, meses pagados (numerados seguidos aunque cada pago único o transferencia sea otra contratación; la cuenta vuelve a 1 si el cliente cambia de programa o regresa después de un mes o más sin mes pagado), pagos y contratos esperando pago.
 - Desde la ficha registra las entregas del plan, y corrige o quita la más reciente (RF-23). También envía el plan en PDF (RF-26).
 - La ficha muestra los resultados de las pruebas iniciales, con el historial de las anteriores, también al registrar una entrega (RF-27).
+- **Editar datos de contacto** (DECISIONS A50): el nombre y el WhatsApp, con las mismas validaciones del formulario, y el correo. El correo pide el PIN y un código de un solo uso enviado al correo nuevo, que el cliente le da al entrenador. Los tres cambian también en Stripe, si el cliente está ahí; si Stripe falla, no cambia nada. No se puede usar el correo de otro cliente. Queda registrado qué dato cambió, sin los valores.
 - Funciona en celular y en escritorio.
 
 ### RF-26. Envío del plan en PDF
@@ -444,7 +442,12 @@ Al registrar una entrega en la ficha, el entrenador puede enviarle el plan al cl
 - Los envíos, los fallos y los PIN incorrectos quedan en la bitácora.
 
 ### RF-27. Pruebas iniciales
-El cliente registra los resultados de sus pruebas en la página, con un enlace personal y sin cuenta (DECISIONS B21, A47).
+El cliente registra los resultados de sus pruebas en la página, con un enlace personal y sin cuenta (DECISIONS B21, A47, A48).
+
+**Cuándo se piden.** Con el pago, a un cliente nuevo, a quien cambia de programa (las del programa nuevo) y a quien regresa después de un mes o más sin mes pagado. Quien paga mes con mes no las repite. El cliente recibe el enlace por correo y, si a los 2 días naturales del pago no las ha enviado, un solo recordatorio.
+
+**Mientras se esperan,** el cliente está en "Esperando pruebas" y no en "Pendientes de plan". Sale al enviarlas, al recibir su plan, si el entrenador cancela el enlace o al terminar su mes pagado. En un cambio de programa, el plan nuevo toca cuando llegan las pruebas y el plan vigente está por terminar.
+
 
 | Programa | Pruebas |
 |---|---|
@@ -458,8 +461,15 @@ El cliente registra los resultados de sus pruebas en la página, con un enlace p
 - Puede agregar un comentario opcional (hasta 500 caracteres). El formulario le pide no incluir información médica.
 - Después de enviarlos ve sus resultados y puede corregirlos hasta que recibe su plan.
 - El entrenador recibe un correo con la tabla de resultados, el comentario, un botón a la ficha y otro al WhatsApp del cliente. Si el cliente corrige, el correo dice qué cambió.
-- El entrenador crea el enlace desde la ficha de un cliente con un mes pagado vigente. El enlace vence a los 30 días y se puede crear otro, que abre las mismas pruebas. También puede cancelarlo: deja de funcionar, sin borrar lo que el cliente guardó o envió.
+- El entrenador también puede mandarle el enlace por correo, o crearlo para copiarlo, desde la ficha de un cliente con un mes pagado vigente. El enlace vence a los 30 días y se puede crear otro, que abre las mismas pruebas. También puede cancelarlo: deja de funcionar, sin borrar lo que el cliente guardó o envió.
+- Los resultados se borran 12 meses después de que termina el último mes pagado del cliente, o antes si lo pide.
 - Un enlace inválido o vencido no muestra ningún dato. La página nunca muestra el correo ni el WhatsApp del cliente, y no se indexa.
+
+### RF-28. Resumen diario
+El entrenador recibe un correo corto con lo que tiene pendiente (DECISIONS B21, A49):
+- De lunes a viernes a las 8:05 (Ciudad de México), sin días festivos, y solo si hay algo pendiente. Como máximo uno por día.
+- Dice cuántos clientes necesitan plan, cuántos no han enviado sus pruebas iniciales y cuántas transferencias hay por confirmar: las mismas cuentas que muestra el panel.
+- Lleva un solo enlace, al panel. No incluye datos de clientes ni enlaces que hagan algo por sí solos.
 
 ---
 
@@ -471,13 +481,13 @@ El cliente registra los resultados de sus pruebas en la página, con un enlace p
 
 **RN-03. Renovación automática.** Las suscripciones se renovarán automáticamente cada mes hasta que el cliente las cancele.
 
-**RN-04. Transferencias.** Una transferencia solo se considerará pagada después de que Ferro confirme que la recibió, usando el enlace privado y su PIN.
+**RN-04. Transferencias.** Una transferencia solo se considerará pagada después de que Ferro confirme que la recibió, en su panel y con su PIN.
 
 **RN-05. Activación del servicio.** El servicio solo podrá activarse después de confirmar un pago exitoso, ya sea por Stripe o por la confirmación manual de una transferencia.
 
 **RN-06. Comunicación deportiva.** Ferro recopilará la información deportiva del cliente por WhatsApp después de la contratación, salvo los resultados de las pruebas iniciales, que el cliente registra en la página (RF-27).
 
-**RN-07. Entrega del entrenamiento.** Ferro preparará y enviará los planes de entrenamiento directamente por WhatsApp, o en PDF por correo desde su panel (RF-26), de 3 a 5 días hábiles después del pago, y registrará en el sistema la fecha de entrega y la duración de cada plan como dato de referencia (RF-23).
+**RN-07. Entrega del entrenamiento.** Ferro preparará y enviará los planes de entrenamiento directamente por WhatsApp, o en PDF por correo desde su panel (RF-26), de 3 a 5 días hábiles después del pago o, si se pidieron pruebas iniciales (RF-27), después de que el cliente las envía, y registrará en el sistema la fecha de entrega y la duración de cada plan como dato de referencia (RF-23).
 
 **RN-08. Cambios de programa.** Los cambios de programa respetan el periodo ya pagado: con pago único o transferencia, al terminar su mes el cliente paga el siguiente con el nuevo programa; con suscripción, el cambio se hace en el portal y aplica en la siguiente renovación (RF-21).
 
@@ -576,15 +586,15 @@ El sistema deberá pedir solo la información necesaria para completar la contra
 4. Selecciona transferencia bancaria.
 5. El sistema crea o asocia al cliente y crea el contrato en `pending_payment`.
 6. Se genera una referencia única.
-7. Se envía al entrenador un correo con el enlace privado de confirmación.
+7. Se envía al entrenador un correo con un enlace a las transferencias de su panel.
 8. El cliente ve la pantalla de transferencia pendiente.
 9. El cliente contacta a Ferro por WhatsApp.
 10. Ferro le da los datos bancarios.
 11. El cliente hace la transferencia y puede enviar su comprobante por WhatsApp.
 12. Ferro verifica el movimiento en su banco.
-13. Ferro abre el enlace privado.
-14. El sistema muestra la pantalla de confirmación.
-15. Ferro escribe su PIN y selecciona "Sí, confirmar pago". Si selecciona "No, regresar", no pasa nada y el contrato sigue pendiente.
+13. Ferro abre Transferencias en su panel (si no hay sesión, primero entra).
+14. Elige la transferencia y "Confirmar pago"; el sistema le pregunta si recibió ese importe de ese cliente.
+15. Ferro escribe su PIN y selecciona "Sí, confirmar pago". Si cancela, no pasa nada y el contrato sigue pendiente.
 16. El sistema registra el pago, activa el servicio (un mes desde la confirmación) y envía los correos correspondientes, incluido el correo de compra a Ferro con el botón de entrega del plan.
 
 ### 9.4 Flujo de cancelación
@@ -612,7 +622,8 @@ El sistema deberá guardar información de:
 - Verificaciones de correo electrónico.
 - Eventos de webhook.
 - Envíos del plan por correo: nombre del archivo, fecha y resultado. El PDF y el mensaje no se guardan (RF-26).
-- Pruebas iniciales: resultados, comentario y fechas de envío y corrección (RF-27).
+- Pruebas iniciales: resultados, comentario y fechas de envío, corrección, recordatorio y cancelación, hasta 12 meses después del último mes pagado (RF-27).
+- Resúmenes diarios enviados: fecha y cuántos pendientes había, sin datos de clientes (RF-28).
 - Registros de auditoría de operaciones sensibles.
 
 La estructura técnica y las relaciones se especifican en el SDD.
@@ -648,7 +659,7 @@ La primera versión se considerará funcional cuando:
 7. Las suscripciones se renueven automáticamente.
 8. Los webhooks registren correctamente los pagos.
 9. Las transferencias se puedan registrar como pendientes.
-10. Ferro pueda confirmar transferencias con el enlace privado, su PIN y una acción explícita.
+10. Ferro pueda confirmar transferencias en su panel, con su PIN y una acción explícita.
 11. Los clientes reciban los correos de confirmación y bienvenida.
 12. Ferro pueda registrar la fecha de entrega y la duración de cada plan y vea en su panel los planes pendientes, y pueda enviar el plan en PDF por correo con su PIN.
 13. Solo Ferro pueda entrar a su panel, con un código de un solo uso a su correo y su PIN, y sin sesión no se muestre ningún dato de clientes.
@@ -657,6 +668,8 @@ La primera versión se considerará funcional cuando:
 16. La interfaz funcione en celulares y computadoras.
 17. No haga falta crear una cuenta tradicional para contratar.
 18. El cliente pueda registrar y corregir sus pruebas iniciales hasta recibir su plan, y Ferro las reciba por correo y las vea en su panel.
+19. Ferro reciba un solo resumen por día hábil, y solo si tiene pendientes.
+20. Ferro pueda corregir los datos de contacto de un cliente, y el correo solo cambie con su PIN y un código enviado al correo nuevo.
 
 ---
 
@@ -690,13 +703,13 @@ La primera versión se considerará funcional cuando:
 | 8 | Mecanismo de cancelación | **Definido:** Stripe Customer Portal con OTP, al final del periodo (RF-19). |
 | 9 | Nuevas contrataciones con un periodo vigente | **Definido** en RF-21. |
 | 10 | Número de WhatsApp oficial de Ferro | **Definido.** Se carga en las variables de entorno. |
-| 11 | Expiración y regeneración de enlaces privados | **Definido:** 7 días (configurable), un solo uso, se invalidan tras 5 PIN incorrectos y se pueden regenerar si el contrato sigue pendiente. |
+| 11 | Expiración de enlaces privados | **Definido:** las transferencias se confirman en el panel y ya no se crean enlaces (DECISIONS A49). Los enviados antes vencen a los 7 días, son de un solo uso y se invalidan tras 5 PIN incorrectos. |
 | 12 | Política de privacidad y condiciones de contratación | Hay un borrador publicado. Faltan los datos del responsable y la revisión legal. |
 
 ### 13.3 Otras decisiones y consideraciones
 - **Renovación automática:** confirmada. Las suscripciones se renuevan cada mes hasta que se cancelan.
 - **Verificación de correo:** obligatoria antes de cualquier contratación, sea el correo nuevo o ya registrado.
-- **Confirmación de transferencias:** con el enlace privado enviado al correo de Ferro más su PIN personal. No existe la acción de rechazo; el contrato sigue pendiente hasta que se apruebe.
+- **Confirmación de transferencias:** en el panel de Ferro, con su sesión y su PIN personal. No existe la acción de rechazo; el contrato sigue pendiente hasta que se apruebe.
 - **Precio final:** los precios publicados son el total que paga el cliente (DECISIONS A18).
 - **Reembolsos:** el MVP no tendrá un flujo automatizado. Los reembolsos que Ferro autorice se gestionarán manualmente y se registrarán internamente.
 - **Cuentas de servicios externos:** crear las cuentas necesarias no bloquea el proyecto.

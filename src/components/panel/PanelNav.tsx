@@ -5,11 +5,15 @@ import { usePathname } from "next/navigation";
 
 import { Logo } from "@/components/shared/Logo";
 import { PANEL_NAV } from "@/content/panel";
+import { PANEL_CUSTOMERS_PATH, PANEL_TRANSFERS_PATH } from "@/utils/panel-links";
 
 import { LogoutButton } from "./LogoutButton";
 
-/** Secciones del panel. Transferencias y Pruebas iniciales llegan en las Fases 12 a 14. */
-const LINKS = [{ href: "/panel/clientes", label: PANEL_NAV.customers, icon: UsersIcon }] as const;
+/** Secciones del panel. */
+const LINKS = [
+  { href: PANEL_CUSTOMERS_PATH, label: PANEL_NAV.customers, icon: UsersIcon },
+  { href: PANEL_TRANSFERS_PATH, label: PANEL_NAV.transfers, icon: TransferIcon },
+] as const;
 
 /**
  * Navegación del panel con la sección actual resaltada. `usePathname()` solo existe al recibir la
@@ -81,7 +85,7 @@ export function PanelNav({ activePath }: { activePath: string | null }) {
         aria-label={`${PANEL_NAV.label} (móvil)`}
         className="fixed inset-x-0 bottom-0 z-30 border-t border-bone/15 bg-ink-soft pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <ul className="grid grid-cols-2">
+        <ul className="grid grid-cols-3">
           {LINKS.map(({ href, label, icon: Icon }) => (
             <li key={href}>
               <Link
@@ -121,6 +125,23 @@ function UsersIcon() {
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
       <circle cx="9" cy="7" r="4" />
       <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+    </svg>
+  );
+}
+
+function TransferIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="size-6"
+    >
+      <path d="M17 3l4 4-4 4M21 7H7M7 21l-4-4 4-4M3 17h14" />
     </svg>
   );
 }

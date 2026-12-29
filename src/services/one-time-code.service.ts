@@ -6,8 +6,8 @@ import { normalizeEmail } from "@/lib/validations";
 
 /**
  * Códigos de un solo uso enviados a un correo (SDD §9.4, DECISIONS A4, A43). Pieza genérica: la
- * usan la verificación de correo de los clientes (`verification.service`) y el inicio de sesión
- * del panel (`panel-auth.service`). Cada código pertenece a un **propósito** y solo vale para él.
+ * usan la verificación de correo de los clientes (`verification.service`), el inicio de sesión del
+ * panel (`panel-auth.service`) y el cambio de correo de un cliente (`panel-customer-edit.service`). Cada código pertenece a un **propósito** y solo vale para él.
  *
  * - Código de 6 dígitos aleatorio criptográficamente seguro; solo se guarda su HMAC (ligado al
  *   correo); vence en 10 minutos; 5 intentos; un solo uso.
@@ -90,6 +90,8 @@ export async function verifyOneTimeCode(
     email: string;
     purpose: OneTimeCodePurpose;
     code: string;
+    /** Si viene, el código tiene que haberse pedido para ese cliente. */
+    customerId?: string;
     secondFactor?: () => Promise<boolean>;
   },
   db: Db = getPrisma(),
@@ -103,6 +105,7 @@ export async function verifyOneTimeCode(
   if (!otp || otp.verifiedAt || otp.expiresAt.getTime() <= now.getTime()) {
     return { status: "expired" };
   }
+  if (input.customerId && otp.customerId !== input.customerId) return { status: "expired" };
   if (otp.attempts >= ONE_TIME_CODE_MAX_ATTEMPTS) return { status: "too_many_attempts" };
 
   const counted = await db.oTPVerification.updateMany({

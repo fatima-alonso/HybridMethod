@@ -7,6 +7,8 @@ import {
   completeExpiredContracts,
   expireStalePendingContracts,
 } from "./contract.service";
+import { sendDailySummary } from "./daily-summary.service";
+import { purgeOldTestResults, sendTestsReminders } from "./initial-tests-jobs.service";
 import { purgeOldSessions } from "./session.service";
 import { purgeOldVerificationCodes } from "./verification.service";
 
@@ -15,7 +17,8 @@ import { purgeOldVerificationCodes } from "./verification.service";
  * Todas son idempotentes: ejecutarlas dos veces el mismo día no duplica nada.
  *
  * Desde la Fase 9 (DECISIONS A43) ya no envía el recordatorio por cliente de "pendiente de plan":
- * los pendientes se ven en el panel (`/panel/clientes?filtro=pendientes`).
+ * los pendientes se ven en el panel. Desde la Fase 14 (A49), de lunes a viernes sin festivos, le
+ * manda a Ferro un resumen corto si hay algo pendiente.
  */
 
 export type DailyJobsResult = {
@@ -27,6 +30,12 @@ export type DailyJobsResult = {
   otpCodesPurged: number;
   /** Sesiones del panel vencidas o cerradas hace más de 30 días que se borraron (A43). */
   sessionsPurged: number;
+  /** Pruebas iniciales borradas a los 12 meses del último mes pagado (A48). */
+  testsPurged: number;
+  /** Recordatorios de pruebas iniciales que salieron (A48). */
+  testsReminded: number;
+  /** `true` si salió el resumen del día para Ferro (Fase 14, A49). */
+  summarySent: boolean;
 };
 
 export async function runDailyJobs(
@@ -40,6 +49,10 @@ export async function runDailyJobs(
   const rateLimitBucketsPurged = await purgeRateLimitBuckets(undefined, db, now);
   const otpCodesPurged = await purgeOldVerificationCodes(db, now);
   const sessionsPurged = await purgeOldSessions(db, now);
+  const testsPurged = await purgeOldTestResults(db, now);
+  // Al final: es lo único que depende de un servicio externo. El resumen ya cuenta los cambios de hoy.
+  const testsReminded = await sendTestsReminders(db, now);
+  const summarySent = await sendDailySummary(db, now);
   return {
     expiredPending,
     scheduledActivated,
@@ -47,6 +60,9 @@ export async function runDailyJobs(
     rateLimitBucketsPurged,
     otpCodesPurged,
     sessionsPurged,
+    testsPurged,
+    testsReminded,
+    summarySent,
   };
 }
 

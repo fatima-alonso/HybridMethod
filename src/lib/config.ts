@@ -79,20 +79,21 @@ const fields = {
   PANEL_LOGIN_EMAIL: z.email().transform((email) => email.trim().toLowerCase()),
 };
 
-const transferLinkTtlDays = z.preprocess(
-  emptyToUndefined,
-  z.coerce.number().int().min(1).max(30).default(7),
-);
-
 /** Días sin actividad tras los que vence un contrato pendiente (DECISIONS A20). */
 const pendingContractTtlDays = z.preprocess(
   emptyToUndefined,
   z.coerce.number().int().min(1).max(60).default(7),
 );
 
+/** Días hábiles antes del fin de un plan en que el cliente vuelve a "Pendientes de plan" (A44, A49). */
+const planNoticeBusinessDays = z.preprocess(
+  emptyToUndefined,
+  z.coerce.number().int().min(1).max(10).default(3),
+);
+
 const defaults = {
-  TRANSFER_LINK_TTL_DAYS: transferLinkTtlDays,
   PENDING_CONTRACT_TTL_DAYS: pendingContractTtlDays,
+  PLAN_NOTICE_BUSINESS_DAYS: planNoticeBusinessDays,
 };
 
 const productionSchema = z.object({

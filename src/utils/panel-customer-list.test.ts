@@ -7,6 +7,7 @@ import {
   normalizeCustomerQuery,
   parseCustomerFilter,
   selectCustomers,
+  testsOverdue,
   type CustomerListItem,
 } from "./panel-customer-list";
 
@@ -16,6 +17,7 @@ function item(overrides: Partial<CustomerListItem> & { fullName: string }): Cust
     active: true,
     pendingPlan: false,
     planUrgency: 0,
+    testsWaitingDays: null,
     coverageEndTime: 0,
     ...overrides,
   };
@@ -34,7 +36,7 @@ const jose = item({
   planUrgency: 5,
   coverageEndTime: 20,
 });
-const luis = item({ fullName: "Luis Torres", coverageEndTime: 10 });
+const luis = item({ fullName: "Luis Torres", coverageEndTime: 10, testsWaitingDays: 0 });
 const marta = item({ fullName: "Marta Ruiz", active: false, coverageEndTime: 5 });
 const beto = item({ fullName: "Beto Alanís", active: false, coverageEndTime: 8 });
 const all = [ana, jose, luis, marta, beto];
@@ -67,9 +69,16 @@ describe("búsqueda de clientes del panel", () => {
 
 describe("filtros y orden", () => {
   it("cuenta cada filtro, también con búsqueda", () => {
-    expect(countCustomers(all)).toEqual({ pendientes: 2, activos: 3, inactivos: 2, todos: 5 });
+    expect(countCustomers(all)).toEqual({
+      pendientes: 2,
+      pruebas: 1,
+      activos: 3,
+      inactivos: 2,
+      todos: 5,
+    });
     expect(countCustomers(all, "ma")).toEqual({
       pendientes: 1,
+      pruebas: 0,
       activos: 1,
       inactivos: 1,
       todos: 2,
@@ -96,6 +105,16 @@ describe("filtros y orden", () => {
       "Luis Torres",
       "Marta Ruiz",
     ]);
+  });
+
+  it("esperando pruebas: primero quien lleva más días; se resalta desde 5 días hábiles", () => {
+    const waiting = [0, 6, 4].map((days) =>
+      item({ fullName: `Espera ${days}`, testsWaitingDays: days }),
+    );
+    expect(selectCustomers([ana, ...waiting], "pruebas").map((c) => c.testsWaitingDays)).toEqual([
+      6, 4, 0,
+    ]);
+    expect([4, 5].map(testsOverdue)).toEqual([false, true]);
   });
 
   it("no cambia el arreglo original", () => {

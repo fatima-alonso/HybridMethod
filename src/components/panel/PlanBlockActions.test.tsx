@@ -46,6 +46,7 @@ describe("RegisterDelivery", () => {
         planNotSent={false}
         highlighted
         range={range}
+        noticeDays={3}
         previousEndsOn="2026-12-16"
       />,
     );
@@ -111,6 +112,25 @@ describe("RegisterDelivery", () => {
   });
 });
 
+it("con un plan en curso ofrece adelantar el siguiente, con el mismo formulario", () => {
+  render(
+    <RegisterDelivery
+      customerId="c1"
+      customerEmail="ana@example.com"
+      latestBlockId="b1"
+      planNotSent={false}
+      highlighted={false}
+      early
+      range={range}
+      noticeDays={3}
+      previousEndsOn="2026-12-16"
+    />,
+  );
+  expect(screen.queryByRole("button", { name: "Registrar entrega" })).toBeNull();
+  click("Adelantar siguiente plan");
+  expect(screen.getByLabelText("Fecha de entrega")).toBeTruthy();
+});
+
 describe("RegisterDelivery con el plan por correo (Fase 11)", () => {
   const form = (planNotSent = false) => (
     <RegisterDelivery
@@ -120,6 +140,7 @@ describe("RegisterDelivery con el plan por correo (Fase 11)", () => {
       planNotSent={planNotSent}
       highlighted
       range={range}
+      noticeDays={3}
       previousEndsOn={null}
     />
   );
@@ -205,6 +226,7 @@ describe("enviar el plan de la última entrega (Fase 11)", () => {
         weeks={4}
         customerEmail="ana@example.com"
         range={range}
+        noticeDays={3}
         previousEndsOn={null}
         {...props}
       />,
@@ -261,6 +283,7 @@ describe("LatestBlockActions", () => {
         planSent={false}
         planNotSent={false}
         range={range}
+        noticeDays={3}
         previousEndsOn={null}
       />,
     );
