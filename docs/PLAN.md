@@ -562,10 +562,15 @@ la lista de quienes esperan enviar sus pruebas (Fase 13).
   lista como cualquiera y Ferro lo admite. La ventana de admitir es una sola, con la casilla "Es mi amigo" sin marcar: marcada,
   aparta un lugar de amigos. La casilla no aplica el descuento. Lo que cuenta al final es el cupón del pago: sin él, ocupa
   lugar de cliente.
+- **Invitar amigo:** Ferro registra en el panel el correo de su amigo y se aparta un lugar de amigos. Cuando el amigo se
+  inscribe y **verifica ese correo**, pasa directo al pago aunque no haya lugares para clientes; el cupón se sigue escribiendo
+  en Stripe. Antes de verificar el correo, la página no dice si está invitado. Con otro correo, entra a la lista y Ferro lo
+  admite. Si los lugares de amigos están llenos, la ventana lo advierte. Ferro ve a los invitados que aún no se inscriben y
+  puede quitar la invitación, lo que libera el lugar.
 - El cupo se revisa **en el servidor**, con un candado para que dos personas no tomen el último lugar a la vez.
 - **Aviso de privacidad:** agregar los datos que se guardan de quien está en la lista.
 - **Pruebas:** último lugar con dos solicitudes a la vez, renovaciones con el cupo lleno, turno vencido, admitir fuera de turno y
-  sobre el cupo, límites del día 7 y 8, cambiar el cupo (PIN, subir y bajar), amigo con y sin cupón, transferencias pendientes, salir de la lista y permisos del panel.
+  sobre el cupo, límites del día 7 y 8, cambiar el cupo (PIN, subir y bajar), amigo con y sin cupón, amigo invitado (correo verificado, otro correo, invitación quitada), transferencias pendientes, salir de la lista y permisos del panel.
 
 ## Para después (sin fase)
 - Actualizar también en Stripe el nombre y el WhatsApp que un cliente cambia al volver a contratar; un fallo de Stripe ahí no
