@@ -1,6 +1,6 @@
 # Plan de desarrollo — THE HYBRID METHOD (MVP)
 
-Basado en SRS v1.20 y SDD v1.30 (ya incluyen las decisiones A1–A12, A14–A37 y A42–A50). Una fase por sesión de Claude Code → un PR por fase.
+Basado en SRS v1.21 y SDD v1.31 (ya incluyen las decisiones A1–A12, A14–A37 y A42–A51). Una fase por sesión de Claude Code → un PR por fase.
 Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respondió B1–B12 (DECISIONS A17–A22).
@@ -515,10 +515,9 @@ integra como decisión en A y en el SRS/SDD.
 - **Pruebas:** sin sesión, PIN y código incorrectos, correo que ya es de otro cliente, fallo de Stripe sin cambios a medias,
   casos en que no se permite eliminar, que no queden datos personales en ninguna tabla y que los pagos se conserven.
 
-## Fase 16 — Recordatorios de renovación ⬜ (RF-13, RF-14, RF-25)
+## Fase 16 — Recordatorios de renovación ✅ (RF-14, RF-25, RF-29)
 Pedido de Ferro, diseño visto con la dueña del proyecto el 2026-12-28 (DECISIONS B26). Maqueta con los textos:
-`docs/mockups/recordatorios-propuesta.png`. Sin construir. Se trabaja en su propia sesión y PR, antes que la Fase 17. Al
-implementarla se integra como decisión en A y en el SRS/SDD.
+`docs/mockups/recordatorios-propuesta.png`.
 
 - **Tres correos automáticos** a quien pagó con **pago único o transferencia**: **3 días antes** de que termine su mes, y
   **3 y 7 días después** si no ha renovado. Salen con el cron diario; Ferro no hace nada.
@@ -534,6 +533,9 @@ implementarla se integra como decisión en A y en el SRS/SDD.
 - **Pruebas:** cada fecha y sus límites, pagar entre un correo y otro, transferencia por confirmar, suscripción, inactivos
   anteriores, cron repetido, fallo de Resend, y baja con enlace válido, inválido y repetido.
 - **En staging:** con un cliente de pago único y otro de transferencia, cambiando la fecha en la BD y llamando al cron a mano.
+- **Hecho (2026-12-29, DECISIONS A51):** todo lo anterior. Un recordatorio puede salir hasta 2 días tarde; después ya no. La
+  migración `20261229120000_renewal_reminders` agrega una tabla y dos columnas, y marca los meses que ya terminaron para que
+  nunca lleven recordatorios. **Falta antes de publicar:** probar en staging con la checklist de `docs/LANZAMIENTO.md` §7.
 
 ## Fase 17 — Cupo y lista de espera de clientes ⬜ (RF-04, RF-06, RF-25)
 Idea de la dueña del proyecto, maqueta aprobada por ella el 2026-12-28 (DECISIONS B27):

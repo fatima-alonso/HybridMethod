@@ -1,7 +1,7 @@
 # Decisiones — THE HYBRID METHOD
 
 Registro de decisiones y temas pendientes. Las decisiones A1–A8 ya están integradas en
-**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; A42 en **SRS v1.12** y **SDD v1.22**; A43 en **SRS v1.13** y **SDD v1.23**; A44 en **SRS v1.14** y **SDD v1.24**; A45 en **SRS v1.15** y **SDD v1.25**; A46 en **SRS v1.16** y **SDD v1.26**; A47 en **SRS v1.17** y **SDD v1.27**; A48 en **SRS v1.18** y **SDD v1.28**; A49 en **SRS v1.19** y **SDD v1.29**; A50 en **SRS v1.20** y **SDD v1.30**; A38, A39 y A40 son de contenido; A41 es de configuración de los servicios; este archivo conserva el porqué de cada una. Cuando se tome una
+**SRS v1.4** y **SDD v1.3**; A9 en **SDD v1.4**; A11 y A12 en **SRS v1.5** y **SDD v1.5**; A14 en **SDD v1.6**; A15 (que reemplaza a A11) en **SRS v1.6** y **SDD v1.6**; A16 en **SDD v1.7**; A17–A22 en **SRS v1.7** y **SDD v1.8**; A23 en **SDD v1.9**; A25 en **SDD v1.10**; A26 en **SDD v1.11**; A27 en **SDD v1.12**; A28 en **SRS v1.8** y **SDD v1.13**; A29 en **SDD v1.14**; A30 en **SDD v1.15**; A31 en **SDD v1.16**; A32 en **SRS v1.9** y **SDD v1.17**; A33 en **SRS v1.10** y **SDD v1.18**; A34 en **SRS v1.11** y **SDD v1.19**; A35 en **SDD v1.19**; A36 en **SDD v1.20**; A37 en **SDD v1.21**; A42 en **SRS v1.12** y **SDD v1.22**; A43 en **SRS v1.13** y **SDD v1.23**; A44 en **SRS v1.14** y **SDD v1.24**; A45 en **SRS v1.15** y **SDD v1.25**; A46 en **SRS v1.16** y **SDD v1.26**; A47 en **SRS v1.17** y **SDD v1.27**; A48 en **SRS v1.18** y **SDD v1.28**; A49 en **SRS v1.19** y **SDD v1.29**; A50 en **SRS v1.20** y **SDD v1.30**; A51 en **SRS v1.21** y **SDD v1.31**; A38, A39 y A40 son de contenido; A41 es de configuración de los servicios; este archivo conserva el porqué de cada una. Cuando se tome una
 decisión nueva, se anota aquí y se actualizan el SRS/SDD en el mismo cambio.
 
 ## A. Decisiones tomadas (2026-11-23)
@@ -1229,6 +1229,36 @@ campo cambió (`customer.updated`, `customer.email_changed`), sin los valores.
 
 La migración `20261225120000_customer_email_change` solo agrega un valor al enum de los códigos.
 
+### A51. Fase 16: recordatorios de renovación (2026-12-29)
+Implementa B26. Integrada en **SRS v1.21** (RF-14, RF-25, RF-29, §2.1, §10, §12) y **SDD v1.31** (§4, §5, §6.2, §7.8, §7.9,
+§7.11, §8.11, §9.3, §10, §12).
+
+**Qué hace.** Quien paga con pago único o transferencia recibe hasta tres correos por mes pagado: 3 días antes de que termine,
+y 3 y 7 días después si no ha renovado. Salen con el cron de las 8:05, todos los días (también fines de semana y festivos).
+Los textos son los de la maqueta. El primero no lleva "Renovar mi mes", porque no se paga por adelantado (A28); los otros dos
+abren el formulario con su programa elegido.
+
+**Lo que el plan no definía y se resolvió así:**
+- **Días:** se cuentan en días naturales de Ciudad de México desde el día en que termina el **último** mes pagado del cliente.
+- **Si un día no corre el cron o Resend rechaza el correo,** puede salir hasta **2 días tarde**. Después ya no sale: así nunca caen
+  dos el mismo día ni llega uno con una fecha que ya no aplica.
+- **Inactivos antes de publicar:** la migración marca los meses que ya terminaron (`ServicePeriod.remindRenewal = false`) y esos
+  nunca llevan recordatorios. Se decide una sola vez, al publicar, sin una fecha que configurar. Si ese cliente regresa, su mes
+  nuevo sí los lleva. A quien sigue activo al publicar sí le llegan.
+- **Suscripción:** no le llegan a quien tiene su último mes pagado con suscripción, ni a quien tiene una que no se ha cerrado. Si
+  empezó una, nunca la pagó y Stripe la cerró, cuenta su último mes suelto.
+- **Transferencia por confirmar:** se detienen mientras está pendiente. Si vence (7 días, A20), vuelve a tocarle el que siga. Un
+  pago con tarjeta que se dejó a medias no los detiene.
+- **Una sola vez:** la fila RenewalReminder (única por mes y tipo) se crea antes de enviar. Solo se borra si Resend rechazó el
+  correo; con otro fallo no se repite, para no arriesgar dos, y la ficha dice que no se pudo confirmar.
+- **La baja** vale para siempre, también para los meses que pague después, y no hay un botón para volver a activarlos. El enlace
+  dura 90 días y usa un token como los demás (solo se guarda el hash). La página no muestra ningún dato del cliente.
+- **Ficha:** muestra los del último mes pagado. Con suscripción no aparece la sección.
+- **Aviso de privacidad:** menciona los recordatorios y cómo dejar de recibirlos, con su propia fecha de actualización. Las
+  condiciones de contratación no cambian.
+
+La migración `20261229120000_renewal_reminders` agrega una tabla y dos columnas, y marca los meses ya terminados.
+
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 
 | # | Decisión | Bloquea | Estado |
@@ -1258,5 +1288,5 @@ La migración `20261225120000_customer_email_change` solo agrega un valor al enu
 | 23 | Pestaña "Activos" del panel: ¿sin los pendientes de plan? | — | **Pendiente, por decidir con Ferro (2026-12-22).** Hoy "Activos" son todos los que tienen un mes pagado vigente, también los que esperan plan (B20 c, A43), así que un cliente puede salir en las dos pestañas. Idea: mostrar ahí solo a los que ya tienen plan, para que cada cliente activo salga en una sola. En contra: ya no habría un conteo directo de clientes activos. Propuesta si se hace: llamarla "Al día" (activos que todavía no necesitan otro plan) y dejar solo en "Pendientes de plan" a quienes les quedan 3 días hábiles o menos. No requiere migración |
 | 24 | ¿Desde cuándo cuentan los 3 a 5 días hábiles de la entrega del plan? | Antes de publicar la Fase 13 | **Resuelta en A48 (2026-12-22):** desde que el cliente envía sus pruebas, si se le pidieron; desde el pago, si no |
 | 25 | Editar y eliminar datos de clientes desde el panel | Fase 15, parte 2 | **Editar, implementado en A50 (2026-12-23). Eliminar sigue sin construir** hasta definir lo que falta. Propuesta original: Editar nombre y WhatsApp con la sesión; el correo, con el PIN y un código al correo nuevo, porque es la identidad del cliente (hoy, con el script de A35). Pagos, contratos y fechas no se editan. Eliminar significa anonimizar (B19), con el PIN, y no se permite con una suscripción activa, un mes vigente o una contratación pendiente. **Falta definir:** qué datos se conservan y por cuánto tiempo (contador o abogado) y qué hacer con lo que quede en la bitácora y en los correos ya enviados |
-| 26 | Recordatorios de renovación (pago único y transferencia) | Fase 16 | **Diseño definido, sin construir (2026-12-28).** Decidido: correos 3 días antes de que termine el mes y 3 y 7 días después si no renueva; automáticos, no con un botón; con un enlace al final para dejar de recibirlos. El resto de las reglas (a quién no le llegan, qué ve Ferro en la ficha) son la propuesta mostrada, sin objeciones, y están en PLAN, Fase 16. Los textos de la maqueta se pueden cambiar. **Cuidado al publicar:** no debe llegarles nada a los que ya estaban inactivos |
+| 26 | Recordatorios de renovación (pago único y transferencia) | — | Resuelto en A51 (Fase 16, 2026-12-29): correos 3 días antes de que termine el mes y 3 y 7 días después si no renueva; automáticos; con un enlace al final para dejar de recibirlos. No le llegan a quien ya estaba inactivo al publicar |
 | 27 | Cupo y lista de espera de clientes | Fase 17 | **Maqueta aprobada, sin construir (2026-12-28).** Decidido: 10 clientes y 5 amigos con el cupón `HYBRIDFRIENDS`; sin lugar no se cobra y se ofrece la lista; aviso por correo al liberarse un lugar; Ferro puede admitir a quien quiera; el cupón solo se escribe en Stripe al pagar; casilla "Es mi amigo" al admitir. **Respuestas de la dueña del proyecto (2026-12-28):** (a) a quien se le terminó el mes y no ha renovado se le guarda su lugar 7 días y se libera el día 8, un día después del último recordatorio de B26; (b) quien recibe el aviso tiene 48 horas para pagar; (c) una transferencia sin confirmar ocupa lugar; (d) Ferro puede admitir a un sexto amigo si quiere; (e) Ferro cambia el 10 y el 5 desde el panel, con el PIN. **Cupón (2026-12-28):** `HYBRIDFRIENDS` es del 100 % "para siempre", sin límite de usos en Stripe. Es un mismo código que solo se da a los amigos de Ferro, uno por amigo; si uno cancela, puede volver a usarlo. En esto reemplaza al código de un solo uso por persona de A34. No conviene ponerle un límite de usos en Stripe: no devuelve el uso de quien se va. El límite de 5 lo lleva el panel. **Riesgo aceptado:** con lugares de clientes libres, un sexto amigo puede entrar sin que Ferro lo admita; se ve como "6 de 5". **Invitar amigo (2026-12-29):** para que un amigo no espere con los lugares de clientes llenos, Ferro registra su correo en el panel; al verificarlo, pasa directo al pago. No hay un botón de "soy amigo" en la página, porque cualquiera podría usarlo. La invitación le manda un correo con los pasos, sin escribir el código del cupón: se lo da Ferro, para que no lo use otra persona si el correo se reenvía. Propuesta: la invitación no vence sola; Ferro la quita. **Suscripción con cobro fallido (confirmado, 2026-12-28):** tras los 3 intentos en 3 días (A32) se cancela, y su lugar se guarda igual que en el pago único: se libera el día 8 desde que terminó su último mes pagado. En Stripe había un tercer reintento a los 7 días, que habría cobrado después de liberar el lugar; la dueña del proyecto lo quitó. **Suscripción cancelada por el cliente (2026-12-28):** su lugar se libera el día en que termina su mes pagado, sin los días de espera (confirmado). Es cuando la cancelación surte efecto (RF-19): hasta entonces sigue activo y puede reactivarla. Si se cancela en Stripe con efecto inmediato, se libera en ese momento |

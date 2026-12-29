@@ -14,6 +14,7 @@ import {
   panelLoginCodeEmail,
   planDeliveryEmail,
   purchaseConfirmationEmail,
+  renewalReminderEmail,
   renewalSuccessfulEmail,
   subscriptionCancellationRevertedEmail,
   subscriptionCancellationScheduledEmail,
@@ -37,6 +38,7 @@ import {
   type PaymentReceivedEmailInput,
   type PlanDeliveryEmailInput,
   type PurchaseConfirmationEmailInput,
+  type RenewalReminderEmailInput,
   type RenewalSuccessfulEmailInput,
   type SubscriptionCancellationRevertedEmailInput,
   type SubscriptionCancellationScheduledEmailInput,
@@ -231,6 +233,13 @@ export function sendExtraPaymentAlertEmail(
   input: ExtraPaymentAlertEmailInput,
 ): Promise<EmailResult> {
   return sendEmail({ to: ferroEmail(), ...extraPaymentAlertEmail(input) });
+}
+
+/** Renewal Reminder (cliente): su mes está por terminar o ya terminó (Fase 16, A51). */
+export function sendRenewalReminderEmail(
+  input: RenewalReminderEmailInput & { to: string },
+): Promise<EmailResult> {
+  return sendEmail({ to: input.to, ...renewalReminderEmail(input) });
 }
 
 /** Renewal Successful (Ferro): renovación cobrada, con su botón de entrega (RF-08, RF-17). */

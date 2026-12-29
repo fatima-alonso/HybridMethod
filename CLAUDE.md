@@ -4,10 +4,10 @@ Landing page + plataforma básica de contratación y pagos para THE HYBRID METHO
 servicio de entrenamiento personalizado de fuerza, running y rendimiento híbrido.
 
 ## Documentos de referencia (fuente de verdad)
-- `docs/SRS.md` — requisitos (RF-xx), reglas de negocio (RN-xx), no funcionales (RNF-xx). SRS v1.20.
-- `docs/SDD.md` — arquitectura, modelo de datos, API, flujos, seguridad. SDD v1.30.
+- `docs/SRS.md` — requisitos (RF-xx), reglas de negocio (RN-xx), no funcionales (RNF-xx). SRS v1.21.
+- `docs/SDD.md` — arquitectura, modelo de datos, API, flujos, seguridad. SDD v1.31.
 - `docs/PLAN.md` — fases de desarrollo y su estado.
-- `docs/DECISIONS.md` — registro de decisiones (A1–A12, A14–A37 y A42–A50 ya están integradas en el SRS/SDD; A13, A38, A39 y A40 son de contenido; A41, de configuración de los servicios) y pendientes.
+- `docs/DECISIONS.md` — registro de decisiones (A1–A12, A14–A37 y A42–A51 ya están integradas en el SRS/SDD; A13, A38, A39 y A40 son de contenido; A41, de configuración de los servicios) y pendientes.
 
 Para el diseño técnico, el SDD es la referencia principal. Cuando se tome una decisión nueva,
 se registra en DECISIONS.md y se actualizan el SRS/SDD en el mismo PR.
@@ -38,6 +38,8 @@ contratos, pagos y suscripciones solo ocurren dentro de `services/`.
 - No se crea ningún contrato sin una verificación OTP del correo en la sesión.
 - El enlace de las pruebas iniciales del cliente es la excepción a "un solo uso": sirve hasta que vence, para guardar
   avance y corregir (DECISIONS A47).
+- Los recordatorios de renovación salen una sola vez cada uno y nunca a quien pidió no recibirlos; abrir el enlace de baja
+  no cambia nada, se confirma con un POST (DECISIONS A51).
 - El correo de un cliente es su identidad: desde el panel solo cambia con el PIN y un código enviado al correo nuevo
   (DECISIONS A50). Pagos, contratos y fechas no se editan.
 - Enviar un plan pide el PIN aunque haya sesión. El PDF no se guarda (DECISIONS A45).

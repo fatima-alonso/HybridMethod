@@ -252,6 +252,15 @@ export class TestsLinkUnavailableError extends ServiceError {
   }
 }
 
+// ─── Recordatorios de renovación (Fase 16, DECISIONS A51) ───────────────────
+
+/** El enlace para dejar de recibirlos no existe o venció (al cliente se le dice lo mismo). */
+export class RenewalLinkUnavailableError extends ServiceError {
+  constructor() {
+    super("El enlace de los recordatorios no se puede usar.", "renewal_link_unavailable");
+  }
+}
+
 /** Los resultados no son válidos o están incompletos; `fields` trae un mensaje por campo. */
 export class InvalidTestResultsError extends ServiceError {
   constructor(public readonly fields: Record<string, string>) {

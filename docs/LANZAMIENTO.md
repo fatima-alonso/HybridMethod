@@ -169,6 +169,31 @@ Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155`
       cambia en la ficha y en el cliente de Stripe. "Administrar mi suscripción" abre con el correo nuevo y ya no con el
       anterior. En celular y en escritorio.
 - [ ] **Publicar la Fase 15**: su migración solo agrega un valor; la versión anterior sigue funcionando mientras se publica.
+- [ ] **Recordatorios de renovación (Fase 16)**: con un cliente de pago único y otro de transferencia, los dos con un correo tuyo y
+      pagados después de publicar la fase en staging. En la consola SQL de Neon **de staging**, mover el fin de su mes para que
+      toque cada correo: 3 días después de hoy para el primero, 3 días antes para el segundo y 7 días antes para el tercero:
+
+      ```sql
+      -- Primer correo. Para el segundo: now() - interval '3 days'. Para el tercero: now() - interval '7 days'.
+      WITH mes AS (
+        UPDATE service_periods p SET "startDate" = f.fin - interval '1 month', "endDate" = f.fin
+        FROM (SELECT (now() AT TIME ZONE 'UTC') + interval '3 days' AS fin) f, contracts c, customers u
+        WHERE c.id = p."contractId" AND u.id = c."customerId" AND u.email = 'cliente@ejemplo.com'
+        RETURNING p."contractId", p."startDate", p."endDate"
+      )
+      UPDATE contracts c SET "serviceStartDate" = mes."startDate", "serviceEndDate" = mes."endDate"
+      FROM mes WHERE c.id = mes."contractId";
+      ```
+
+      Llamar al cron a mano (paso 5) después de cada cambio: llega un solo correo, y al llamarlo otra vez no llega otro. "Renovar
+      mi mes" abre el formulario con su programa; "Escribirle a Ferro", WhatsApp. La ficha dice cuáles se enviaron y cuál sigue.
+      Pedir una transferencia y dejarla sin confirmar: no llega el siguiente. "Dejar de recibir estos recordatorios": abrir el
+      enlace no cambia nada; con el botón, la ficha dice "El cliente pidió no recibirlos" y ya no llega ninguno. Usar un cliente
+      con un solo mes pagado: la consulta mueve todos sus meses.
+- [ ] **Comprobar los inactivos (Fase 16)**: un cliente cuyo mes terminó **antes** de publicar la fase en staging dice en su ficha que
+      no se le envían, y no le llega nada al llamar al cron.
+- [ ] **Publicar la Fase 16**: su migración agrega una tabla y dos columnas; la versión anterior sigue funcionando mientras se
+      publica. El primer envío es a las 8:05 del día siguiente, a los clientes que seguían activos al publicar.
 - [ ] Página 404 (`/no-existe`), privacidad y condiciones se ven bien en el celular.
 - [ ] Vista previa del enlace en WhatsApp (pegar `https://staging.<dominio>` en un chat): sale la imagen y el título.
 

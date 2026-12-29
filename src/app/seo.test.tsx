@@ -39,6 +39,7 @@ describe("SEO del sitio", () => {
       "/transfer/",
       "/plan/",
       "/pruebas/",
+      "/recordatorios/",
       "/pago/",
       "/suscripcion",
       "/panel",

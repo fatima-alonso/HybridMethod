@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.20 |
+| **Versión** | 1.21 |
 | **Estado** | Actualizado para desarrollo |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 | **Tipo de sistema** | Landing page informativa y plataforma básica de contratación y pagos |
@@ -15,6 +15,7 @@
 | 1.4 | 2026-11-23 | Se incorporan las decisiones de `docs/DECISIONS.md` (A1–A8): verificación de correo obligatoria antes de contratar, confirmación de transferencias con enlace + PIN, eliminación de la acción de rechazo, mismo precio para el pago único y la suscripción, y expiración de enlaces definida. |
 | 1.5 | 2026-11-23 | RF-05: se define el formato permitido del número de WhatsApp (DECISIONS A11). |
 | 1.6 | 2026-11-23 | RF-04/RF-05: WhatsApp de cualquier país con selector de lada (México por defecto), validado por país y guardado en E.164 (DECISIONS A15, reemplaza a A11). |
+| 1.21 | 2026-12-29 | Fase 16 (DECISIONS B26, A51): RF-29 recordatorios de renovación para pago único y transferencia, y cómo dejar de recibirlos; RF-14, RF-25, §2.1, §10 y §12. |
 | 1.20 | 2026-12-23 | Fase 15, parte 1 (DECISIONS B25, A50): el entrenador edita el nombre, el WhatsApp y el correo de un cliente desde su ficha (RF-15, RF-16, RF-25, §3.3 y §12). |
 | 1.19 | 2026-12-23 | Fase 14 (DECISIONS B20, B21, A49): las transferencias se confirman en el panel con el PIN (RF-09, RF-11, RF-12, RF-13, RF-20, RN-04, §9.3); RF-28 resumen diario; RF-23 sin los botones de entrega con enlace; §2, §10, §12 y §13. |
 | 1.18 | 2026-12-22 | Fase 13 (DECISIONS B21, A48): RF-27 cuándo se piden las pruebas, recordatorio y borrado a los 12 meses; RF-14 correos con el enlace; RF-25 "Esperando pruebas"; RF-23 y RN-07 desde cuándo cuenta la entrega del plan. |
@@ -83,6 +84,7 @@ La comunicación posterior a la contratación y la entrega de los planes de entr
 18. Panel solo para el entrenador, con inicio de sesión sin contraseña (código de un solo uso a su correo y su PIN), para ver a sus clientes y registrar la entrega de los planes (RF-24, RF-25), enviarles el plan en PDF por correo (RF-26) y confirmar transferencias (RF-11).
 19. Formulario de pruebas iniciales por programa, que el cliente llena con un enlace personal y el entrenador ve en su panel (RF-27).
 20. Resumen diario por correo al entrenador con lo que tiene pendiente (RF-28).
+21. Recordatorios de renovación por correo a quien paga con pago único o transferencia, que el cliente puede dejar de recibir (RF-29).
 
 ### 2.2 Funcionalidades fuera del alcance
 El sistema no incluirá:
@@ -340,6 +342,7 @@ El sistema deberá enviar:
 - La confirmación de pago.
 - La confirmación de cancelación de la suscripción, al pedirla (con la fecha en que termina el servicio), y el aviso cuando la suscripción termina (DECISIONS A33).
 - Avisos sobre renovaciones y pagos fallidos.
+- Recordatorios de renovación, si paga con pago único o transferencia: antes de que termine su mes y después, si no ha renovado (RF-29).
 - Avisos de cambio de programa y de cancelación deshecha en el portal (DECISIONS A33).
 
 ### RF-15. Verificación de correo y clientes recurrentes
@@ -426,6 +429,7 @@ En el panel, el entrenador ve a sus clientes sin depender del correo (DECISIONS 
 - **Ficha del cliente:** contacto, planes entregados (fecha, duración y días que cubre cada uno), estado de la suscripción, meses pagados (numerados seguidos aunque cada pago único o transferencia sea otra contratación; la cuenta vuelve a 1 si el cliente cambia de programa o regresa después de un mes o más sin mes pagado), pagos y contratos esperando pago.
 - Desde la ficha registra las entregas del plan, y corrige o quita la más reciente (RF-23). También envía el plan en PDF (RF-26).
 - La ficha muestra los resultados de las pruebas iniciales, con el historial de las anteriores, también al registrar una entrega (RF-27).
+- La ficha muestra los recordatorios de renovación del último mes pagado: cuáles se enviaron, cuál sigue y si el cliente pidió no recibirlos (RF-29).
 - **Editar datos de contacto** (DECISIONS A50): el nombre y el WhatsApp, con las mismas validaciones del formulario, y el correo. El correo pide el PIN y un código de un solo uso enviado al correo nuevo, que el cliente le da al entrenador. Los tres cambian también en Stripe, si el cliente está ahí; si Stripe falla, no cambia nada. No se puede usar el correo de otro cliente. Queda registrado qué dato cambió, sin los valores.
 - Funciona en celular y en escritorio.
 
@@ -470,6 +474,14 @@ El entrenador recibe un correo corto con lo que tiene pendiente (DECISIONS B21, 
 - De lunes a viernes a las 8:05 (Ciudad de México), sin días festivos, y solo si hay algo pendiente. Como máximo uno por día.
 - Dice cuántos clientes necesitan plan, cuántos no han enviado sus pruebas iniciales y cuántas transferencias hay por confirmar: las mismas cuentas que muestra el panel.
 - Lleva un solo enlace, al panel. No incluye datos de clientes ni enlaces que hagan algo por sí solos.
+
+### RF-29. Recordatorios de renovación
+Quien paga con pago único o transferencia recibe correos automáticos para que no se le pase renovar (DECISIONS B26, A51):
+- **Tres por mes pagado, como máximo:** 3 días antes de que termine, y 3 y 7 días después si no ha renovado. El entrenador no hace nada.
+- El de antes avisa desde qué día puede pagar y no lleva botón de renovar, porque no se paga por adelantado (RF-21). Los otros dos llevan "Renovar mi mes", que abre el formulario con su programa elegido. Los tres llevan "Escribirle a Ferro".
+- **No se envían** a quien ya pagó otro mes, tiene una transferencia por confirmar o tiene su última contratación con suscripción, ni a quien ya estaba inactivo cuando empezaron a funcionar.
+- Cada uno sale una sola vez. Si un día no se pudo enviar, puede salir hasta 2 días después; más tarde ya no. Nunca salen dos el mismo día.
+- **Dejar de recibirlos:** cada correo lleva al final un enlace a una página donde el cliente lo confirma con un botón; abrir el enlace no cambia nada. Vale también para los meses siguientes y solo quita estos recordatorios: las confirmaciones de pago y el plan siguen llegando.
 
 ---
 
@@ -624,6 +636,7 @@ El sistema deberá guardar información de:
 - Envíos del plan por correo: nombre del archivo, fecha y resultado. El PDF y el mensaje no se guardan (RF-26).
 - Pruebas iniciales: resultados, comentario y fechas de envío, corrección, recordatorio y cancelación, hasta 12 meses después del último mes pagado (RF-27).
 - Resúmenes diarios enviados: fecha y cuántos pendientes había, sin datos de clientes (RF-28).
+- Recordatorios de renovación enviados: a qué mes corresponden y cuándo salieron, y si el cliente pidió no recibirlos (RF-29).
 - Registros de auditoría de operaciones sensibles.
 
 La estructura técnica y las relaciones se especifican en el SDD.
@@ -670,6 +683,7 @@ La primera versión se considerará funcional cuando:
 18. El cliente pueda registrar y corregir sus pruebas iniciales hasta recibir su plan, y Ferro las reciba por correo y las vea en su panel.
 19. Ferro reciba un solo resumen por día hábil, y solo si tiene pendientes.
 20. Ferro pueda corregir los datos de contacto de un cliente, y el correo solo cambie con su PIN y un código enviado al correo nuevo.
+21. Quien paga mes a mes reciba sus recordatorios de renovación una sola vez cada uno, y pueda dejar de recibirlos.
 
 ---
 

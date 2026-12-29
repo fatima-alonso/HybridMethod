@@ -392,14 +392,16 @@ Cada pago confirmado abre un mes (ServicePeriod) y el correo "Pago registrado" a
 
 `GET /api/cron/daily` vence pendientes, inicia y termina meses y purga el rate limit, los códigos vencidos y
 las sesiones viejas del panel. También le manda a Ferro el resumen diario: en días hábiles y solo si hay
-clientes que necesitan plan o no han enviado sus pruebas, o transferencias por confirmar (DECISIONS A49). En Vercel lo llama Vercel Cron (`vercel.json`). En local, con
+clientes que necesitan plan o no han enviado sus pruebas, o transferencias por confirmar (DECISIONS A49). Y les
+manda a los clientes de pago único y transferencia los recordatorios de renovación: 3 días antes de que termine su mes, y 3 y
+7 días después si no han renovado (DECISIONS A51). En Vercel lo llama Vercel Cron (`vercel.json`). En local, con
 `CRON_SECRET` en `.env.local`:
 
 ```bash
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/daily
 ```
 
-## Panel de Ferro (Fases 9 a 15)
+## Panel de Ferro (Fases 9 a 16)
 
 `/panel` es solo para Ferro (DECISIONS B20, A43). Entra con su correo (`PANEL_LOGIN_EMAIL`), un código de un
 solo uso que le llega ahí y su PIN (`FERRO_APPROVAL_PIN_HASH`); la sesión dura 14 días en su dispositivo.
@@ -414,6 +416,9 @@ seguidos se bloquean los envíos 15 minutos (DECISIONS A45).
 
 En la ficha también edita el nombre y el WhatsApp del cliente, y cambia su correo con el PIN y un código enviado al
 correo nuevo (DECISIONS A50). En local, ese código también aparece en la consola.
+
+La ficha también dice qué recordatorios de renovación se enviaron, cuál sigue y si el cliente pidió no recibirlos
+(DECISIONS A51).
 
 Las pruebas iniciales se piden solas con el pago (cliente nuevo, cambio de programa o regreso tras un mes o más,
 DECISIONS A48) y el cliente queda en "Esperando pruebas" hasta que las envía. Las guías en PDF que se adjuntan van en
