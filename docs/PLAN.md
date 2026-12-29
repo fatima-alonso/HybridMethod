@@ -549,7 +549,7 @@ la lista de quienes esperan enviar sus pruebas (Fase 13).
 - **"Ya no me interesa"** (en ese correo) abre una página que pide confirmar con un botón; abrir el enlace no cambia nada. Al
   confirmar, sale de la lista, su lugar se libera y se le avisa a la siguiente persona, sin esperar las 48 horas. Si Ferro lo
   había admitido por encima del cupo, no se avisa a nadie más hasta que haya espacio.
-- **Quien no renueva** (pago único o transferencia) conserva su lugar 7 días y se libera el **día 8**, un día después del
+- **Quien no renueva** (pago único, transferencia o suscripción con los 3 cobros fallidos) conserva su lugar 7 días y se libera el **día 8**, un día después del
   último recordatorio de la Fase 16. Ese correo le dice, con esta fase, que su lugar se guarda hasta el final del día.
 - **Una transferencia sin confirmar ocupa lugar** hasta que Ferro la confirma o vence la contratación pendiente (A20).
 - **Panel, sección "Lista de espera":** lugares ocupados y apartados de clientes y de amigos, la lista en orden y el botón
@@ -563,7 +563,7 @@ la lista de quienes esperan enviar sus pruebas (Fase 13).
   lugar de cliente.
 - El cupo se revisa **en el servidor**, con un candado para que dos personas no tomen el último lugar a la vez.
 - **Aviso de privacidad:** agregar los datos que se guardan de quien está en la lista.
-- **Antes de construirla:** confirmar qué pasa con el lugar de una suscripción que termina (propuesta en DECISIONS B27).
+- **Antes de construirla:** confirmar cuándo se libera el lugar de quien canceló su suscripción (propuesta en DECISIONS B27).
 - **Pruebas:** último lugar con dos solicitudes a la vez, renovaciones con el cupo lleno, turno vencido, admitir fuera de turno y
   sobre el cupo, límites del día 7 y 8, cambiar el cupo (PIN, subir y bajar), amigo con y sin cupón, transferencias pendientes, salir de la lista y permisos del panel.
 
