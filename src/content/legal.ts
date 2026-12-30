@@ -29,9 +29,12 @@ export const LEGAL_CONTACT = {
 /** El plan también se puede enviar en PDF por correo, a través de Resend (DECISIONS A45). Pruebas iniciales: A48. */
 const UPDATED_AT = "22 de diciembre de 2026";
 
+/** Recordatorios de renovación y cómo dejar de recibirlos (DECISIONS A51). */
+const PRIVACY_UPDATED_AT = "29 de diciembre de 2026";
+
 export const PRIVACY_POLICY: LegalDocument = {
   title: "Política de privacidad",
-  updatedAt: UPDATED_AT,
+  updatedAt: PRIVACY_UPDATED_AT,
   intro:
     "En THE HYBRID METHOD (by Ferro Fits) cuidamos tus datos personales. Este aviso explica qué datos pedimos, para qué los usamos y cómo puedes ejercer tus derechos.",
   sections: [
@@ -60,6 +63,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Verificar tu correo y registrar tu contratación.",
         "Procesar tus pagos y, si te suscribes, tus renovaciones.",
         "Enviarte confirmaciones, avisos de pago y el inicio de cada mes de servicio.",
+        "Recordarte por correo, si pagas mes a mes con pago único o transferencia, que tu mes está por terminar o ya terminó. Puedes dejar de recibir estos recordatorios con el enlace al final de cada uno; seguirás recibiendo los correos de tus pagos y tu plan.",
         "Preparar tu plan de entrenamiento con los resultados de tus pruebas iniciales y, si no los has enviado, recordártelo por correo una vez.",
         "Contactarte por WhatsApp para preparar tu plan de entrenamiento, y entregártelo por WhatsApp o por correo.",
       ],

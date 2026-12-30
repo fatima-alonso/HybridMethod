@@ -5,6 +5,7 @@
  * paleta de la marca. Todo valor que viene del usuario se escapa.
  */
 
+import type { RenewalReminderKind } from "@/generated/prisma/client";
 import { SUBSCRIPTION_PAYMENT_ATTEMPTS } from "@/lib/stripe-constants";
 
 export type EmailContent = { subject: string; html: string; text: string };
@@ -23,8 +24,8 @@ export function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
-/** Estructura común. `body` ya debe venir escapado. */
-function layout(title: string, body: string): string {
+/** Estructura común. `body` y `footer` (una línea más al pie) ya deben venir escapados. */
+function layout(title: string, body: string, footer = ""): string {
   return `<!doctype html>
 <html lang="es">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head>
@@ -34,7 +35,7 @@ function layout(title: string, body: string): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-top:6px solid ${COLORS.volt};font-family:Arial,Helvetica,sans-serif;color:${COLORS.ink};">
 <tr><td style="background:${COLORS.ink};padding:20px 28px;color:${COLORS.bone};font-size:18px;font-weight:800;letter-spacing:2px;">THE HYBRID METHOD</td></tr>
 <tr><td style="padding:28px;font-size:16px;line-height:1.5;">${body}</td></tr>
-<tr><td style="padding:16px 28px;color:${COLORS.muted};font-size:12px;border-top:1px solid #e5e2db;">THE HYBRID METHOD · by Ferro Fits</td></tr>
+<tr><td style="padding:16px 28px;color:${COLORS.muted};font-size:12px;border-top:1px solid #e5e2db;">THE HYBRID METHOD · by Ferro Fits${footer}</td></tr>
 </table>
 </td></tr>
 </table>
@@ -485,6 +486,102 @@ ${testsHtml(input.tests, input.programName)}
     PLAN_DELIVERY_NOTICE.fromTests,
     "",
     "Si tienes dudas, escríbele a Ferro por WhatsApp.",
+  ].join("\n");
+  return { subject, html, text };
+}
+
+// ─── Renewal Reminder (cliente, Fase 16) ────────────────────────────────────
+
+export type RenewalReminderEmailInput = {
+  kind: RenewalReminderKind;
+  firstName: string;
+  programName: string;
+  /** Día en que termina (o terminó) el mes, ya formateado. */
+  endsOn: string;
+  renewUrl: string;
+  /** Enlace `wa.me` con Ferro, o `null` si todavía no está configurado. */
+  whatsappUrl: string | null;
+  /** Página para dejar de recibir estos recordatorios. */
+  optOutUrl: string;
+};
+
+const RENEW_BUTTON = "Renovar mi mes";
+const WRITE_FERRO_BUTTON = "Escribirle a Ferro";
+const RENEWAL_OPT_OUT = "Dejar de recibir estos recordatorios";
+
+/** Textos de la maqueta `docs/mockups/recordatorios-propuesta.png` (DECISIONS A51). */
+function renewalCopy({ kind, firstName, programName, endsOn }: RenewalReminderEmailInput): {
+  subject: string;
+  title: string;
+  paragraphs: string[];
+  /** El de antes no lleva botón de renovar: no se paga por adelantado (DECISIONS A28). */
+  canRenew: boolean;
+} {
+  switch (kind) {
+    case "before_end":
+      return {
+        subject: `Tu mes de ${programName} termina el ${endsOn}`,
+        title: "Tu mes está por terminar",
+        paragraphs: [
+          `Hola ${firstName}, tu mes de ${programName} termina el ${endsOn}.`,
+          "A partir de ese día puedes pagar el siguiente en nuestra página y seguir entrenando sin pausa.",
+          "Si quieres cambiar de programa o tienes dudas, escríbele a Ferro.",
+        ],
+        canRenew: false,
+      };
+    case "after_3_days":
+      return {
+        subject: `Tu mes de ${programName} terminó`,
+        title: "Tu mes terminó. ¿Seguimos?",
+        paragraphs: [
+          `Hola ${firstName}, tu mes de ${programName} terminó el ${endsOn}.`,
+          "Renueva cuando quieras: tu nuevo mes empieza el día en que se confirma tu pago.",
+        ],
+        canRenew: true,
+      };
+    case "after_7_days":
+      return {
+        subject: `¿Retomamos tu entrenamiento, ${firstName}?`,
+        title: "Tu lugar sigue aquí",
+        paragraphs: [
+          `Hola ${firstName}, hace una semana terminó tu mes de ${programName}.`,
+          "Si quieres retomar, puedes hacerlo hoy. Si algo no te funcionó, cuéntaselo a Ferro.",
+          "Es el último recordatorio que te mandamos de este mes.",
+        ],
+        canRenew: true,
+      };
+  }
+}
+
+export function renewalReminderEmail(input: RenewalReminderEmailInput): EmailContent {
+  const { subject, title, paragraphs, canRenew } = renewalCopy(input);
+  const { renewUrl, whatsappUrl, optOutUrl } = input;
+  // En negritas, como en la maqueta: el programa y, en el primero, el día en que termina.
+  const strong =
+    input.kind === "before_end" ? [input.programName, input.endsOn] : [input.programName];
+  const [greeting, ...rest] = paragraphs.map(escapeHtml);
+  const lead = strong.map(escapeHtml).reduce((html, value) => {
+    // La última vez que aparece: el nombre del cliente, que va antes, nunca se toca.
+    const at = html.lastIndexOf(value);
+    return `${html.slice(0, at)}<strong>${value}</strong>${html.slice(at + value.length)}`;
+  }, greeting!);
+  const html = layout(
+    subject,
+    `<h1 style="margin:0 0 12px;font-size:22px;">${title}</h1>
+${[lead, ...rest].map((text) => `<p style="margin:0 0 16px;">${text}</p>`).join("\n")}
+${canRenew ? button(renewUrl, RENEW_BUTTON) : ""}
+${whatsappUrl ? outlineButton(whatsappUrl, WRITE_FERRO_BUTTON) : ""}`,
+    `<br><a href="${escapeHtml(optOutUrl)}" style="color:${COLORS.muted};text-decoration:underline;">${RENEWAL_OPT_OUT}</a>`,
+  );
+  const text = [
+    title,
+    "",
+    paragraphs.join("\n\n"),
+    ...(canRenew ? ["", `${RENEW_BUTTON}:`, renewUrl] : []),
+    ...(whatsappUrl ? ["", `${WRITE_FERRO_BUTTON}:`, whatsappUrl] : []),
+    "",
+    `${RENEWAL_OPT_OUT}:`,
+    optOutUrl,
   ].join("\n");
   return { subject, html, text };
 }

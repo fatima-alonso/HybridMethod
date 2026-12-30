@@ -69,6 +69,14 @@ enum InitialTestStatus {
   submitted
 }
 
+/// Recordatorios de renovación (Fase 16, DECISIONS A51): 3 días antes de que termine el mes pagado, y
+/// 3 y 7 días después.
+enum RenewalReminderKind {
+  before_end
+  after_3_days
+  after_7_days
+}
+
 enum WebhookEventStatus {
   received
   processed
@@ -80,15 +88,17 @@ enum WebhookEventStatus {
 
 /// Cliente. Sin campo `country` (DECISIONS A1).
 model Customer {
-  id               String   @id @default(uuid()) @db.Uuid
+  id               String    @id @default(uuid()) @db.Uuid
   fullName         String
   /// Normalizado: minúsculas y sin espacios (CHECK en la migración).
-  email            String   @unique
+  email            String    @unique
   /// En E.164, p. ej. +525512345678 (DECISIONS A15; CHECK en la migración).
   whatsapp         String
-  stripeCustomerId String?  @unique
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  stripeCustomerId String?   @unique
+  /// Cuándo pidió no recibir los recordatorios de renovación (Fase 16, DECISIONS A51).
+  renewalOptOutAt  DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   contracts        Contract[]
   subscriptions    Subscription[]
@@ -197,23 +207,27 @@ model Payment {
 /// Un mes pagado (DECISIONS A19): fecha de pago, inicio y fin. Las entregas del plan viven en
 /// PlanBlock (Fase 10, DECISIONS A44).
 model ServicePeriod {
-  id         String   @id @default(uuid()) @db.Uuid
-  contractId String   @db.Uuid
-  paymentId  String   @unique @db.Uuid
+  id            String   @id @default(uuid()) @db.Uuid
+  contractId    String   @db.Uuid
+  paymentId     String   @unique @db.Uuid
   /// Programa de ese mes (en suscripciones puede cambiar desde el portal).
-  programId  String   @db.Uuid
+  programId     String   @db.Uuid
   /// Número de mes dentro del contrato (1, 2, …).
-  sequence   Int
-  paidAt     DateTime
-  startDate  DateTime
-  endDate    DateTime
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  sequence      Int
+  paidAt        DateTime
+  startDate     DateTime
+  endDate       DateTime
+  /// `false` solo en los meses que ya habían terminado al publicar la Fase 16: nunca llevan
+  /// recordatorios de renovación (DECISIONS A51). Lo marcó la migración.
+  remindRenewal Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  contract   Contract    @relation(fields: [contractId], references: [id], onDelete: Restrict)
-  payment    Payment     @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  program    Program     @relation(fields: [programId], references: [id], onDelete: Restrict)
-  planBlocks PlanBlock[]
+  contract         Contract          @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  payment          Payment           @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  program          Program           @relation(fields: [programId], references: [id], onDelete: Restrict)
+  planBlocks       PlanBlock[]
+  renewalReminders RenewalReminder[]
 
   @@unique([contractId, sequence])
   @@index([programId])
@@ -274,25 +288,25 @@ model PlanEmail {
 /// Pruebas iniciales que se le piden a un cliente (Fase 12, RF-27, DECISIONS A47). El cliente guarda
 /// avance, las envía completas y las corrige hasta que recibe su plan.
 model InitialTest {
-  id          String            @id @default(uuid()) @db.Uuid
-  customerId  String            @db.Uuid
+  id             String            @id @default(uuid()) @db.Uuid
+  customerId     String            @db.Uuid
   /// Programa cuyas pruebas se piden (los campos están en `src/content/initial-tests.ts`).
-  programId   String            @db.Uuid
-  status      InitialTestStatus @default(draft)
+  programId      String            @db.Uuid
+  status         InitialTestStatus @default(draft)
   /// Resultados por campo: tiempos en segundos, cargas en libras y fechas AAAA-MM-DD.
-  results     Json              @default("{}")
-  comment     String?
+  results        Json              @default("{}")
+  comment        String?
   /// Primer envío. Las correcciones no lo cambian.
-  submittedAt DateTime?
-  correctedAt DateTime?
+  submittedAt    DateTime?
+  correctedAt    DateTime?
   /// Día en que toca el único recordatorio (2 días naturales después del pago). Nulo si las pidió
   /// Ferro a mano (Fase 13, DECISIONS A48).
-  reminderDueOn  DateTime?      @db.Date
+  reminderDueOn  DateTime?         @db.Date
   reminderSentAt DateTime?
   /// Ferro canceló el enlace: ya no se esperan, hasta que mande otro.
-  cancelledAt DateTime?
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  cancelledAt    DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 
   customer Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
   program  Program           @relation(fields: [programId], references: [id], onDelete: Restrict)
@@ -453,6 +467,26 @@ model DailySummary {
   createdAt        DateTime  @default(now())
 
   @@map("daily_summaries")
+}
+
+/// Recordatorio de renovación de un mes pagado (Fase 16, DECISIONS A51). La fila se crea antes de enviar
+/// el correo: el UNIQUE garantiza que cada uno sale una sola vez. Sin `sentAt`, no se supo el resultado.
+/// Lleva el enlace para dejar de recibirlos.
+model RenewalReminder {
+  id              String              @id @default(uuid()) @db.Uuid
+  servicePeriodId String              @db.Uuid
+  kind            RenewalReminderKind
+  /// SHA-256 del token del enlace de baja; el token en claro nunca se guarda.
+  tokenHash       String              @unique
+  /// Vencimiento del enlace de baja.
+  expiresAt       DateTime
+  sentAt          DateTime?
+  createdAt       DateTime            @default(now())
+
+  servicePeriod ServicePeriod @relation(fields: [servicePeriodId], references: [id], onDelete: Restrict)
+
+  @@unique([servicePeriodId, kind])
+  @@map("renewal_reminders")
 }
 
 /// Contadores de rate limit por ventana fija (DECISIONS A16). Se guardan en la BD porque en

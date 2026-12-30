@@ -263,6 +263,11 @@ export const panelInitialTestsSchema = z.object({
   customerId: z.uuid({ error: "Falta el cliente." }),
 });
 
+/** `POST /api/renewal-reminders/stop`: solo el token del enlace (Fase 16, DECISIONS A51). */
+export const renewalOptOutSchema = z.object({
+  token: z.string({ error: "Falta el enlace." }).min(1, "Falta el enlace.").max(128),
+});
+
 /**
  * `POST /api/initial-tests/save` y `/submit`: lo que escribió el cliente, como texto. El formato, los
  * límites y los campos obligatorios de cada programa los valida `parseTestInput` en el servicio.

@@ -5,7 +5,7 @@
 |---|---|
 | **Versión** | 1.32 |
 | **Estado** | Diseño técnico actualizado |
-| **Relacionado con** | SRS v1.20 |
+| **Relacionado con** | SRS v1.21 |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 
 ### Historial de cambios
@@ -20,7 +20,8 @@
 | 1.10 | 2026-11-25 | Fase 4, parte 2 (DECISIONS A25): §4 `contract-request`, `service-period`, `delivery` y `cron` services; §7.3 respuestas (`outcome`, 201/200, 409) y `pendingAction`; §7.8 festivos de la LFT, horario del cron y reintento de recordatorios. |
 | 1.9 | 2026-11-24 | Fase 4, confirmación de transferencias (DECISIONS A23): §4 `transfer-approval.service`; §7.6 conteo de intentos antes de comparar el PIN, respuestas y rate limits de la confirmación y la regeneración; §9.3 PIN de 6 a 12 dígitos solo con bcrypt. |
 | 1.20 | 2026-12-04 | Fase 7C, revisión de seguridad (DECISIONS A36): §4 `security-headers`; §9.5 encabezados de seguridad, CSP en Report-Only, rutas `POST` solo JSON, IP de los rate limits; §9.6 los códigos de verificación se borran un día después de vencer. |
-| 1.32 | 2026-12-29 | Correos fuera de producción (DECISIONS A52): §6.2 y §9.1 `STAGING_EMAIL_TO`. (La 1.31 es de la Fase 16.) |
+| 1.32 | 2026-12-29 | Correos fuera de producción (DECISIONS A52): §6.2 y §9.1 `STAGING_EMAIL_TO`. |
+| 1.31 | 2026-12-29 | Fase 16 (DECISIONS A51): §4 `renewal-reminder.service`, `recordatorios/[token]` y `api/renewal-reminders`; §5 RenewalReminder, `Customer.renewalOptOutAt` y `ServicePeriod.remindRenewal`; §6.2 Renewal Reminder; §7.8 cron; §7.9 ficha; §7.11 baja; §8.11, §9.3, §10 y §12. |
 | 1.30 | 2026-12-23 | Fase 15, parte 1 (DECISIONS A50): §4 `panel-customer-edit.service` y `api/panel/customers`; §5.3 `OTPVerification.purpose` con `customer_email_change`; §6.2 Email Change Code; §7.9 editar datos y cambiar el correo; §8.10; §9.7; §10; §12.3. |
 | 1.29 | 2026-12-23 | Fase 14 (DECISIONS A49): §4 `panel-transfers`, `transfer-settlement`, `panel-pin` y `daily-summary` services; §5 DailySummary, sin PlanDeliveryLink, TransferApproval ya no se crea; §6.2 Transfer Pending al panel y Daily Summary; §7.6 sin regeneración; §7.8 resumen en el cron; §7.9 transferencias; §8.4, §8.6, §8.9; §9.1 `PLAN_NOTICE_BUSINESS_DAYS`; §9.3; §9.7; §10; §12. |
 | 1.28 | 2026-12-22 | Fase 13 (DECISIONS A48): §4 `initial-tests-jobs.service`, `test-guides` y `assets/guias/`; §5 InitialTest con `reminderDueOn`, `reminderSentAt` y `cancelledAt`; §6.2 Welcome con pruebas y Tests Request; §7.8 recordatorio y borrado en el cron; §7.9 filtro `pruebas`; §7.10 envío por correo; §8.8; §12.3. |
@@ -167,6 +168,7 @@ the-hybrid-method/
 │   │   │   ├── transfer/
 │   │   │   │   └── confirm/[token]/  # solo enlaces de correos anteriores a la Fase 14
 │   │   │   ├── pruebas/[token]/      # formulario de pruebas iniciales del cliente (Fase 12)
+│   │   │   ├── recordatorios/[token]/  # dejar de recibir los recordatorios de renovación (Fase 16)
 │   │   │   ├── confirmation/
 │   │   │   ├── pago/
 │   │   │   │   └── exito/            # regreso de Stripe Checkout (solo informa)
@@ -179,6 +181,7 @@ the-hybrid-method/
 │   │       ├── transfers/
 │   │       ├── portal/
 │   │       ├── initial-tests/    # save, submit (Fase 12)
+│   │       ├── renewal-reminders/ # stop: baja de los recordatorios (Fase 16)
 │   │       ├── panel/            # login/request, login/confirm, logout, logout-all, deliveries, deliveries/correct, deliveries/remove, deliveries/email, deliveries/resend, initial-tests/link, initial-tests/email, initial-tests/cancel, transfers/confirm, customers/update, customers/email/request, customers/email/confirm (Fases 9 a 15)
 │   │       ├── cron/
 │   │       ├── verification/
@@ -191,6 +194,7 @@ the-hybrid-method/
 │   │   ├── checkout/
 │   │   ├── subscription/      # flujo de "Administrar mi suscripción"
 │   │   ├── panel/             # navegación, inicio de sesión y entrega del panel (Fase 9)
+│   │   ├── renewal/           # baja de los recordatorios de renovación (Fase 16)
 │   │   ├── tests/             # formulario y tabla de las pruebas iniciales (Fase 12)
 │   │   └── shared/
 │   ├── lib/
@@ -231,6 +235,7 @@ the-hybrid-method/
 │   │   ├── plan-email.service.ts     # envío del plan en PDF, con PIN (Fase 11)
 │   │   ├── initial-tests.service.ts  # pruebas iniciales: enlace, avance, envío y corrección (Fase 12)
 │   │   ├── initial-tests-jobs.service.ts  # recordatorio y borrado a los 12 meses (Fase 13)
+│   │   ├── renewal-reminder.service.ts  # recordatorios de renovación: a quién, envío, baja y ficha (Fase 16)
 │   │   ├── cron.service.ts
 │   │   ├── one-time-code.service.ts  # códigos de un solo uso por propósito (Fase 9)
 │   │   ├── session.service.ts        # sesiones genéricas: crear, validar, cerrar (Fase 9)
@@ -297,6 +302,7 @@ PlanBlock ──1:N──> PlanEmail        (intentos de enviar su PDF)
 Customer ──1:N──> InitialTest       (pruebas iniciales, con su historial)
 Program  ──1:N──> InitialTest
 InitialTest ──1:N──> InitialTestLink (enlaces del cliente a su formulario)
+ServicePeriod ──1:0..3──> RenewalReminder (uno por tipo)
 
 Subscription ──1:N──> Payment       (un Payment por cada factura pagada)
 
@@ -318,6 +324,7 @@ Guarda la información básica del cliente.
 | email | String (UNIQUE) | Correo electrónico normalizado (minúsculas, sin espacios) |
 | whatsapp | String | Número de contacto en formato E.164, de cualquier país (DECISIONS A15) |
 | stripeCustomerId | String? (UNIQUE) | ID del cliente en Stripe |
+| renewalOptOutAt | DateTime? | Cuándo pidió no recibir los recordatorios de renovación (Fase 16) |
 | createdAt | DateTime | Fecha de registro |
 | updatedAt | DateTime | Última actualización |
 
@@ -430,6 +437,7 @@ Un mes pagado (DECISIONS A19). Las entregas del plan están en PlanBlock.
 | paidAt | DateTime | Fecha de pago |
 | startDate | DateTime | Inicio del mes: la fecha de pago, o el fin del periodo vigente del cliente si el pago tardío llegó con un mes vigente (en suscripciones, el inicio del periodo de la factura) |
 | endDate | DateTime | Mismo día del mes siguiente (último día del mes si no existe) |
+| remindRenewal | Boolean | `true` por defecto. `false` en los meses que ya habían terminado al publicar la Fase 16 (lo marcó la migración): nunca llevan recordatorios de renovación (DECISIONS A51) |
 | createdAt | DateTime | Creación |
 | updatedAt | DateTime | Última actualización |
 
@@ -554,6 +562,19 @@ Un registro por día del resumen que recibe Ferro (Fase 14, DECISIONS A49).
 | sentAt | DateTime? | Cuándo salió el correo |
 | createdAt | DateTime | Creación, antes de enviar |
 
+#### RenewalReminder
+Un recordatorio de renovación de un mes pagado (Fase 16, DECISIONS A51). La fila se crea antes de enviar.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| id | String / UUID | Identificador |
+| servicePeriodId | String (FK) | Mes pagado que termina |
+| kind | Enum | `before_end`, `after_3_days` o `after_7_days`; UNIQUE con `servicePeriodId`, para que cada uno salga una sola vez |
+| tokenHash | String (UNIQUE) | Hash SHA-256 del token del enlace de baja |
+| expiresAt | DateTime | Expiración del enlace (90 días, `RENEWAL_OPT_OUT_TTL_DAYS`) |
+| sentAt | DateTime? | Cuándo salió. Nulo: no se supo el resultado |
+| createdAt | DateTime | Creación |
+
 #### OTPVerification
 Códigos de un solo uso enviados a un correo: la verificación de los clientes, el inicio de sesión del panel (A43) y el cambio de correo de un cliente (A50).
 
@@ -670,6 +691,7 @@ Resend envía los correos electrónicos.
 | Purchase Confirmation | Cliente | Pago inicial exitoso |
 | Welcome Email | Cliente | Activación del servicio (incluye "Ferro te entregará tu plan en 3 a 5 días hábiles", a partir del pago o, si se piden pruebas, de que las envía, y, si `WHATSAPP_COMMUNITY_URL` está configurada, el botón "Unirme a la comunidad HM", DECISIONS A42). Si con ese pago se piden pruebas: siguientes pasos, guía adjunta y botón "Registrar mis pruebas" (DECISIONS A48) |
 | Tests Request | Cliente | Enlace a sus pruebas y guía adjunta: cambio de programa al renovar, recordatorio único o envío desde el panel; con el plazo de entrega a partir de que envía sus resultados (Fase 13, DECISIONS A48) |
+| Renewal Reminder | Cliente | Recordatorio de renovación (§7.8): 3 días antes de que termine su mes, o 3 y 7 días después. Botón "Renovar mi mes" (no en el de antes), "Escribirle a Ferro" y, al pie, el enlace para dejar de recibirlos (Fase 16, DECISIONS A51) |
 | Plan Delivery | Cliente | Ferro envía o reenvía el plan desde el panel: fechas del bloque, mensaje, PDF adjunto y botón "Contactar a Ferro por WhatsApp" (Fase 11, DECISIONS A45) |
 | Initial Tests | Entrenador | El cliente envió o corrigió sus pruebas: tabla de resultados (con el valor anterior de lo que cambió), comentario, ficha del panel y WhatsApp del cliente (Fase 12, DECISIONS A47) |
 | Transfer Pending | Entrenador | Nueva transferencia pendiente, o el cliente cambió la que tenía: datos y botón a `/panel/transferencias`, sin token (DECISIONS A49) |
@@ -961,11 +983,12 @@ Solo registra un dato de referencia (DECISIONS A19, A44): un PlanBlock por entre
 - Purgar `rate_limit_buckets`.
 - Borrar las pruebas iniciales (y sus enlaces) de quien terminó su último mes pagado hace 12 meses o más, con `tests.purged` (Fase 13).
 - Mandar el recordatorio de las pruebas iniciales (Fase 13): `reminderDueOn` ya llegó, sin enviar, sin cancelar, sin recordatorio previo, con un mes pagado que no ha terminado y sin plan posterior. Marca `reminderSentAt` antes de enviar; solo lo deshace si Resend rechazó el correo, y entonces se intenta al día siguiente.
+- Mandar los recordatorios de renovación (Fase 16, DECISIONS A51), antes del resumen. Para cada cliente se toma su último mes pagado (el que termina más tarde): si es de pago único o transferencia, `remindRenewal` es verdadero, no pidió la baja, no tiene una transferencia pendiente ni una suscripción sin cerrar, sale el que toque ese día (`utils/renewal-reminder.ts`: −3, +3 o +7 días naturales, con hasta 2 días de retraso). Se decide y se crea la fila RenewalReminder en una transacción con el mismo `pg_advisory_xact_lock` de las contrataciones; el correo sale después. La fila solo se borra si Resend lo rechazó. Un fallo se audita (`renewal.reminder_failed`) y no detiene a los demás clientes. La respuesta incluye `renewalsReminded`.
 - Mandar el resumen diario a Ferro (Fase 14, DECISIONS A49), al final: solo en días hábiles y solo si algún conteo es mayor que cero. Los conteos son los del panel (`listPanelCustomers`, `countPendingTransfers`). Crea la fila DailySummary (`date` UNIQUE) antes de enviar; solo la borra si Resend rechazó el correo. Un fallo se audita (`summary.failed`) y no hace fallar el cron. La respuesta incluye `summarySent`.
 
 Los días hábiles (sin sábados, domingos ni los días de descanso obligatorio de la LFT, art. 74) están en `src/utils/business-calendar.ts`; el panel los usa para contar los días que un cliente lleva esperando su plan. `vercel.json` programa el cron a las 14:05 UTC (8:05 en Ciudad de México) (DECISIONS A25).
 
-### 7.9 Panel de Ferro (Fases 9 a 15, DECISIONS B20, A43, A44, A45, A49, A50)
+### 7.9 Panel de Ferro (Fases 9 a 16, DECISIONS B20, A43, A44, A45, A49, A50, A51)
 Solo Ferro. Todas las respuestas llevan `Cache-Control: no-store`; `/panel` y `/api/panel` además `X-Robots-Tag: noindex, nofollow` y `Referrer-Policy: no-referrer` (`next.config.ts`). Las rutas `POST` exigen `application/json`, salvo las dos que envían un PDF (§9.5).
 
 **`POST /api/panel/login/request`** `{ "email": "…" }` → `200 { message }` para cualquier correo, también si el correo no se pudo enviar (queda en el log). Solo `PANEL_LOGIN_EMAIL` recibe un código (`OTPVerification.purpose = panel_login`, 10 minutos, 5 intentos). Rate limit: 10 por hora por IP; por correo, 1 cada 60 s y 5 por hora, contados igual para cualquier correo (`429`).
@@ -1004,6 +1027,8 @@ Sin una sesión válida (sin cookie, alterada, vencida o cerrada), toda ruta que
 
 **Páginas.** `GET /panel/entrar` (si ya hay sesión, lleva a Clientes; con `?cliente=<uuid>`, a la ficha de ese cliente, también después de entrar: `utils/panel-links.ts` ignora cualquier valor que no sea un UUID; con `?seccion=transferencias`, a Transferencias); `GET /panel` → `/panel/clientes`; `GET /panel/clientes?filtro=pendientes|pruebas|activos|inactivos|todos&q=…`, `GET /panel/clientes/[id]` y `GET /panel/transferencias?estado=pendientes|vencidas|confirmadas` (vencidas y confirmadas, los últimos 90 días). Cada página valida la sesión contra la BD antes de leer datos (`requirePanelPageSession`) y si no hay una válida redirige a `/panel/entrar` (desde una ficha, con su `?cliente=`; desde Transferencias, con `?seccion=`); `src/proxy.ts` además responde `307` a esas páginas cuando llegan sin cookie. Definiciones de los filtros y orden en DECISIONS A43, A44 y A48 (`panel-customers.service`, con la lógica pura en `utils/panel-customer-list.ts` y `utils/plan-block.ts`). Clientes manda a todos los clientes que pagaron y `components/panel/CustomerList` filtra y busca en el navegador mientras Ferro escribe, actualizando la URL con `history.replaceState`; `filtro` y `q` solo fijan la vista inicial.
 
+**Recordatorios de renovación en la ficha** (Fase 16): `summarizeRenewal` usa la misma regla que el cron. Cada uno está enviado, programado (con su día), por salir en el próximo cron, sin enviar (ya no aplica) o sin confirmar; con aviso si el cliente pidió la baja, si están en pausa por una transferencia o si su mes terminó antes de la Fase 16. Con suscripción no se muestra.
+
 ### 7.10 Pruebas iniciales (Fases 12 y 13, DECISIONS A47, A48)
 **Cuándo se piden.** `createServicePeriod` crea el InitialTest en la misma transacción que el mes pagado cuando ese mes es el "Mes 1" del cliente (`numberCustomerMonths`). El enlace se crea después, al mandar el correo (`createTestsInvitation`). Las pruebas del mes vigente son las más recientes del mismo programa pedidas desde ese "Mes 1" (`firstMonthOf`, `currentTests`); se esperan si no se enviaron, no se cancelaron y no hay un plan posterior.
 
@@ -1020,6 +1045,11 @@ Sin una sesión válida (sin cookie, alterada, vencida o cerrada), toda ruta que
 **`POST /api/initial-tests/submit`** (mismo body) → envía los resultados completos o los corrige. Sin cambios respecto a lo enviado no hace nada ni manda correo.
 
 Las dos responden `200 { form }` con el formulario actualizado; `400 invalid_input` con `fields` (`results.<campo>`, `comment`); `404 link_unavailable` si el enlace no existe o venció (misma respuesta); `409 plan_delivered` si ya recibió su plan. Rate limit: 60 por IP cada 15 minutos y, en `submit`, 10 por enlace cada hora.
+
+### 7.11 Dejar de recibir los recordatorios de renovación (Fase 16, DECISIONS A51)
+**`GET /recordatorios/[token]`** → página de solo lectura con el botón "Dejar de recibirlos", o el aviso de que ya no los recibe. No muestra ningún dato del cliente. `noindex`, `no-referrer` y `no-store`.
+
+**`POST /api/renewal-reminders/stop`** `{ "token" }` → guarda `Customer.renewalOptOutAt` y escribe `renewal.opted_out`. `200`; repetirlo responde lo mismo y no cambia nada. `404 link_unavailable` si el enlace no existe o venció (misma respuesta). Rate limit: 30 por IP cada 15 minutos.
 
 ---
 
@@ -1214,6 +1244,19 @@ Transacción: código -> correo en la BD -> bitácora -> correo en Stripe
 ```
 La transacción espera a Stripe hasta 25 s; la llamada tiene 8 s por intento y un reintento, para no cancelar la BD con Stripe ya cambiado. Si Stripe aplicó el cambio pero no se recibió su respuesta, repetir la operación lo deja igual en los dos lados.
 
+### 8.11 Recordatorios de renovación (Fase 16)
+```
+Cron 8:05 -> último mes pagado de cada cliente -> ¿toca hoy? (−3, +3 o +7 días; hasta 2 de retraso)
+  |-- renovó, transferencia por confirmar, suscripción, baja o mes anterior a la fase: nada
+  v
+RenewalReminder (una fila por mes y tipo) -> ya existe: nada
+  |
+  v
+Renewal Reminder (cliente) -> enviado: sentAt
+  |-- Resend lo rechazó: se borra la fila (se intenta al día siguiente) + renewal.reminder_failed
+  |-- otro fallo: la fila se queda sin sentAt y no se repite
+```
+
 ---
 
 ## 9. Seguridad
@@ -1280,6 +1323,8 @@ El botón de entrega del plan abre el panel, que exige la sesión (DECISIONS A46
 
 El enlace de las pruebas iniciales (InitialTestLink) usa el mismo tipo de token (32 bytes, solo el hash) y vence a los 30 días. Es la excepción a "un solo uso": con él se guarda avance, se envía y se corrige. Solo da acceso a esas pruebas (DECISIONS A47).
 
+El enlace de baja de los recordatorios (RenewalReminder) también usa ese tipo de token y vence a los 90 días. Lo único que permite es dejar de recibirlos, con un POST explícito: abrirlo, también un escáner de correo, no cambia nada (DECISIONS A51).
+
 ### 9.4 Verificación de correo
 - Códigos de 6 dígitos guardados como hash, 10 minutos de vigencia, máximo 5 intentos, un solo uso.
 - La respuesta al pedir un código no revela si el correo existe.
@@ -1340,6 +1385,7 @@ Se pide y guarda solo la información necesaria para prestar el servicio y proce
 | El correo nuevo de un cliente ya es de otro | `409 email_in_use`; no cambia nada |
 | Stripe falla al editar los datos de un cliente | `502 stripe_failed`; tampoco cambian en la BD. Si era el correo, el código sigue sirviendo |
 | Falla el resumen diario | Se registra; las demás tareas del cron siguen |
+| Falla un recordatorio de renovación | Se registra y siguen los demás clientes; se repite al día siguiente solo si Resend lo rechazó |
 | PDF no válido o de más de 4 MB | Rechazar sin registrar la entrega ni gastar un intento de PIN |
 | Pruebas iniciales incompletas o no válidas | Rechazar con el error de cada campo, sin guardar nada |
 | Corregir las pruebas después de recibir el plan | `409 plan_delivered`; solo se muestran los resultados |
@@ -1401,6 +1447,7 @@ El dominio se compra en GoDaddy (DECISIONS A17). Sus DNS se apuntan a Vercel y s
 - Enlace expirado.
 - Transferencias en el panel: qué sale en cada lista, días esperando, confirmar, pago tardío, contratación cambiada y dos confirmaciones a la vez.
 - Resumen diario: quién cuenta, días sin pendientes, fines de semana y festivos, que no se duplique y correo que falla.
+- Recordatorios de renovación: cada fecha y sus límites, pagar entre un correo y otro, transferencia por confirmar, suscripción, inactivos anteriores a la fase, cron repetido o simultáneo, correo que falla y lo que muestra la ficha.
 - Enlace de un solo uso.
 - Envío de correos.
 - Cancelación y cambio de plan desde el portal (webhooks).
@@ -1440,6 +1487,7 @@ Interacciones con:
 - Pedir las pruebas (Fase 13): cada caso en que se piden o no, recordatorio único también con dos ejecuciones simultáneas, filtros con y sin pruebas, borrado a los 12 meses y envío desde el panel sin sesión.
 - Transferencias en el panel (Fase 14): sin sesión, PIN incorrecto, bloqueo temporal, importe o programa distinto del de la BD, enlace anterior invalidado y sin acción `reject`.
 - Editar clientes (Fase 15): sin sesión, PIN y código incorrectos, código vencido, reutilizado, de otro cliente o de otro propósito, correo de otro cliente, fallo de Stripe sin cambios a medias, confirmaciones simultáneas y ningún valor en la bitácora.
+- Baja de los recordatorios (Fase 16): abrir el enlace no cambia nada; enlace inventado, vencido y repetido; ningún token en la bitácora.
 
 ### 12.4 Pruebas de interfaz
 - Diseño responsive.

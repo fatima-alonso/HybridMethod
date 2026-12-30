@@ -9,6 +9,7 @@ import {
 } from "./contract.service";
 import { sendDailySummary } from "./daily-summary.service";
 import { purgeOldTestResults, sendTestsReminders } from "./initial-tests-jobs.service";
+import { sendRenewalReminders } from "./renewal-reminder.service";
 import { purgeOldSessions } from "./session.service";
 import { purgeOldVerificationCodes } from "./verification.service";
 
@@ -34,6 +35,8 @@ export type DailyJobsResult = {
   testsPurged: number;
   /** Recordatorios de pruebas iniciales que salieron (A48). */
   testsReminded: number;
+  /** Recordatorios de renovación que salieron (Fase 16, A51). */
+  renewalsReminded: number;
   /** `true` si salió el resumen del día para Ferro (Fase 14, A49). */
   summarySent: boolean;
 };
@@ -50,8 +53,9 @@ export async function runDailyJobs(
   const otpCodesPurged = await purgeOldVerificationCodes(db, now);
   const sessionsPurged = await purgeOldSessions(db, now);
   const testsPurged = await purgeOldTestResults(db, now);
-  // Al final: es lo único que depende de un servicio externo. El resumen ya cuenta los cambios de hoy.
+  // Al final: los correos son lo único que depende de un servicio externo. El resumen ya cuenta los cambios de hoy.
   const testsReminded = await sendTestsReminders(db, now);
+  const renewalsReminded = await sendRenewalReminders(db, now);
   const summarySent = await sendDailySummary(db, now);
   return {
     expiredPending,
@@ -62,6 +66,7 @@ export async function runDailyJobs(
     sessionsPurged,
     testsPurged,
     testsReminded,
+    renewalsReminded,
     summarySent,
   };
 }

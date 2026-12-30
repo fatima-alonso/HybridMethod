@@ -37,6 +37,11 @@ const nextConfig: NextConfig = {
         headers: PRIVATE_HEADERS,
       },
       {
+        // Dejar de recibir los recordatorios de renovación (Fase 16, DECISIONS A51): token en la URL.
+        source: "/recordatorios/:token*",
+        headers: PRIVATE_HEADERS,
+      },
+      {
         // Panel de Ferro y su API (Fase 9, DECISIONS A43): exigen sesión, nunca se indexan ni se
         // guardan en caché, y no envían la URL como Referer.
         source: "/panel/:path*",
