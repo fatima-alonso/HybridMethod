@@ -475,12 +475,12 @@ export class FakeStripe {
   };
 
   asSession(session: FakeSession): Stripe.Checkout.Session {
-    const { params: _params, line_items: _items, promotionCodeId, subtotal, ...rest } = session;
-    void _params;
+    const { params, line_items: _items, promotionCodeId, subtotal, ...rest } = session;
     void _items;
     const promo = promotionCodeId ? this.promotionCodes.get(promotionCodeId) : null;
     return {
       ...rest,
+      payment_method_collection: params.payment_method_collection ?? "always",
       amount_subtotal: subtotal,
       total_details: {
         amount_discount: subtotal - (session.amount_total ?? subtotal),

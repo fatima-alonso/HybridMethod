@@ -92,7 +92,7 @@ export const FRIEND_STEPS = {
     { before: "Escribe el ", strong: "cupón que te dio Ferro", after: "." },
     { before: "Revisa que diga ", strong: "$0", after: " y confirma." },
   ],
-  note: "Stripe te pedirá una tarjeta, pero no se te cobrará mientras tengas tu cupón.",
+  note: "No necesitas tarjeta: al aplicar tu cupón, el formulario deja de pedirla.",
 } as const;
 
 /** Confirmar "Ya no me interesa" (`/lugar/[token]/salir`). Abrirla no cambia nada. */

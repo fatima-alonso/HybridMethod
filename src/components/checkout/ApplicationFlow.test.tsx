@@ -327,7 +327,7 @@ describe("ApplicationFlow (SDD §8.1, §8.4)", () => {
     expect(screen.getByText(/−\$1,080/)).toBeTruthy();
     expect(screen.getByText("Sin costo (cortesía)")).toBeTruthy();
     expect(screen.getByText(/El descuento aplica en cada renovación/)).toBeTruthy();
-    expect(screen.getByText(/no se te cobrará mientras tengas el descuento/)).toBeTruthy();
+    expect(screen.getByText(/No necesitas registrar una tarjeta/)).toBeTruthy();
 
     // Si quita el código, vuelve al precio normal.
     act(() => {

@@ -1407,6 +1407,7 @@ export function subscriptionDiscountEndedEmail(
     paragraphs: [
       `Hola ${input.customerName}, el descuento${code} de tu suscripción a ${input.programName} terminó.`,
       `Tu siguiente cobro, el ${input.renewsOn}, será de ${input.amount}, el precio normal de tu suscripción. Si no quieres continuar, puedes cancelar antes de esa fecha.`,
+      "Si te inscribiste sin tarjeta, registra una antes de esa fecha para no perder tu suscripción.",
     ],
     details: [
       ["Siguiente cobro", input.renewsOn],

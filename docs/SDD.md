@@ -3,9 +3,9 @@
 
 | | |
 |---|---|
-| **Versión** | 1.33 |
+| **Versión** | 1.34 |
 | **Estado** | Diseño técnico actualizado |
-| **Relacionado con** | SRS v1.22 |
+| **Relacionado con** | SRS v1.23 |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 
 ### Historial de cambios
@@ -20,6 +20,7 @@
 | 1.10 | 2026-11-25 | Fase 4, parte 2 (DECISIONS A25): §4 `contract-request`, `service-period`, `delivery` y `cron` services; §7.3 respuestas (`outcome`, 201/200, 409) y `pendingAction`; §7.8 festivos de la LFT, horario del cron y reintento de recordatorios. |
 | 1.9 | 2026-11-24 | Fase 4, confirmación de transferencias (DECISIONS A23): §4 `transfer-approval.service`; §7.6 conteo de intentos antes de comparar el PIN, respuestas y rate limits de la confirmación y la regeneración; §9.3 PIN de 6 a 12 dígitos solo con bcrypt. |
 | 1.20 | 2026-12-04 | Fase 7C, revisión de seguridad (DECISIONS A36): §4 `security-headers`; §9.5 encabezados de seguridad, CSP en Report-Only, rutas `POST` solo JSON, IP de los rate limits; §9.6 los códigos de verificación se borran un día después de vencer. |
+| 1.34 | 2026-12-30 | Suscripción de $0 sin tarjeta (DECISIONS A54): `payment_method_collection: "if_required"`. |
 | 1.33 | 2026-12-30 | Fase 17 (DECISIONS A53): §4 `places.service`, `waitlist.service`, `panel-waitlist.service`, `lugar/[token]` y `api/waitlist`; §5 PlaceQuota, WaitlistEntry, FriendInvitation, `Contract.placeReservedUntil` y `Subscription.endedByFailedPayment`; §6.2, §7.4, §7.6, §7.8, §7.9, §7.12, §8.12, §9.3 y §12. |
 | 1.32 | 2026-12-29 | Correos fuera de producción (DECISIONS A52): §6.2 y §9.1 `STAGING_EMAIL_TO`. |
 | 1.31 | 2026-12-29 | Fase 16 (DECISIONS A51): §4 `renewal-reminder.service`, `recordatorios/[token]` y `api/renewal-reminders`; §5 RenewalReminder, `Customer.renewalOptOutAt` y `ServicePeriod.remindRenewal`; §6.2 Renewal Reminder; §7.8 cron; §7.9 ficha; §7.11 baja; §8.11, §9.3, §10 y §12. |
@@ -894,7 +895,7 @@ El backend valida el programa, su disponibilidad, el Price correspondiente y que
 - El cliente de Stripe se crea una sola vez y se guarda en `Customer.stripeCustomerId`.
 - Respuestas de error: `401` sin sesión; `400` datos inválidos; `409` reglas de §7.3 o `payment_in_progress`; `422 program_unavailable`; `503 payments_unavailable` (sin Stripe, Price ausente o distinto, o error de Stripe). Rate limit: 10 por IP por hora.
 - La sesión usa el formulario de pago incrustado (`ui_mode: form`, DECISIONS A29): el navegador lo monta con `stripe.initCheckoutFormSdk` usando `clientSecret` y `publishableKey` (del mismo modo que la clave secreta; si no, 503) y confirma el pago con `returnUrl`. Al pagar, lleva al cliente a `/pago/exito`, que solo informa. No pide el nombre (ya está en el registro) y permite guardar la tarjeta en Stripe.
-- Cupones (Fase 7B, DECISIONS A34): la sesión lleva `allow_promotion_codes: true` en los dos modos y el formulario muestra el campo de código; el navegador nunca manda un importe ni un cupón, Stripe calcula el descuento. La página escucha el evento `change` del SDK para mostrar el descuento y el total. En modo `subscription`, `payment_method_collection: "always"`: siempre se pide la tarjeta, también con un 100 %.
+- Cupones (Fase 7B, DECISIONS A34): la sesión lleva `allow_promotion_codes: true` en los dos modos y el formulario muestra el campo de código; el navegador nunca manda un importe ni un cupón, Stripe calcula el descuento. La página escucha el evento `change` del SDK para mostrar el descuento y el total. En modo `subscription`, `payment_method_collection: "if_required"`: con un total de $0 no se pide tarjeta (DECISIONS A54); una sesión abierta de antes de ese cambio no se reutiliza.
 
 - Cupo (Fase 17, §7.12): sin lugar, `409 no_place`. La sesión vence a los 31 minutos (`expires_at`) y aparta el lugar 36 minutos. Con `savedData: true` en lugar de `fullName`, `whatsapp` y `privacyAccepted`, usa los datos guardados del correo de la sesión.
 

@@ -149,7 +149,7 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 7B (cupones) con PostgreSQL", 
     expect(res.body).toMatchObject({ status: "processed" });
   };
 
-  it("el Checkout acepta códigos en los dos modos; la suscripción siempre pide la tarjeta", async () => {
+  it("el Checkout acepta códigos en los dos modos; la suscripción solo pide tarjeta si hay algo que cobrar", async () => {
     const oneTime = await open("payment");
     expect(fake.sessions.get(oneTime.sessionId)?.params).toMatchObject({
       allow_promotion_codes: true,
@@ -163,8 +163,20 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 7B (cupones) con PostgreSQL", 
     const subscription = await open("subscription");
     expect(fake.sessions.get(subscription.sessionId)?.params).toMatchObject({
       allow_promotion_codes: true,
-      payment_method_collection: "always",
+      payment_method_collection: "if_required",
     });
+  });
+
+  it("no reutiliza una suscripción abierta que pedía la tarjeta siempre (A54)", async () => {
+    const first = await open("subscription");
+    fake.sessions.get(first.sessionId)!.params.payment_method_collection = "always";
+    const again = await checkout("subscription", "hm-run");
+    expect(again.status).toBe(200);
+    const { stripeCheckoutSessionId } = await prisma.contract.findUniqueOrThrow({
+      where: { id: first.contract.id },
+    });
+    expect(stripeCheckoutSessionId).not.toBe(first.sessionId);
+    expect(fake.sessions.get(first.sessionId)?.status).toBe("expired");
   });
 
   describe("pago único", () => {

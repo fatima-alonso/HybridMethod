@@ -266,13 +266,15 @@ async function openCheckoutSession(
     if (session.status === "complete") throw new CheckoutInProgressError(contract.reference);
     const samePrice = await sessionUsesPrice(stripe, session, priceId);
     // Una sesión abierta se reutiliza si cobra el mismo Price y es del formulario actual (una de
-    // `embedded_page`, de antes de A29, no se puede montar con el formulario nuevo).
+    // `embedded_page`, de antes de A29, no se puede montar con el formulario nuevo; una suscripción
+    // de antes de A54 pediría la tarjeta aunque el total sea $0).
     if (
       session.status === "open" &&
       session.client_secret &&
       samePrice &&
       session.mode === mode &&
-      session.ui_mode === "form"
+      session.ui_mode === "form" &&
+      (mode !== "subscription" || session.payment_method_collection === "if_required")
     ) {
       return session.client_secret;
     }
@@ -291,9 +293,8 @@ async function openCheckoutSession(
           // `invoice.paid` encuentra el contrato aunque llegue antes que `checkout.session.completed`.
           // La tarjeta queda guardada en la suscripción para las renovaciones (en Stripe, nunca aquí).
           subscription_data: { metadata, description },
-          // Siempre se pide la tarjeta, también con un cupón del 100 % (cortesía): así un cupón de
-          // "primer mes gratis" cobra el segundo mes (DECISIONS A34).
-          payment_method_collection: "always",
+          // Con un cupón que deja el total en $0 no se pide tarjeta (DECISIONS A54).
+          payment_method_collection: "if_required",
         }
       : {
           payment_intent_data: { metadata, description },

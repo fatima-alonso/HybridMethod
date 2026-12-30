@@ -759,6 +759,8 @@ Los correos se envían después de confirmar la transacción; un fallo se regist
 revierte nada.
 
 ### A34. Fase 7B: cupones de descuento y cortesías (2026-11-27)
+**La tarjeta en las suscripciones de $0 cambió en A54:** ya no se pide.
+
 Decisiones de la dueña del proyecto (B17, B18) y puntos que el SDD no definía, resueltos así al implementar. Todos son
 reversibles.
 
@@ -1314,6 +1316,17 @@ aviso del servidor como un error, sin cobrar nada. Por eso ese aviso pide actual
 
 **Aviso de privacidad:** datos de la lista y el correo que Ferro registra al invitar; fecha, 30 de diciembre de 2026. Las
 condiciones no cambian.
+
+### A54. Una suscripción de $0 no pide tarjeta (2026-12-30)
+Decisión de la dueña del proyecto al probar la Fase 17; reemplaza lo que decía A34. La suscripción se crea con
+`payment_method_collection: "if_required"`: el formulario pide la tarjeta hasta que se aplica un cupón que deja el total en
+$0. El pago único de $0 ya no la pedía.
+- **Amigos (100 % para siempre):** cada factura es de $0 y se paga sola, sin tarjeta. Cuentan como amigos igual que antes:
+  depende del pago de $0 con descuento, no de la tarjeta.
+- **Si Ferro le quita el cupón a alguien sin tarjeta,** o si un cupón del 100 % dura solo unos meses, el siguiente cobro
+  falla y sigue el camino de un pago fallido. Por eso "Tu descuento terminó" y el formulario piden registrar una tarjeta
+  antes, en "Administrar mi suscripción".
+- **Una suscripción abierta de antes del cambio** no se reutiliza: se expira y se abre otra.
 
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 

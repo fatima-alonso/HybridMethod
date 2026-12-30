@@ -183,7 +183,9 @@ export function CardPaymentStep({ checkout, onBack }: Props) {
             {discount.duration === "repeating" && discount.months
               ? CARD_STEP.discountDuration.repeating(discount.months)
               : CARD_STEP.discountDuration[discount.duration === "forever" ? "forever" : "once"]}
-            {discount.totalMinor === 0 ? ` ${CARD_STEP.courtesyCardNote}` : ""}
+            {discount.totalMinor === 0
+              ? ` ${CARD_STEP.courtesyCardNote[discount.duration === "forever" ? "forever" : "limited"]}`
+              : ""}
           </p>
         ) : null}
         {subscription ? <p className="text-sm text-bone/70">{CARD_STEP.subscriptionNote}</p> : null}
