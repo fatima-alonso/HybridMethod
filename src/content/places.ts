@@ -35,7 +35,6 @@ export const NO_PLACE_STEP = {
   question:
     "¿Quieres entrar a la lista de espera? Te avisamos por correo cuando haya un lugar para ti.",
   choiceLabel: "Guardaremos tu elección",
-  notCharged: "No se te cobró nada.",
   join: "Unirme a la lista",
   back: "Regresar",
 } as const;
@@ -111,8 +110,7 @@ export const DECLINE_PAGE = {
 
 export const WAITLIST_API_MESSAGES = {
   /** Solo se ve en una página abierta desde antes de publicar la Fase 17, que no conoce la lista. */
-  noPlace:
-    "Por ahora no hay lugares. No se te cobró nada. Actualiza la página para unirte a la lista de espera.",
+  noPlace: "Por ahora no hay lugares. Actualiza la página para unirte a la lista de espera.",
   alreadyHasPlace: "Ya tienes un lugar: regresa y elige cómo pagar.",
   offerUnavailable: OFFER_PAGE.unavailable,
   savedDataMissing: "No encontramos tus datos. Inscríbete otra vez en la página.",

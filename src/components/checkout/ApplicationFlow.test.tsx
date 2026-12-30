@@ -593,7 +593,7 @@ describe("lista de espera (Fase 17, DECISIONS A53)", () => {
     expect(document.activeElement).toBe(title);
     Reflect.deleteProperty(Element.prototype, "scrollIntoView");
     expect(screen.getByText("HM RUN · Suscripción mensual")).toBeTruthy();
-    expect(screen.getByText("No se te cobró nada.")).toBeTruthy();
+    expect(screen.queryByText(/cobró/)).toBeNull();
     expect(calls.map((call) => call.url)).not.toContain("/api/waitlist");
 
     reply("/api/waitlist", 200, joined);

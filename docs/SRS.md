@@ -495,7 +495,7 @@ Quien paga con pago único o transferencia recibe correos automáticos para que 
 ### RF-30. Cupo y lista de espera
 El entrenador trabaja con un número limitado de personas (DECISIONS B27, A53): al inicio, 10 clientes y, aparte, 5 amigos con un cupón de cortesía.
 - **Ocupan un lugar,** uno por persona: quien tiene un mes pagado vigente; quien no ha renovado, hasta el final del día 7 después de que terminó su mes; quien tiene una transferencia por confirmar o está pagando con tarjeta; quien tiene un lugar apartado, y el amigo invitado que no ha pagado. Quien canceló su suscripción lo libera al terminar su mes pagado.
-- **Sin lugares,** el cliente llena sus datos, verifica su correo y elige cómo pagar como siempre. Al continuar se le dice que no hay lugares y que no se le cobró nada, y puede unirse a la lista o regresar. Regresar no guarda nada.
+- **Sin lugares,** el cliente llena sus datos, verifica su correo y elige cómo pagar como siempre. Al continuar se le dice que no hay lugares, antes de abrir ningún formulario de pago, y puede unirse a la lista o regresar. Regresar no guarda nada.
 - **Al liberarse un lugar,** se aparta 48 horas para la primera persona de la lista y le llega un correo para continuar, sin llenar sus datos otra vez; solo confirma su correo con un código. Si no paga a tiempo, sale de la lista y sigue la siguiente. Nadie nuevo se adelanta a la lista.
 - **Salir de la lista:** desde la página o con "Ya no me interesa" en el correo. Abrir ese enlace no cambia nada; se confirma con un botón.
 - **Admitir:** el entrenador puede apartarle un lugar a quien quiera, aunque no sea su turno o el cupo esté lleno; la ventana se lo advierte. Si es su amigo, lo marca y usa un lugar de amigos.

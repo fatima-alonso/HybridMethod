@@ -1306,6 +1306,9 @@ apartado de la lista (48 horas); transferencia por confirmar; o pagando con tarj
   lo promete.
 - **Al publicar,** el cupo empieza en 10 y 5 con los clientes que ya hay; si son más, nadie pierde su lugar.
 
+**Sin "No se te cobró nada" (2026-12-30).** Pedido de la dueña del proyecto: la pantalla "Por ahora no hay lugares" sale antes
+del formulario de tarjeta, así que la frase de la maqueta sobraba.
+
 **Pestañas abiertas desde antes de publicar.** Tienen el código anterior y no conocen la lista: con el cupo lleno muestran el
 aviso del servidor como un error, sin cobrar nada. Por eso ese aviso pide actualizar la página. Visto al probar en staging.
 

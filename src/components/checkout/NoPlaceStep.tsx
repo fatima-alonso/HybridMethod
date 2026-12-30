@@ -25,7 +25,6 @@ export function NoPlaceStep({ choice, busy, error, onJoin, onBack }: Props) {
         <p className="text-sm text-bone/70">{NO_PLACE_STEP.choiceLabel}</p>
         <p className="mt-1 font-semibold">{choice}</p>
       </div>
-      <p className="font-semibold">{NO_PLACE_STEP.notCharged}</p>
       <div className="flex flex-col gap-3 sm:flex-row">
         <button
           type="button"
