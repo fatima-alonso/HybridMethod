@@ -431,7 +431,7 @@ describe.skipIf(!testDatabaseUrl)("Fase 17 (cupo y lista de espera) con PostgreS
     it("un turno que vence pasa a la siguiente persona, y la anterior sale de la lista", async () => {
       await paid("ana", PAID_AT);
       await join("beto", PAID_AT);
-      await join("caro", PAID_AT);
+      await join("caro", new Date(PAID_AT.getTime() + 1000));
       const start = at("2027-02-10T16:00:00Z");
       expect(await advanceWaitlist(prisma, start)).toBe(1);
       const token = tokenOf(offer());
@@ -455,7 +455,7 @@ describe.skipIf(!testDatabaseUrl)("Fase 17 (cupo y lista de espera) con PostgreS
     it("si el correo se rechaza, sigue en la lista y se intenta con la siguiente persona", async () => {
       await paid("ana", PAID_AT);
       await join("beto", PAID_AT);
-      await join("caro", PAID_AT);
+      await join("caro", new Date(PAID_AT.getTime() + 1000));
       offerMail.mockRejectedValueOnce(new EmailDeliveryError("rechazado"));
       const later = at("2027-02-10T16:00:00Z");
       expect(await advanceWaitlist(prisma, later)).toBe(1);
