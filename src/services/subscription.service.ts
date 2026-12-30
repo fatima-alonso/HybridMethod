@@ -188,3 +188,14 @@ export async function upsertSubscription(
   });
   return { kind: "synced", subscription, previousStatus: null, previous: null };
 }
+
+/**
+ * La suscripción terminó porque ningún cobro pasó: el lugar del cliente se guarda 7 días, como el de
+ * quien no renueva (Fase 17, DECISIONS A53).
+ */
+export async function markEndedByFailedPayment(contractId: string, db: Db): Promise<void> {
+  await db.subscription.updateMany({
+    where: { contractId },
+    data: { endedByFailedPayment: true },
+  });
+}

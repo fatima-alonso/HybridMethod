@@ -5,6 +5,7 @@ import type { TestGuide } from "@/lib/test-guides";
 import {
   dailySummaryEmail,
   extraPaymentAlertEmail,
+  friendInvitationEmail,
   initialTestsEmail,
   paymentFailedAlertEmail,
   paymentFailedEmail,
@@ -12,6 +13,7 @@ import {
   paymentReceivedEmail,
   emailChangeCodeEmail,
   panelLoginCodeEmail,
+  placeOfferEmail,
   planDeliveryEmail,
   purchaseConfirmationEmail,
   renewalReminderEmail,
@@ -31,11 +33,13 @@ import {
   type DailySummaryEmailInput,
   type EmailContent,
   type ExtraPaymentAlertEmailInput,
+  type FriendInvitationEmailInput,
   type InitialTestsEmailInput,
   type PaymentFailedAlertEmailInput,
   type PaymentFailedEmailInput,
   type PaymentNotCompletedEmailInput,
   type PaymentReceivedEmailInput,
+  type PlaceOfferEmailInput,
   type PlanDeliveryEmailInput,
   type PurchaseConfirmationEmailInput,
   type RenewalReminderEmailInput,
@@ -258,6 +262,20 @@ export function sendRenewalReminderEmail(
   input: RenewalReminderEmailInput & { to: string },
 ): Promise<EmailResult> {
   return sendEmail({ to: input.to, ...renewalReminderEmail(input) });
+}
+
+/** Place Offer (cliente): hay un lugar apartado para él, de la lista de espera (Fase 17, A53). */
+export function sendPlaceOfferEmail(
+  input: PlaceOfferEmailInput & { to: string },
+): Promise<EmailResult> {
+  return sendEmail({ to: input.to, ...placeOfferEmail(input) });
+}
+
+/** Friend Invitation: Ferro invitó a un amigo desde el panel (Fase 17, A53). */
+export function sendFriendInvitationEmail(
+  input: FriendInvitationEmailInput & { to: string },
+): Promise<EmailResult> {
+  return sendEmail({ to: input.to, ...friendInvitationEmail(input) });
 }
 
 /** Renewal Successful (Ferro): renovación cobrada, con su botón de entrega (RF-08, RF-17). */

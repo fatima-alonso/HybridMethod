@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 
 import { PAYMENT_STEP } from "@/content/checkout";
 import { buttonPrimary } from "@/components/shared/styles";
@@ -18,6 +18,12 @@ export function methodPrice(program: ProgramOption, method: PaymentMethodId): `$
 
 type Props = {
   program: ProgramOption;
+  /** Forma de pago ya elegida (al regresar, o la que se guardó en la lista de espera). */
+  initialMethod?: PaymentMethodId;
+  /** Aviso arriba de las opciones (p. ej. los pasos del cupón de un amigo de Ferro). */
+  note?: ReactNode;
+  /** Texto del botón para regresar (por defecto, "Cambiar mis datos"). */
+  backLabel?: string;
   busy?: boolean;
   error?: string | null;
   onConfirm: (method: PaymentMethodId) => void;
@@ -30,12 +36,15 @@ type Props = {
  */
 export function PaymentMethodStep({
   program,
+  initialMethod = "transfer",
+  note = null,
+  backLabel = PAYMENT_STEP.back,
   busy = false,
   error = null,
   onConfirm,
   onBack,
 }: Props) {
-  const [method, setMethod] = useState<PaymentMethodId>("transfer");
+  const [method, setMethod] = useState<PaymentMethodId>(initialMethod);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -50,6 +59,7 @@ export function PaymentMethodStep({
       <div className="border-2 border-bone/25 p-4">
         <span className="font-display text-2xl font-bold uppercase">{program.name}</span>
       </div>
+      {note}
 
       <form
         method="post"
@@ -118,7 +128,7 @@ export function PaymentMethodStep({
         onClick={onBack}
         className="text-sm font-semibold text-bone/70 underline underline-offset-4 hover:text-volt"
       >
-        {PAYMENT_STEP.back}
+        {backLabel}
       </button>
     </div>
   );

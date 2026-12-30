@@ -7,12 +7,11 @@ import {
   getVerificationSession,
   jsonError,
   jsonOk,
-  parseJsonBody,
   rateLimited,
   unexpectedError,
 } from "@/lib/http";
 import { consumeRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
-import { checkoutRequestSchema } from "@/lib/validations";
+import { checkoutRequestSchema, savedCheckoutRequestSchema } from "@/lib/validations";
 import { requestCheckout } from "@/services/checkout.service";
 import {
   ActivePeriodError,
@@ -23,6 +22,8 @@ import {
   ProgramUnavailableError,
   SubscriptionActiveError,
 } from "@/services/errors";
+
+import { parseContractBody, placeErrorResponse } from "../_lib/contract-request";
 
 /**
  * `POST /api/checkout` (RF-07, RF-08, SDD §7.4, DECISIONS A26, A31): pago único (`mode: "payment"`) o
@@ -48,7 +49,11 @@ export async function POST(request: NextRequest) {
     const ipLimit = await consumeRateLimit(RATE_LIMITS.checkoutCreateIp, ip);
     if (!ipLimit.allowed) return rateLimited(ipLimit.retryAfterSeconds);
 
-    const body = await parseJsonBody(request, checkoutRequestSchema);
+    const body = await parseContractBody(
+      request,
+      { full: checkoutRequestSchema, saved: savedCheckoutRequestSchema },
+      session.email,
+    );
     if (!body.ok) return body.response;
 
     const { contract, program, outcome, clientSecret, publishableKey, returnUrl } =
@@ -110,6 +115,6 @@ export async function POST(request: NextRequest) {
     if (error instanceof PendingNotCardError) {
       return jsonError(409, "pending_contract_exists", CONTRACT_RULE_MESSAGES.pendingNotCard);
     }
-    return unexpectedError("checkout.create", error);
+    return placeErrorResponse(error) ?? unexpectedError("checkout.create", error);
   }
 }

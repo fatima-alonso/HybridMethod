@@ -123,12 +123,29 @@ export const transferRequestSchema = applicationSchema.omit({ email: true }).ext
 export type TransferRequestBody = z.input<typeof transferRequestSchema>;
 
 /**
+ * Quien continúa desde el correo "Ya hay un lugar para ti" no llena sus datos otra vez: el servidor usa
+ * los guardados del correo verificado (Fase 17, DECISIONS A53).
+ */
+const savedDataFields = {
+  savedData: z.literal(true),
+  program: z.enum(PROGRAM_SLUGS, { error: "Elige un programa." }),
+  pendingAction: z.enum(["continue", "change"]).optional(),
+};
+export const savedTransferRequestSchema = z.object(savedDataFields);
+export type SavedTransferRequestBody = z.input<typeof savedTransferRequestSchema>;
+
+/**
  * `POST /api/checkout` (DECISIONS A26, A31): lo mismo que una transferencia más `mode`:
  * `payment` (pago único, Fase 5) o `subscription` (suscripción mensual, Fase 6). El Price y el
  * importe los decide el servidor con el programa de la BD (SDD §9.2).
  */
 export const checkoutRequestSchema = transferRequestSchema.extend({
   mode: z.enum(["payment", "subscription"], { error: "Modalidad de pago no disponible." }),
+});
+
+export const savedCheckoutRequestSchema = z.object({
+  ...savedDataFields,
+  mode: checkoutRequestSchema.shape.mode,
 });
 
 export type CheckoutMode = z.infer<typeof checkoutRequestSchema>["mode"];
@@ -234,6 +251,45 @@ export const panelTransferConfirmSchema = z.object({
   amount: z
     .string({ error: "Vuelve a cargar la página." })
     .regex(/^\d{1,8}\.\d{2}$/, "Vuelve a cargar la página."),
+  pin: approvalPinSchema,
+});
+
+// ─── Lista de espera (Fase 17, DECISIONS A53) ───────────────────────────────
+
+/** `POST /api/waitlist`: el formulario, sin el correo, y la forma de pago elegida. */
+export const waitlistJoinSchema = applicationSchema.omit({ email: true }).extend({
+  paymentType: z.enum(["transfer", "one_time", "subscription"], { error: "Elige cómo pagar." }),
+});
+export type WaitlistJoinBody = z.input<typeof waitlistJoinSchema>;
+
+/** `POST /api/waitlist/continue` y `/decline`: el token del correo. */
+export const waitlistTokenSchema = z.object({
+  token: z.string({ error: "Falta el enlace." }).min(1, "Falta el enlace.").max(128),
+});
+
+/** `POST /api/panel/waitlist/admit`. `confirmOver`: la ventana advirtió que el cupo está lleno. */
+export const panelAdmitSchema = z.object({
+  entryId: z.uuid({ error: "Vuelve a cargar la página." }),
+  friend: z.boolean(),
+  confirmOver: z.boolean(),
+});
+
+export const panelInviteSchema = z.object({ email: emailSchema, confirmOver: z.boolean() });
+
+export const panelInvitationRemoveSchema = z.object({
+  invitationId: z.uuid({ error: "Vuelve a cargar la página." }),
+});
+
+export const MAX_QUOTA = 200;
+const quotaNumber = z
+  .number({ error: "Escribe un número." })
+  .int("Escribe un número entero.")
+  .min(0, "No puede ser menor que 0.")
+  .max(MAX_QUOTA, `Puede ser hasta ${MAX_QUOTA}.`);
+
+export const panelQuotaSchema = z.object({
+  clients: quotaNumber,
+  friends: quotaNumber,
   pin: approvalPinSchema,
 });
 

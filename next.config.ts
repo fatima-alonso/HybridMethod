@@ -42,6 +42,11 @@ const nextConfig: NextConfig = {
         headers: PRIVATE_HEADERS,
       },
       {
+        // Lugar apartado de la lista de espera (Fase 17, DECISIONS A53): token en la URL.
+        source: "/lugar/:token*",
+        headers: PRIVATE_HEADERS,
+      },
+      {
         // Panel de Ferro y su API (Fase 9, DECISIONS A43): exigen sesión, nunca se indexan ni se
         // guardan en caché, y no envían la URL como Referer.
         source: "/panel/:path*",

@@ -16,6 +16,7 @@ import {
 import { sendExtraPaymentAlertEmail, sendPaymentNotCompletedEmail } from "./email.service";
 import { sendPaidNotifications } from "./payment-notifications.service";
 import { recordFailedStripePayment, recordStripePayment } from "./payment.service";
+import { releaseCheckoutPlace, reservePlaceForAsyncPayment } from "./places.service";
 import { createServicePeriod, nextOneMonthPeriod } from "./service-period.service";
 import {
   sendSubscriptionNotices,
@@ -37,6 +38,8 @@ import {
   type ContractWithRelations,
   type Handled,
 } from "./stripe-webhook-shared";
+
+import { advanceWaitlistQuietly } from "./waitlist.service";
 
 /**
  * Webhooks de Stripe (RF-07, RN-11, SDD §7.5, DECISIONS A6, A26).
@@ -113,12 +116,14 @@ export async function processStripeEvent(
   if (!handled) return { status: "duplicate" };
   if (handled.after) await handled.after(db);
   await sendSubscriptionNotices(notices, db);
+  // Un evento puede liberar un lugar: una suscripción que terminó o un pago con el cupón de amigos (A53).
+  await advanceWaitlistQuietly(db, now);
   if (handled.status === "failed") return { status: "failed", note: handled.note ?? "" };
   return { status: handled.status, note: handled.note };
 }
 
 async function dispatch(event: Stripe.Event, context: SubscriptionEventContext): Promise<Handled> {
-  const { tx } = context;
+  const { tx, now } = context;
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object;
@@ -132,6 +137,8 @@ async function dispatch(event: Stripe.Event, context: SubscriptionEventContext):
       }
       if (session.payment_status === "unpaid") {
         // Pago asíncrono (p. ej. OXXO): se espera `async_payment_succeeded` o `_failed`.
+        const contract = await lockSessionContract(session, tx);
+        if (contract) await reservePlaceForAsyncPayment(contract.id, tx, now);
         return { status: "processed", note: "awaiting_async_payment" };
       }
       return { status: "ignored", note: `payment_status_${session.payment_status}` };
@@ -377,6 +384,7 @@ async function failAsyncCheckout(
   );
   // La sesión ya no sirve: el siguiente intento abre otra.
   await detachCheckoutSession(contract.id, session.id, tx);
+  await releaseCheckoutPlace(contract.id, tx);
   await recordAudit(
     {
       actor: "stripe",

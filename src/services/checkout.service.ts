@@ -20,8 +20,15 @@ import {
   PendingNotCardError,
   ProgramUnavailableError,
 } from "./errors";
+import {
+  assertPlace,
+  CHECKOUT_SESSION_MINUTES,
+  lockPlaces,
+  reservePlaceForCheckout,
+} from "./places.service";
 import { verifyProgramPrice } from "./stripe-catalog.service";
 import type { RequestContext } from "./transfer.service";
+import { advanceWaitlistQuietly } from "./waitlist.service";
 
 /**
  * Pago con tarjeta con Stripe Checkout: pago único (RF-07, SDD §8.2, DECISIONS A26) y suscripción
@@ -110,13 +117,14 @@ function checkoutPublishableKey(): string {
  * Pago con tarjeta (SDD §7.4):
  * 1. Comprueba que el programa pedido esté activo y que su Price de Stripe valga `monthlyPrice`
  *    (pago único) o `subscriptionPrice` (suscripción).
- * 2. En una transacción con el candado del cliente: crea o actualiza el cliente y resuelve la
+ * 2. En una transacción con el candado del cupo y el del cliente: crea o actualiza el cliente,
+ *    comprueba que haya lugar (si no, no guarda nada; Fase 17, A53), lo aparta y resuelve la
  *    contratación (nuevo, reutilizado, retomado o cambiado; SDD §7.3). Si el pendiente cambió de
  *    una transferencia, invalida su enlace; si tenía otra sesión de Checkout, la suelta.
  * 3. Reutiliza la sesión abierta del contrato o crea una nueva y la guarda en el contrato.
  *
  * Lanza `PaymentsUnavailableError` (sin Stripe o con un Price que no coincide),
- * `CheckoutInProgressError`, `PendingNotCardError` y los errores de las reglas de contratación.
+ * `NoPlaceError`, `CheckoutInProgressError`, `PendingNotCardError` y los errores de las reglas de contratación.
  */
 export async function requestCheckout(
   input: CheckoutRequestInput,
@@ -142,9 +150,13 @@ export async function requestCheckout(
     whatsapp: input.whatsapp,
   };
 
+  // Antes que nadie nuevo, los lugares libres son de quienes esperan.
+  await advanceWaitlistQuietly(db, now);
   const resolved = await db.$transaction(async (tx) => {
+    await lockPlaces(tx);
     const customer = await upsertVerifiedCustomer(customerData, tx);
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${customer.id}, 0))`;
+    await assertPlace(customer.id, tx, now);
 
     const result = await resolveContractRequest(
       {
@@ -162,6 +174,8 @@ export async function requestCheckout(
       // Retomó un pendiente de otra modalidad: se le pide elegir "cambiar".
       throw new PendingNotCardError(contract.reference, contract.paymentType);
     }
+
+    await reservePlaceForCheckout(contract.id, tx, now);
 
     let staleSessionId: string | null = null;
     if (result.outcome === "changed") {
@@ -296,6 +310,8 @@ async function openCheckoutSession(
     // Códigos de descuento que Ferro crea en Stripe (Fase 7B, DECISIONS A34): el formulario muestra el
     // campo y Stripe calcula el descuento; el importe nunca sale del navegador.
     allow_promotion_codes: true,
+    // El lugar se aparta mientras el formulario está abierto: si se deja a medias, se libera (A53).
+    expires_at: Math.floor(Date.now() / 1000) + CHECKOUT_SESSION_MINUTES * 60,
     locale: "es-419",
     // Formulario de pago de Stripe incrustado en la landing, configurado en Checkout Studio
     // (DECISIONS A27, A29). El nombre no se pide: ya está en el registro.

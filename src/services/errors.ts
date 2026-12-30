@@ -261,6 +261,64 @@ export class RenewalLinkUnavailableError extends ServiceError {
   }
 }
 
+// ─── Cupo y lista de espera (Fase 17, DECISIONS A53) ────────────────────────
+
+/** No hay lugar para este cliente: no se guardó nada y se le ofrece la lista de espera. */
+export class NoPlaceError extends ServiceError {
+  constructor(
+    /** Lo que eligió, si ya estaba en la lista. Solo se le muestra a su dueño (correo verificado). */
+    public readonly waiting: {
+      programSlug: string;
+      programName: string;
+      paymentType: string;
+    } | null,
+  ) {
+    super("No hay lugares disponibles.", "no_place");
+  }
+}
+
+/** Ya tiene un lugar: no hace falta que espere en la lista, ni que Ferro lo invite. */
+export class AlreadyHasPlaceError extends ServiceError {
+  constructor() {
+    super("Ya tiene un lugar.", "already_has_place");
+  }
+}
+
+/** El enlace del lugar apartado no existe, venció o ya se usó (al cliente se le dice lo mismo). */
+export class OfferUnavailableError extends ServiceError {
+  constructor() {
+    super("El lugar apartado ya no está disponible.", "offer_unavailable");
+  }
+}
+
+/** La lista cambió desde que Ferro la vio: ya no está en espera, o la invitación ya no existe. */
+export class StaleWaitlistError extends ServiceError {
+  constructor() {
+    super("La lista de espera cambió desde que se mostró.", "stale_waitlist");
+  }
+}
+
+/** El cupo se llenó mientras Ferro veía la ventana, que no se lo advirtió. */
+export class QuotaFullError extends ServiceError {
+  constructor() {
+    super("El cupo está lleno.", "quota_full");
+  }
+}
+
+/** Ese correo no se puede invitar: ya está invitado o ya está en la lista. */
+export class CannotInviteError extends ServiceError {
+  constructor(public readonly reason: "already_invited" | "in_waitlist") {
+    super(`No se puede invitar ese correo (${reason}).`, "cannot_invite");
+  }
+}
+
+/** No hay datos guardados del cliente de la sesión. */
+export class SavedDataMissingError extends ServiceError {
+  constructor() {
+    super("El cliente no tiene datos guardados.", "saved_data_missing");
+  }
+}
+
 /** Los resultados no son válidos o están incompletos; `fields` trae un mensaje por campo. */
 export class InvalidTestResultsError extends ServiceError {
   constructor(public readonly fields: Record<string, string>) {

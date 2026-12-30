@@ -404,7 +404,7 @@ manda a los clientes de pago único y transferencia los recordatorios de renovac
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/daily
 ```
 
-## Panel de Ferro (Fases 9 a 16)
+## Panel de Ferro (Fases 9 a 17)
 
 `/panel` es solo para Ferro (DECISIONS B20, A43). Entra con su correo (`PANEL_LOGIN_EMAIL`), un código de un
 solo uso que le llega ahí y su PIN (`FERRO_APPROVAL_PIN_HASH`); la sesión dura 14 días en su dispositivo.
@@ -422,6 +422,9 @@ correo nuevo (DECISIONS A50). En local, ese código también aparece en la conso
 
 La ficha también dice qué recordatorios de renovación se enviaron, cuál sigue y si el cliente pidió no recibirlos
 (DECISIONS A51).
+
+En Lista de espera se ven los lugares ocupados y apartados, y desde ahí admite, invita a un amigo y cambia el cupo con su
+PIN (DECISIONS A53). Quien paga $0 con un cupón ocupa un lugar de amigos.
 
 Las pruebas iniciales se piden solas con el pago (cliente nuevo, cambio de programa o regreso tras un mes o más,
 DECISIONS A48) y el cliente queda en "Esperando pruebas" hasta que las envía. Las guías en PDF que se adjuntan van en

@@ -1,6 +1,6 @@
 # Plan de desarrollo — THE HYBRID METHOD (MVP)
 
-Basado en SRS v1.21 y SDD v1.32 (ya incluyen las decisiones A1–A12, A14–A37 y A42–A52). Una fase por sesión de Claude Code → un PR por fase.
+Basado en SRS v1.22 y SDD v1.33 (ya incluyen las decisiones A1–A12, A14–A37 y A42–A53). Una fase por sesión de Claude Code → un PR por fase.
 Estado: ⬜ pendiente · 🟡 en curso · ✅ terminada
 
 Desde el 2026-11-24 ninguna fase está bloqueada por una decisión: Ferro respondió B1–B12 (DECISIONS A17–A22).
@@ -537,12 +537,12 @@ Pedido de Ferro, diseño visto con la dueña del proyecto el 2026-12-28 (DECISIO
   migración `20261229120000_renewal_reminders` agrega una tabla y dos columnas, y marca los meses que ya terminaron para que
   nunca lleven recordatorios. **Falta antes de publicar:** probar en staging con la checklist de `docs/LANZAMIENTO.md` §7.
 
-## Fase 17 — Cupo y lista de espera de clientes ⬜ (RF-04, RF-06, RF-25)
+## Fase 17 — Cupo y lista de espera de clientes ✅ (RF-06, RF-14, RF-17, RF-25, RF-29, RF-30)
 Idea de la dueña del proyecto, maqueta aprobada por ella el 2026-12-28 (DECISIONS B27):
-`docs/mockups/lista-de-espera-propuesta.png`. Sin construir. Se trabaja en su propia sesión y PR, después de la Fase 16. No es
+`docs/mockups/lista-de-espera-propuesta.png`. No es
 la lista de quienes esperan enviar sus pruebas (Fase 13).
 
-- **Cupo:** 10 clientes activos y, aparte, 5 amigos de Ferro con el cupón `HYBRIDFRIENDS` (100 %, cortesía).
+- **Cupo:** 10 clientes activos y, aparte, 5 amigos de Ferro con un cupón del 100 % (cortesía).
 - **Con el cupo lleno,** el cliente llena sus datos, verifica su correo y elige programa y forma de pago como hoy. Al
   continuar, la página le dice que no hay lugares, no cobra nada y ofrece "Unirme a la lista" y "Regresar" (a elegir cómo
   pagar, sin guardar nada). Las renovaciones de los clientes actuales no pasan por la lista.
@@ -577,6 +577,9 @@ la lista de quienes esperan enviar sus pruebas (Fase 13).
 - **Aviso de privacidad:** agregar los datos que se guardan de quien está en la lista.
 - **Pruebas:** último lugar con dos solicitudes a la vez, renovaciones con el cupo lleno, turno vencido, admitir fuera de turno y
   sobre el cupo, límites del día 7 y 8, cambiar el cupo (PIN, subir y bajar), amigo con y sin cupón, amigo invitado (correo verificado, otro correo, invitación quitada), transferencias pendientes, salir de la lista y permisos del panel.
+- **Hecho (2026-12-30, DECISIONS A53):** todo lo anterior. La migración `20261230120000_places_waitlist` agrega tres tablas y dos
+  columnas; el cupo empieza en 10 y 5. Un lugar de amigos se reconoce porque se pagó $0 con un cupón, no por el texto del
+  código. **Falta antes de publicar:** probar en staging con la checklist de `docs/LANZAMIENTO.md` §7.
 
 ## Para después (sin fase)
 - Actualizar también en Stripe el nombre y el WhatsApp que un cliente cambia al volver a contratar; un fallo de Stripe ahí no

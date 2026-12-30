@@ -77,6 +77,22 @@ enum RenewalReminderKind {
   after_7_days
 }
 
+/// Lista de espera (Fase 17, DECISIONS A53). `waiting` y `offered` son las entradas abiertas; `offered`
+/// tiene un lugar apartado hasta `offerExpiresAt`.
+enum WaitlistStatus {
+  waiting
+  offered
+  joined
+  expired
+  left
+}
+
+/// De qué cupo sale un lugar: el de clientes o el de amigos de Ferro.
+enum PlaceKind {
+  client
+  friend
+}
+
 enum WebhookEventStatus {
   received
   processed
@@ -105,6 +121,7 @@ model Customer {
   otpVerifications OTPVerification[]
   planBlocks       PlanBlock[]
   initialTests     InitialTest[]
+  waitlistEntries  WaitlistEntry[]
 
   @@map("customers")
 }
@@ -130,11 +147,12 @@ model Program {
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 
-  contracts      Contract[]
-  subscriptions  Subscription[]
-  servicePeriods ServicePeriod[]
-  planBlocks     PlanBlock[]
-  initialTests   InitialTest[]
+  contracts       Contract[]
+  subscriptions   Subscription[]
+  servicePeriods  ServicePeriod[]
+  planBlocks      PlanBlock[]
+  initialTests    InitialTest[]
+  waitlistEntries WaitlistEntry[]
 
   @@map("programs")
 }
@@ -156,6 +174,9 @@ model Contract {
   serviceEndDate          DateTime?
   /// Última actividad mientras está pendiente; a los 7 días sin actividad vence (DECISIONS A20).
   lastActivityAt          DateTime       @default(now())
+  /// Hasta cuándo aparta un lugar del cupo un pago con tarjeta sin terminar (Fase 17, DECISIONS A53).
+  /// Solo cuenta mientras el contrato está pendiente.
+  placeReservedUntil      DateTime?
   createdAt               DateTime       @default(now())
   updatedAt               DateTime       @updatedAt
 
@@ -345,6 +366,9 @@ model Subscription {
   currentPeriodStart   DateTime?
   currentPeriodEnd     DateTime?
   cancelAtPeriodEnd    Boolean            @default(false)
+  /// Se canceló porque ningún cobro pasó: su lugar se guarda como el de quien no renueva. Si la canceló
+  /// el cliente, se libera al terminar (Fase 17, DECISIONS A53).
+  endedByFailedPayment Boolean            @default(false)
   /// La suscripción tiene un cupón aplicado ahora (Fase 7B): al quitarse se avisa (A34).
   hasDiscount          Boolean            @default(false)
   /// Código promocional del cupón vigente, si lo hay.
@@ -487,6 +511,57 @@ model RenewalReminder {
 
   @@unique([servicePeriodId, kind])
   @@map("renewal_reminders")
+}
+
+/// Cupo (Fase 17, DECISIONS A53). Una sola fila (`id` = 1), que creó la migración con 10 y 5. Ferro la
+/// cambia desde el panel con su PIN.
+model PlaceQuota {
+  id        Int      @id @default(1)
+  clients   Int      @default(10)
+  friends   Int      @default(5)
+  updatedAt DateTime @updatedAt
+
+  @@map("place_quota")
+}
+
+/// Lista de espera de clientes (Fase 17, DECISIONS A53). El orden es el de `createdAt`. Cada cliente
+/// tiene como máximo una entrada abierta (índice parcial en la migración).
+model WaitlistEntry {
+  id             String         @id @default(uuid()) @db.Uuid
+  customerId     String         @db.Uuid
+  programId      String         @db.Uuid
+  paymentType    PaymentType
+  status         WaitlistStatus @default(waiting)
+  /// Cupo del que sale el lugar apartado. `friend` si Ferro lo admitió como amigo.
+  kind           PlaceKind      @default(client)
+  /// SHA-256 del token del correo "Ya hay un lugar para ti"; el token en claro nunca se guarda.
+  tokenHash      String?        @unique
+  offeredAt      DateTime?
+  offerExpiresAt DateTime?
+  closedAt       DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  program  Program  @relation(fields: [programId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([customerId])
+  @@index([programId])
+  @@map("waitlist_entries")
+}
+
+/// Amigo que Ferro invitó por correo (Fase 17, DECISIONS A53): aparta un lugar de amigos hasta que paga
+/// (`joinedAt`) o Ferro quita la invitación (se borra la fila).
+model FriendInvitation {
+  id        String    @id @default(uuid()) @db.Uuid
+  /// Normalizado, como `Customer.email`. Solo hay una invitación abierta por correo (índice parcial).
+  email     String
+  joinedAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+  @@map("friend_invitations")
 }
 
 /// Contadores de rate limit por ventana fija (DECISIONS A16). Se guardan en la BD porque en

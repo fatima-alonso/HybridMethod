@@ -5,7 +5,11 @@ import { usePathname } from "next/navigation";
 
 import { Logo } from "@/components/shared/Logo";
 import { PANEL_NAV } from "@/content/panel";
-import { PANEL_CUSTOMERS_PATH, PANEL_TRANSFERS_PATH } from "@/utils/panel-links";
+import {
+  PANEL_CUSTOMERS_PATH,
+  PANEL_TRANSFERS_PATH,
+  PANEL_WAITLIST_PATH,
+} from "@/utils/panel-links";
 
 import { LogoutButton } from "./LogoutButton";
 
@@ -13,6 +17,7 @@ import { LogoutButton } from "./LogoutButton";
 const LINKS = [
   { href: PANEL_CUSTOMERS_PATH, label: PANEL_NAV.customers, icon: UsersIcon },
   { href: PANEL_TRANSFERS_PATH, label: PANEL_NAV.transfers, icon: TransferIcon },
+  { href: PANEL_WAITLIST_PATH, label: PANEL_NAV.waitlist, icon: WaitlistIcon },
 ] as const;
 
 /**
@@ -85,13 +90,13 @@ export function PanelNav({ activePath }: { activePath: string | null }) {
         aria-label={`${PANEL_NAV.label} (móvil)`}
         className="fixed inset-x-0 bottom-0 z-30 border-t border-bone/15 bg-ink-soft pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <ul className="grid grid-cols-3">
+        <ul className="grid grid-cols-4">
           {LINKS.map(({ href, label, icon: Icon }) => (
             <li key={href}>
               <Link
                 href={href}
                 aria-current={isActive(href) ? "page" : undefined}
-                className="flex min-h-16 flex-col items-center justify-center gap-1 font-display text-sm font-semibold tracking-wide uppercase aria-[current=page]:text-volt"
+                className="flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-center font-display text-sm leading-tight font-semibold tracking-wide uppercase aria-[current=page]:text-volt"
               >
                 <Icon />
                 {label}
@@ -101,7 +106,7 @@ export function PanelNav({ activePath }: { activePath: string | null }) {
           <li>
             <LogoutButton
               scope="this_device"
-              className="flex min-h-16 w-full flex-col items-center justify-center font-display text-sm font-semibold tracking-wide uppercase disabled:opacity-60"
+              className="flex min-h-16 w-full flex-col items-center justify-center px-1 font-display text-sm leading-tight font-semibold tracking-wide uppercase disabled:opacity-60"
             />
           </li>
         </ul>
@@ -125,6 +130,24 @@ function UsersIcon() {
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
       <circle cx="9" cy="7" r="4" />
       <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+    </svg>
+  );
+}
+
+function WaitlistIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="size-6"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
     </svg>
   );
 }

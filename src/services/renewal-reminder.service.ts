@@ -14,6 +14,7 @@ import { getPrisma, type Db } from "@/lib/prisma";
 import { businessDate, type DateString } from "@/utils/business-calendar";
 import { formatBusinessDate } from "@/utils/format";
 import { renewalReminderDates, renewalReminderFor } from "@/utils/renewal-reminder";
+import { isPlaceHeld } from "@/utils/places";
 import { buildWhatsAppLink } from "@/utils/whatsapp";
 
 import { recordAudit } from "./audit.service";
@@ -168,6 +169,8 @@ async function sendReminder(
       firstName: firstNameOf(customer),
       programName: period.program.name,
       endsOn: formatBusinessDate(period.endDate),
+      // Si salió tarde, su lugar ya se liberó y el correo no lo promete (Fase 17, DECISIONS A53).
+      placeHeldUntil: isPlaceHeld(period.endDate, now) ? formatBusinessDate(now) : null,
       renewUrl: `${APP_URL}${applicationHref(period.program.slug)}`,
       whatsappUrl: FERRO_WHATSAPP_NUMBER
         ? buildWhatsAppLink(

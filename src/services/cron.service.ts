@@ -12,6 +12,7 @@ import { purgeOldTestResults, sendTestsReminders } from "./initial-tests-jobs.se
 import { sendRenewalReminders } from "./renewal-reminder.service";
 import { purgeOldSessions } from "./session.service";
 import { purgeOldVerificationCodes } from "./verification.service";
+import { advanceWaitlistQuietly } from "./waitlist.service";
 
 /**
  * Tareas diarias (SDD §7.8). Las ejecuta `GET /api/cron/daily` (Vercel Cron, una vez al día).
@@ -33,6 +34,8 @@ export type DailyJobsResult = {
   sessionsPurged: number;
   /** Pruebas iniciales borradas a los 12 meses del último mes pagado (A48). */
   testsPurged: number;
+  /** Lugares libres que se le ofrecieron a la lista de espera (Fase 17, A53). */
+  placesOffered: number;
   /** Recordatorios de pruebas iniciales que salieron (A48). */
   testsReminded: number;
   /** Recordatorios de renovación que salieron (Fase 16, A51). */
@@ -54,6 +57,7 @@ export async function runDailyJobs(
   const sessionsPurged = await purgeOldSessions(db, now);
   const testsPurged = await purgeOldTestResults(db, now);
   // Al final: los correos son lo único que depende de un servicio externo. El resumen ya cuenta los cambios de hoy.
+  const placesOffered = await advanceWaitlistQuietly(db, now);
   const testsReminded = await sendTestsReminders(db, now);
   const renewalsReminded = await sendRenewalReminders(db, now);
   const summarySent = await sendDailySummary(db, now);
@@ -65,6 +69,7 @@ export async function runDailyJobs(
     otpCodesPurged,
     sessionsPurged,
     testsPurged,
+    placesOffered,
     testsReminded,
     renewalsReminded,
     summarySent,

@@ -558,3 +558,116 @@ describe("ApplicationFlow (SDD §8.1, §8.4)", () => {
     );
   });
 });
+
+describe("lista de espera (Fase 17, DECISIONS A53)", () => {
+  const noPlace = (waiting: object | null = null) => ({
+    success: false,
+    error: "no_place",
+    message: "Por ahora no hay lugares.",
+    waiting,
+  });
+  const joined = {
+    success: true,
+    firstName: "Ana",
+    email: "ana@example.com",
+    programName: "HM RUN",
+    paymentType: "subscription",
+    whatsappUrl: "https://wa.me/5215512345678",
+  };
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+  async function payWithSubscription() {
+    fireEvent.click(screen.getByRole("radio", { name: /Suscripción/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
+  }
+
+  it("sin lugares: lo dice, no se une solo, y al unirse muestra su elección", async () => {
+    await reachPaymentStep();
+    reply("/api/checkout", 409, noPlace());
+    await payWithSubscription();
+    await screen.findByRole("heading", { name: "Por ahora no hay lugares" });
+    expect(screen.getByText("HM RUN · Suscripción mensual")).toBeTruthy();
+    expect(screen.getByText("No se te cobró nada.")).toBeTruthy();
+    expect(calls.map((call) => call.url)).not.toContain("/api/waitlist");
+
+    reply("/api/waitlist", 200, joined);
+    press("Unirme a la lista");
+    await screen.findByRole("heading", { name: "Ya estás en la lista" });
+    expect(calls.at(-1)).toMatchObject({
+      url: "/api/waitlist",
+      body: { fullName: "Ana López", program: "hm-run", paymentType: "subscription" },
+    });
+
+    // Salir se confirma primero.
+    press("Salir de la lista");
+    expect(calls.at(-1)!.url).toBe("/api/waitlist");
+    reply("/api/waitlist/leave", 200, { success: true });
+    press("Sí, salir de la lista");
+    await screen.findByRole("heading", { name: "Saliste de la lista" });
+  });
+
+  it("«Regresar» vuelve a la forma de pago elegida, sin guardar nada", async () => {
+    await reachPaymentStep();
+    reply("/api/checkout", 409, noPlace());
+    await payWithSubscription();
+    await screen.findByRole("heading", { name: "Por ahora no hay lugares" });
+    press("Regresar");
+    await screen.findByRole("heading", { name: "Elige cómo pagar" });
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: /Suscripción/ }).checked).toBe(true);
+    expect(calls.map((call) => call.url)).not.toContain("/api/waitlist");
+  });
+
+  it("quien ya esperaba con esa misma elección va directo a «Ya estás en la lista»", async () => {
+    await reachPaymentStep();
+    reply("/api/checkout", 409, noPlace({ programSlug: "hm-run", paymentType: "subscription" }));
+    reply("/api/waitlist", 200, joined);
+    await payWithSubscription();
+    await screen.findByRole("heading", { name: "Ya estás en la lista" });
+  });
+
+  const offer = {
+    token: "tok",
+    firstName: "Ana",
+    programSlug: "hm-run",
+    programName: "HM RUN",
+    paymentType: "subscription" as const,
+    friend: false,
+    until: "1 de enero a las 10:00",
+  };
+
+  it("desde su correo: código, forma de pago elegida y sin volver a mandar sus datos", async () => {
+    render(<ApplicationFlow programs={PROGRAMS} countries={COUNTRIES} offer={offer} />);
+    expect(calls).toHaveLength(0);
+    reply("/api/waitlist/continue", 200, { success: true, email: "ana@example.com" });
+    reply("/api/verification/confirm", 200, { success: true });
+    press("Continuar con mi pago");
+    await screen.findByRole("heading", { name: "Verifica tu correo" });
+    expect(calls[0]).toEqual({ url: "/api/waitlist/continue", body: { token: "tok" } });
+    fireEvent.change(screen.getByLabelText("Código de verificación"), {
+      target: { value: "123456" },
+    });
+    press("Verificar");
+    await screen.findByRole("heading", { name: "Elige cómo pagar" });
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: /Suscripción/ }).checked).toBe(true);
+    expect(screen.queryByText("cupón que te dio Ferro")).toBeNull();
+    reply("/api/checkout", 201, checkoutCreated({ mode: "subscription" }));
+    await payWithSubscription();
+    await waitFor(() => expect(calls.at(-1)!.url).toBe("/api/checkout"));
+    expect(calls.at(-1)!.body).toEqual({
+      savedData: true,
+      program: "hm-run",
+      mode: "subscription",
+    });
+  });
+
+  it("a un amigo le explica cómo usar su cupón", () => {
+    render(
+      <ApplicationFlow
+        programs={PROGRAMS}
+        countries={COUNTRIES}
+        offer={{ ...offer, friend: true }}
+      />,
+    );
+    expect(screen.getByText("cupón que te dio Ferro")).toBeTruthy();
+  });
+});

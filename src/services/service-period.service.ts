@@ -5,6 +5,7 @@ import { addDays, businessDate, dateStringToDbDate } from "@/utils/business-cale
 import { addOneBusinessMonth, numberCustomerMonths } from "@/utils/service-period";
 
 import { NON_RENEWING } from "./contract.service";
+import { settlePlaceHolds } from "./places.service";
 
 /**
  * Meses pagados (DECISIONS A19, SDD §5.3 ServicePeriod). Cada pago confirmado abre un mes que va
@@ -98,6 +99,8 @@ export async function createServicePeriod(
       createdAt: input.paidAt,
     },
   });
+  // Con el pago, su lugar ya no depende de la lista de espera ni de una invitación (Fase 17, A53).
+  await settlePlaceHolds(input.contract.customerId, db, input.paidAt);
   return { ...period, initialTestId: await askForTests(period, input.contract.customerId, db) };
 }
 

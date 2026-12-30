@@ -29,6 +29,28 @@ export function formatBusinessDate(date: Date | string): string {
   return businessDateFormatter.format(typeof date === "string" ? new Date(date) : date);
 }
 
+const deadlineDayFormatter = new Intl.DateTimeFormat("es-MX", {
+  timeZone: "America/Mexico_City",
+  day: "numeric",
+  month: "long",
+});
+const deadlineTimeFormatter = new Intl.DateTimeFormat("es-MX", {
+  timeZone: "America/Mexico_City",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** Límite cercano, sin año. Ej.: "30 de diciembre a las 10:00". */
+export function formatDeadline(date: Date): string {
+  return `${deadlineDayFormatter.format(date)} a las ${deadlineTimeFormatter.format(date)}`;
+}
+
+/** Día sin año. Ej.: "20 de diciembre". */
+export function formatShortDate(date: Date): string {
+  return deadlineDayFormatter.format(date);
+}
+
 /**
  * Fecha y hora en la zona del negocio (America/Mexico_City), para correos y pantallas.
  * Ej.: "24 de noviembre de 2026, 4:00 a.m.".

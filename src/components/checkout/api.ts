@@ -100,6 +100,15 @@ export type CheckoutCreated = {
   currency: string;
 };
 
+/** Respuesta de `POST /api/waitlist` (Fase 17, DECISIONS A53). */
+export type WaitlistJoined = {
+  firstName: string;
+  email: string;
+  programName: string;
+  paymentType: string;
+  whatsappUrl: string | null;
+};
+
 /** `POST /api/portal` (SDD §7.7): URL del Stripe Customer Portal del correo verificado. */
 export type PortalCreated = { url: string };
 

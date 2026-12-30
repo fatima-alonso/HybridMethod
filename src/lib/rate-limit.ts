@@ -111,7 +111,7 @@ export async function purgeRateLimitBuckets(
   return count;
 }
 
-/** Límites de las Fases 3 a 16 (DECISIONS A16, A23, A26, A43, A45, A47 a A51). */
+/** Límites de las Fases 3 a 17 (DECISIONS A16, A23, A26, A43, A45, A47 a A51, A53). */
 export const RATE_LIMITS = {
   /** Pedir código: por IP. */
   otpRequestIp: { scope: "otp-request:ip", limit: 20, windowMs: 60 * 60 * 1000 },
@@ -191,4 +191,10 @@ export const RATE_LIMITS = {
   },
   /** Dejar de recibir los recordatorios de renovación: por IP (Fase 16, DECISIONS A51). */
   renewalOptOutIp: { scope: "renewal-opt-out:ip", limit: 30, windowMs: 15 * 60 * 1000 },
+  /** Entrar o salir de la lista de espera y usar el enlace de un lugar: por IP (Fase 17, A53). */
+  waitlistIp: { scope: "waitlist:ip", limit: 30, windowMs: 15 * 60 * 1000 },
+  /** Invitar amigos desde el panel, porque cada vez sale un correo a la dirección escrita. */
+  panelInviteIp: { scope: "panel-invite:ip", limit: 20, windowMs: 60 * 60 * 1000 },
+  /** PIN incorrectos seguidos al cambiar el cupo: con 5, se bloquea 15 minutos. */
+  panelQuotaPin: { scope: "panel-quota:pin", limit: 5, windowMs: 15 * 60 * 1000 },
 } as const satisfies Record<string, RateLimitRule>;

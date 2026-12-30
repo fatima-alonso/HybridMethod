@@ -6,8 +6,15 @@ import { FLOW_ERRORS, PAYMENT_STEP, PAYMENT_TYPE_LABELS } from "@/content/checko
 import { isProgramSlug, type ProgramSlug } from "@/content/programs";
 import { ApplicationForm, type ApplicationFormValues } from "@/components/forms/ApplicationForm";
 import type { PhoneCountryOption } from "@/lib/phone";
-import type { CheckoutRequestBody, TransferRequestBody } from "@/lib/validations";
+import { OFFER_PAGE, WAITLIST_PAYMENT_LABELS } from "@/content/places";
+import type {
+  CheckoutRequestBody,
+  SavedTransferRequestBody,
+  TransferRequestBody,
+  WaitlistJoinBody,
+} from "@/lib/validations";
 import type { ProgramOption } from "@/types/program";
+import { navigation } from "@/utils/navigation";
 
 import {
   isPendingSummary,
@@ -17,27 +24,39 @@ import {
   type CheckoutCreated,
   type PendingSummary,
   type TransferCreated,
+  type WaitlistJoined,
 } from "./api";
 import { CardPaymentStep } from "./CardPaymentStep";
+import { NoPlaceStep } from "./NoPlaceStep";
+import { FriendSteps, OfferStep, type PlaceOffer } from "./OfferStep";
 import { PaymentMethodStep, type PaymentMethodId } from "./PaymentMethodStep";
 import { PendingChoiceStep } from "./PendingChoiceStep";
 import { SubscriptionActiveStep } from "./SubscriptionActiveStep";
 import { TransferPendingStep } from "./TransferPendingStep";
 import { VerifyCodeStep } from "./VerifyCodeStep";
+import { WaitingStep } from "./WaitingStep";
 
 type Step =
   | { name: "form" }
+  | { name: "offer" }
   | { name: "verify"; notice: string | null }
   | { name: "payment" }
   | { name: "pendingChoice"; pending: PendingSummary; method: PaymentMethodId }
   | { name: "pending"; transfer: TransferCreated }
   | { name: "card"; checkout: CheckoutCreated }
-  | { name: "subscriptionActive" };
+  | { name: "subscriptionActive" }
+  | { name: "noPlace" }
+  | { name: "waiting"; joined: WaitlistJoined };
 
 type Props = {
   programs: readonly ProgramOption[];
   countries: readonly PhoneCountryOption[];
   preselectedProgram?: ProgramSlug;
+  /**
+   * Lugar apartado de la lista de espera (`/lugar/[token]`, Fase 17): empieza en ese paso en lugar del
+   * formulario, y el servidor usa los datos que el cliente ya había dado.
+   */
+  offer?: PlaceOffer;
 };
 
 function isPaymentMethodId(value: string): value is PaymentMethodId {
@@ -53,18 +72,49 @@ function failureMessage(result: ApiFailure): string {
  * Flujo de contratación (SDD §8.1, §8.2, §8.4, DECISIONS A4):
  * formulario → código de verificación → método de pago → transferencia pendiente, o el formulario
  * de Stripe incrustado para el pago con tarjeta (el pago lo confirma solo el webhook, nunca esta
- * página).
+ * página). Si no hay lugares, el servidor no guarda nada y se ofrece la lista de espera (Fase 17,
+ * DECISIONS A53).
  *
  * Los datos del formulario se quedan en el navegador hasta crear la contratación; el servidor los
  * vuelve a validar y toma el correo de la sesión de verificación, no del body.
  */
-export function ApplicationFlow({ programs, countries, preselectedProgram }: Props) {
-  const [step, setStep] = useState<Step>({ name: "form" });
+export function ApplicationFlow({ programs, countries, preselectedProgram, offer }: Props) {
+  const firstStep: Step = { name: offer ? "offer" : "form" };
+  const [step, setStep] = useState<Step>(firstStep);
+  const [method, setMethod] = useState<PaymentMethodId | undefined>(
+    offer?.friend ? "subscription" : offer?.paymentType,
+  );
   const [values, setValues] = useState<ApplicationFormValues | undefined>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const requestCode = (email: string) => postJson("/api/verification/request", { email });
+  const requestCode = (email: string): Promise<ApiResult<unknown>> =>
+    offer
+      ? postJson("/api/waitlist/continue", { token: offer.token })
+      : postJson("/api/verification/request", { email });
+
+  /** "Continuar con mi pago": el servidor manda el código al correo de quien tiene el lugar. */
+  async function onOfferContinue(current: PlaceOffer) {
+    setBusy(true);
+    setError(null);
+    const result = await postJson<{ email: string }>("/api/waitlist/continue", {
+      token: current.token,
+    });
+    setBusy(false);
+    if (!result.ok) {
+      setError(failureMessage(result));
+      return;
+    }
+    setValues({
+      fullName: "",
+      email: result.data.email,
+      whatsappCountry: "MX",
+      whatsapp: "",
+      program: isProgramSlug(current.programSlug) ? current.programSlug : "",
+      privacyAccepted: true,
+    });
+    setStep({ name: "verify", notice: null });
+  }
 
   async function onFormSubmit(next: ApplicationFormValues) {
     setValues(next);
@@ -81,6 +131,10 @@ export function ApplicationFlow({ programs, countries, preselectedProgram }: Pro
 
   /** Al terminar: formulario vacío y regreso al inicio de la página. */
   function finish() {
+    if (offer) {
+      navigation.assign("/");
+      return;
+    }
     setValues(undefined);
     setError(null);
     setStep({ name: "form" });
@@ -89,7 +143,47 @@ export function ApplicationFlow({ programs, countries, preselectedProgram }: Pro
 
   function backToForm() {
     setError(null);
-    setStep({ name: "form" });
+    setStep(firstStep);
+  }
+
+  function backToPayment() {
+    setError(null);
+    setStep({ name: "payment" });
+  }
+
+  /** La sesión de 30 minutos venció: se pide otro código y se vuelve a verificar. */
+  async function verifyAgain(email: string) {
+    const resent = await requestCode(email);
+    setBusy(false);
+    if (resent.ok) setStep({ name: "verify", notice: FLOW_ERRORS.sessionExpired });
+    else setError(failureMessage(resent));
+  }
+
+  /** "Unirme a la lista". Repetirlo guarda la elección nueva y conserva el lugar en la fila. */
+  async function onJoinWaitlist(chosen: PaymentMethodId) {
+    if (!values || values.program === "") return;
+    setBusy(true);
+    setError(null);
+    const body: WaitlistJoinBody = {
+      fullName: values.fullName,
+      whatsapp: { country: values.whatsappCountry, number: values.whatsapp },
+      program: values.program,
+      privacyAccepted: values.privacyAccepted as true,
+      paymentType: chosen,
+    };
+    const result = await postJson<WaitlistJoined>("/api/waitlist", body);
+    if (!result.ok && result.error === "verification_required") {
+      await verifyAgain(values.email);
+      return;
+    }
+    setBusy(false);
+    if (result.ok) {
+      setStep({ name: "waiting", joined: result.data });
+      return;
+    }
+    // Se liberó un lugar para él mientras decidía: regresa a pagar.
+    if (result.error === "already_has_place") setStep({ name: "payment" });
+    setError(failureMessage(result));
   }
 
   /**
@@ -102,15 +196,21 @@ export function ApplicationFlow({ programs, countries, preselectedProgram }: Pro
     program?: ProgramSlug,
   ) {
     if (!values || values.program === "") return;
+    setMethod(method);
     setBusy(true);
     setError(null);
-    const base: TransferRequestBody = {
-      fullName: values.fullName,
-      whatsapp: { country: values.whatsappCountry, number: values.whatsapp },
+    const choice = {
       program: program ?? values.program,
-      privacyAccepted: values.privacyAccepted as true,
       ...(pendingAction ? { pendingAction } : {}),
     };
+    const base: TransferRequestBody | SavedTransferRequestBody = offer
+      ? { ...choice, savedData: true }
+      : {
+          ...choice,
+          fullName: values.fullName,
+          whatsapp: { country: values.whatsappCountry, number: values.whatsapp },
+          privacyAccepted: values.privacyAccepted as true,
+        };
     let result: ApiResult<TransferCreated | CheckoutCreated>;
     if (method === "transfer") {
       result = await postJson<TransferCreated>("/api/transfers", base);
@@ -120,10 +220,9 @@ export function ApplicationFlow({ programs, countries, preselectedProgram }: Pro
         return;
       }
     } else {
-      const body: CheckoutRequestBody = {
-        ...base,
-        mode: method === "subscription" ? "subscription" : "payment",
-      };
+      const mode: CheckoutRequestBody["mode"] =
+        method === "subscription" ? "subscription" : "payment";
+      const body = { ...base, mode };
       result = await postJson<CheckoutCreated>("/api/checkout", body);
       if (result.ok) {
         setBusy(false);
@@ -144,14 +243,25 @@ export function ApplicationFlow({ programs, countries, preselectedProgram }: Pro
       return;
     }
     if (result.error === "verification_required") {
-      // La sesión de 30 minutos venció: se pide otro código y se vuelve a verificar.
-      const resent = await requestCode(values.email);
-      setBusy(false);
-      if (resent.ok) {
-        setStep({ name: "verify", notice: FLOW_ERRORS.sessionExpired });
-      } else {
-        setError(failureMessage(resent));
+      await verifyAgain(values.email);
+      return;
+    }
+    if (result.error === "no_place") {
+      if (offer) {
+        // Sus 48 horas terminaron con la página abierta.
+        setBusy(false);
+        setError(OFFER_PAGE.unavailable);
+        return;
       }
+      const waiting = result.body?.waiting as
+        { programSlug?: unknown; paymentType?: unknown } | null | undefined;
+      if (waiting?.programSlug === values.program && waiting.paymentType === method) {
+        // Ya estaba en la lista con esta misma elección: no hay nada que preguntarle.
+        await onJoinWaitlist(method);
+        return;
+      }
+      setBusy(false);
+      setStep({ name: "noPlace" });
       return;
     }
     setBusy(false);
@@ -159,6 +269,15 @@ export function ApplicationFlow({ programs, countries, preselectedProgram }: Pro
   }
 
   switch (step.name) {
+    case "offer":
+      return offer ? (
+        <OfferStep
+          offer={offer}
+          busy={busy}
+          error={error}
+          onContinue={() => onOfferContinue(offer)}
+        />
+      ) : null;
     case "form":
       return (
         <ApplicationForm
@@ -181,6 +300,7 @@ export function ApplicationFlow({ programs, countries, preselectedProgram }: Pro
             setStep({ name: "payment" });
           }}
           onBack={backToForm}
+          backLabel={offer ? OFFER_PAGE.back : undefined}
           onResend={() => requestCode(values?.email ?? "")}
         />
       );
@@ -190,6 +310,9 @@ export function ApplicationFlow({ programs, countries, preselectedProgram }: Pro
       return (
         <PaymentMethodStep
           program={program}
+          initialMethod={method}
+          note={offer?.friend ? <FriendSteps /> : null}
+          backLabel={offer ? OFFER_PAGE.back : undefined}
           busy={busy}
           error={error}
           onConfirm={(method) => onConfirmPayment(method)}
@@ -218,33 +341,30 @@ export function ApplicationFlow({ programs, countries, preselectedProgram }: Pro
               isProgramSlug(programSlug) ? programSlug : undefined,
             );
           }}
-          onBack={() => {
-            setError(null);
-            setStep({ name: "payment" });
-          }}
+          onBack={backToPayment}
         />
       );
     }
     case "pending":
       return <TransferPendingStep transfer={step.transfer} onDone={finish} />;
+    case "noPlace": {
+      const program = programs.find((p) => p.slug === values?.program);
+      const chosen = method ?? "transfer";
+      return (
+        <NoPlaceStep
+          choice={`${program?.name ?? ""} · ${WAITLIST_PAYMENT_LABELS[chosen]}`}
+          busy={busy}
+          error={error}
+          onJoin={() => onJoinWaitlist(chosen)}
+          onBack={backToPayment}
+        />
+      );
+    }
+    case "waiting":
+      return <WaitingStep joined={step.joined} onDone={finish} />;
     case "subscriptionActive":
-      return (
-        <SubscriptionActiveStep
-          onBack={() => {
-            setError(null);
-            setStep({ name: "payment" });
-          }}
-        />
-      );
+      return <SubscriptionActiveStep onBack={backToPayment} />;
     case "card":
-      return (
-        <CardPaymentStep
-          checkout={step.checkout}
-          onBack={() => {
-            setError(null);
-            setStep({ name: "payment" });
-          }}
-        />
-      );
+      return <CardPaymentStep checkout={step.checkout} onBack={backToPayment} />;
   }
 }
