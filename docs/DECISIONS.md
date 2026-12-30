@@ -1306,6 +1306,9 @@ apartado de la lista (48 horas); transferencia por confirmar; o pagando con tarj
   lo promete.
 - **Al publicar,** el cupo empieza en 10 y 5 con los clientes que ya hay; si son más, nadie pierde su lugar.
 
+**Pestañas abiertas desde antes de publicar.** Tienen el código anterior y no conocen la lista: con el cupo lleno muestran el
+aviso del servidor como un error, sin cobrar nada. Por eso ese aviso pide actualizar la página. Visto al probar en staging.
+
 **Aviso de privacidad:** datos de la lista y el correo que Ferro registra al invitar; fecha, 30 de diciembre de 2026. Las
 condiciones no cambian.
 
