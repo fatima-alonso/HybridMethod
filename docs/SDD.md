@@ -3,9 +3,9 @@
 
 | | |
 |---|---|
-| **Versión** | 1.32 |
+| **Versión** | 1.33 |
 | **Estado** | Diseño técnico actualizado |
-| **Relacionado con** | SRS v1.21 |
+| **Relacionado con** | SRS v1.22 |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 
 ### Historial de cambios
@@ -20,6 +20,7 @@
 | 1.10 | 2026-11-25 | Fase 4, parte 2 (DECISIONS A25): §4 `contract-request`, `service-period`, `delivery` y `cron` services; §7.3 respuestas (`outcome`, 201/200, 409) y `pendingAction`; §7.8 festivos de la LFT, horario del cron y reintento de recordatorios. |
 | 1.9 | 2026-11-24 | Fase 4, confirmación de transferencias (DECISIONS A23): §4 `transfer-approval.service`; §7.6 conteo de intentos antes de comparar el PIN, respuestas y rate limits de la confirmación y la regeneración; §9.3 PIN de 6 a 12 dígitos solo con bcrypt. |
 | 1.20 | 2026-12-04 | Fase 7C, revisión de seguridad (DECISIONS A36): §4 `security-headers`; §9.5 encabezados de seguridad, CSP en Report-Only, rutas `POST` solo JSON, IP de los rate limits; §9.6 los códigos de verificación se borran un día después de vencer. |
+| 1.33 | 2026-12-30 | Fase 17 (DECISIONS A53): §4 `places.service`, `waitlist.service`, `panel-waitlist.service`, `lugar/[token]` y `api/waitlist`; §5 PlaceQuota, WaitlistEntry, FriendInvitation, `Contract.placeReservedUntil` y `Subscription.endedByFailedPayment`; §6.2, §7.4, §7.6, §7.8, §7.9, §7.12, §8.12, §9.3 y §12. |
 | 1.32 | 2026-12-29 | Correos fuera de producción (DECISIONS A52): §6.2 y §9.1 `STAGING_EMAIL_TO`. |
 | 1.31 | 2026-12-29 | Fase 16 (DECISIONS A51): §4 `renewal-reminder.service`, `recordatorios/[token]` y `api/renewal-reminders`; §5 RenewalReminder, `Customer.renewalOptOutAt` y `ServicePeriod.remindRenewal`; §6.2 Renewal Reminder; §7.8 cron; §7.9 ficha; §7.11 baja; §8.11, §9.3, §10 y §12. |
 | 1.30 | 2026-12-23 | Fase 15, parte 1 (DECISIONS A50): §4 `panel-customer-edit.service` y `api/panel/customers`; §5.3 `OTPVerification.purpose` con `customer_email_change`; §6.2 Email Change Code; §7.9 editar datos y cambiar el correo; §8.10; §9.7; §10; §12.3. |
@@ -236,6 +237,9 @@ the-hybrid-method/
 │   │   ├── initial-tests.service.ts  # pruebas iniciales: enlace, avance, envío y corrección (Fase 12)
 │   │   ├── initial-tests-jobs.service.ts  # recordatorio y borrado a los 12 meses (Fase 13)
 │   │   ├── renewal-reminder.service.ts  # recordatorios de renovación: a quién, envío, baja y ficha (Fase 16)
+│   │   ├── places.service.ts         # cupo: quién ocupa un lugar y si cabe alguien más (Fase 17)
+│   │   ├── waitlist.service.ts       # lista de espera: entrar, salir, turnos de 48 horas y su enlace (Fase 17)
+│   │   ├── panel-waitlist.service.ts # lista de espera del panel: admitir, invitar y cambiar el cupo (Fase 17)
 │   │   ├── cron.service.ts
 │   │   ├── one-time-code.service.ts  # códigos de un solo uso por propósito (Fase 9)
 │   │   ├── session.service.ts        # sesiones genéricas: crear, validar, cerrar (Fase 9)
@@ -368,6 +372,7 @@ Representa una contratación específica.
 | serviceStartDate | DateTime? | Inicio del periodo vigente (copia del ServicePeriod vigente) |
 | serviceEndDate | DateTime? | Fin del periodo vigente (copia del ServicePeriod vigente) |
 | lastActivityAt | DateTime | Última actividad mientras está pendiente: creación, reanudación o cambio (DECISIONS A20) |
+| placeReservedUntil | DateTime? | Hasta cuándo aparta un lugar un pago con tarjeta sin terminar. Solo cuenta mientras está pendiente (Fase 17, DECISIONS A53) |
 | createdAt | DateTime | Fecha de creación |
 | updatedAt | DateTime | Última actualización |
 
@@ -493,6 +498,7 @@ Guarda la información de las suscripciones recurrentes.
 | cancelAtPeriodEnd | Boolean | Cancelación al final del periodo |
 | hasDiscount | Boolean | Tiene un cupón vigente; al perderlo se avisa (DECISIONS A34) |
 | promotionCode | String? | Código del cupón vigente |
+| endedByFailedPayment | Boolean | Se canceló porque ningún cobro pasó: su lugar se guarda 7 días (Fase 17, DECISIONS A53) |
 | createdAt | DateTime | Fecha de creación |
 | updatedAt | DateTime | Última actualización |
 
@@ -574,6 +580,27 @@ Un recordatorio de renovación de un mes pagado (Fase 16, DECISIONS A51). La fil
 | expiresAt | DateTime | Expiración del enlace (90 días, `RENEWAL_OPT_OUT_TTL_DAYS`) |
 | sentAt | DateTime? | Cuándo salió. Nulo: no se supo el resultado |
 | createdAt | DateTime | Creación |
+
+#### PlaceQuota
+El cupo (Fase 17, DECISIONS A53). Una sola fila (`id = 1`): `clients` (10), `friends` (5) y `updatedAt`.
+
+#### WaitlistEntry
+La lista de espera (Fase 17, DECISIONS A53). El orden es el de `createdAt`. Una sola entrada abierta (`waiting` u `offered`) por cliente (índice UNIQUE parcial).
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| id | String / UUID | Identificador |
+| customerId, programId | String (FK) | Cliente y programa elegido |
+| paymentType | Enum | Forma de pago elegida |
+| status | Enum | `waiting` → `offered` → `joined`, `expired` o `left`. Una entrada cerrada no se reabre |
+| kind | Enum | `client` o `friend`: de qué cupo sale el lugar apartado |
+| tokenHash | String? (UNIQUE) | Hash SHA-256 del token del correo |
+| offeredAt, offerExpiresAt | DateTime? | Cuándo se apartó y hasta cuándo (48 horas) |
+| closedAt | DateTime? | Cuándo salió de la lista |
+| createdAt, updatedAt | DateTime | Desde cuándo espera y última actualización |
+
+#### FriendInvitation
+Un amigo que invitó Ferro (Fase 17, DECISIONS A53): `email` normalizado, `joinedAt` (cuando paga) y `createdAt`. Una sola abierta por correo. Quitarla borra la fila.
 
 #### OTPVerification
 Códigos de un solo uso enviados a un correo: la verificación de los clientes, el inicio de sesión del panel (A43) y el cambio de correo de un cliente (A50).
@@ -692,6 +719,8 @@ Resend envía los correos electrónicos.
 | Welcome Email | Cliente | Activación del servicio (incluye "Ferro te entregará tu plan en 3 a 5 días hábiles", a partir del pago o, si se piden pruebas, de que las envía, y, si `WHATSAPP_COMMUNITY_URL` está configurada, el botón "Unirme a la comunidad HM", DECISIONS A42). Si con ese pago se piden pruebas: siguientes pasos, guía adjunta y botón "Registrar mis pruebas" (DECISIONS A48) |
 | Tests Request | Cliente | Enlace a sus pruebas y guía adjunta: cambio de programa al renovar, recordatorio único o envío desde el panel; con el plazo de entrega a partir de que envía sus resultados (Fase 13, DECISIONS A48) |
 | Renewal Reminder | Cliente | Recordatorio de renovación (§7.8): 3 días antes de que termine su mes, o 3 y 7 días después. Botón "Renovar mi mes" (no en el de antes), "Escribirle a Ferro" y, al pie, el enlace para dejar de recibirlos (Fase 16, DECISIONS A51) |
+| Place Offer | Cliente | Hay un lugar para él: hasta cuándo, "Continuar con mi pago" y "Ya no me interesa". Si Ferro lo admitió como amigo, los pasos para pagar $0 (Fase 17, DECISIONS A53) |
+| Friend Invitation | Amigo de Ferro | Tiene un lugar apartado: inscribirse con ese mismo correo y los pasos para pagar $0, sin escribir el código del cupón (Fase 17, DECISIONS A53) |
 | Plan Delivery | Cliente | Ferro envía o reenvía el plan desde el panel: fechas del bloque, mensaje, PDF adjunto y botón "Contactar a Ferro por WhatsApp" (Fase 11, DECISIONS A45) |
 | Initial Tests | Entrenador | El cliente envió o corrigió sus pruebas: tabla de resultados (con el valor anterior de lo que cambió), comentario, ficha del panel y WhatsApp del cliente (Fase 12, DECISIONS A47) |
 | Transfer Pending | Entrenador | Nueva transferencia pendiente, o el cliente cambió la que tenía: datos y botón a `/panel/transferencias`, sin token (DECISIONS A49) |
@@ -867,6 +896,8 @@ El backend valida el programa, su disponibilidad, el Price correspondiente y que
 - La sesión usa el formulario de pago incrustado (`ui_mode: form`, DECISIONS A29): el navegador lo monta con `stripe.initCheckoutFormSdk` usando `clientSecret` y `publishableKey` (del mismo modo que la clave secreta; si no, 503) y confirma el pago con `returnUrl`. Al pagar, lleva al cliente a `/pago/exito`, que solo informa. No pide el nombre (ya está en el registro) y permite guardar la tarjeta en Stripe.
 - Cupones (Fase 7B, DECISIONS A34): la sesión lleva `allow_promotion_codes: true` en los dos modos y el formulario muestra el campo de código; el navegador nunca manda un importe ni un cupón, Stripe calcula el descuento. La página escucha el evento `change` del SDK para mostrar el descuento y el total. En modo `subscription`, `payment_method_collection: "always"`: siempre se pide la tarjeta, también con un 100 %.
 
+- Cupo (Fase 17, §7.12): sin lugar, `409 no_place`. La sesión vence a los 31 minutos (`expires_at`) y aparta el lugar 36 minutos. Con `savedData: true` en lugar de `fullName`, `whatsapp` y `privacyAccepted`, usa los datos guardados del correo de la sesión.
+
 ### 7.5 Webhooks de Stripe
 **`POST /api/webhooks/stripe`** — Recibe los eventos de Stripe.
 
@@ -957,6 +988,8 @@ Cada intento se cuenta (compare-and-set sobre `pinAttempts`) antes de comparar e
 
 Respuestas: `200` con `reference`, `status`, `serviceStartDate` y `serviceEndDate`; `400` datos inválidos (sin token o sin PIN); `403 invalid_pin` con `remainingAttempts`; `404 link_unavailable` (token inexistente); `410 link_unavailable` con `reason` `expired`, `used` o `invalidated` (también al quinto PIN incorrecto); `409 contract_not_pending`; `503` si falta `FERRO_APPROVAL_PIN_HASH`.
 
+Cupo (Fase 17, §7.12): sin lugar, `409 no_place`. También acepta `savedData: true`, como `/api/checkout`.
+
 ### 7.7 Suscripciones y Customer Portal
 **`POST /api/portal`**: requiere la sesión de verificación y no recibe body. Busca el `stripeCustomerId` del cliente de esa sesión y responde con la URL de una sesión del Stripe Customer Portal (`return_url` = la landing, `locale: es-419`). Si el cliente no tiene una suscripción, responde lo mismo que si no existiera, sin revelar nada (DECISIONS A33):
 - Abre el portal con una suscripción `active`, `past_due` o `unpaid` (también con la cancelación programada, para deshacerla).
@@ -984,11 +1017,12 @@ Solo registra un dato de referencia (DECISIONS A19, A44): un PlanBlock por entre
 - Borrar las pruebas iniciales (y sus enlaces) de quien terminó su último mes pagado hace 12 meses o más, con `tests.purged` (Fase 13).
 - Mandar el recordatorio de las pruebas iniciales (Fase 13): `reminderDueOn` ya llegó, sin enviar, sin cancelar, sin recordatorio previo, con un mes pagado que no ha terminado y sin plan posterior. Marca `reminderSentAt` antes de enviar; solo lo deshace si Resend rechazó el correo, y entonces se intenta al día siguiente.
 - Mandar los recordatorios de renovación (Fase 16, DECISIONS A51), antes del resumen. Para cada cliente se toma su último mes pagado (el que termina más tarde): si es de pago único o transferencia, `remindRenewal` es verdadero, no pidió la baja, no tiene una transferencia pendiente ni una suscripción sin cerrar, sale el que toque ese día (`utils/renewal-reminder.ts`: −3, +3 o +7 días naturales, con hasta 2 días de retraso). Se decide y se crea la fila RenewalReminder en una transacción con el mismo `pg_advisory_xact_lock` de las contrataciones; el correo sale después. La fila solo se borra si Resend lo rechazó. Un fallo se audita (`renewal.reminder_failed`) y no detiene a los demás clientes. La respuesta incluye `renewalsReminded`.
+- Avanzar la lista de espera (Fase 17, §7.12), después de vencer los pendientes: cierra los turnos vencidos y ofrece los lugares libres. La respuesta incluye `placesOffered`.
 - Mandar el resumen diario a Ferro (Fase 14, DECISIONS A49), al final: solo en días hábiles y solo si algún conteo es mayor que cero. Los conteos son los del panel (`listPanelCustomers`, `countPendingTransfers`). Crea la fila DailySummary (`date` UNIQUE) antes de enviar; solo la borra si Resend rechazó el correo. Un fallo se audita (`summary.failed`) y no hace fallar el cron. La respuesta incluye `summarySent`.
 
 Los días hábiles (sin sábados, domingos ni los días de descanso obligatorio de la LFT, art. 74) están en `src/utils/business-calendar.ts`; el panel los usa para contar los días que un cliente lleva esperando su plan. `vercel.json` programa el cron a las 14:05 UTC (8:05 en Ciudad de México) (DECISIONS A25).
 
-### 7.9 Panel de Ferro (Fases 9 a 16, DECISIONS B20, A43, A44, A45, A49, A50, A51)
+### 7.9 Panel de Ferro (Fases 9 a 17, DECISIONS B20, A43, A44, A45, A49, A50, A51, A53)
 Solo Ferro. Todas las respuestas llevan `Cache-Control: no-store`; `/panel` y `/api/panel` además `X-Robots-Tag: noindex, nofollow` y `Referrer-Policy: no-referrer` (`next.config.ts`). Las rutas `POST` exigen `application/json`, salvo las dos que envían un PDF (§9.5).
 
 **`POST /api/panel/login/request`** `{ "email": "…" }` → `200 { message }` para cualquier correo, también si el correo no se pudo enviar (queda en el log). Solo `PANEL_LOGIN_EMAIL` recibe un código (`OTPVerification.purpose = panel_login`, 10 minutos, 5 intentos). Rate limit: 10 por hora por IP; por correo, 1 cada 60 s y 5 por hora, contados igual para cualquier correo (`429`).
@@ -1023,6 +1057,14 @@ Las dos, además de los errores de las otras tres: `400`/`422 invalid_file`, `41
 
 Las tres responden `404` si el cliente no existe.
 
+**`POST /api/panel/waitlist/…`** (exigen sesión, Fase 17, DECISIONS A53):
+- `admit` `{ "entryId", "friend", "confirmOver" }` → aparta un lugar 48 horas y manda el correo. `200 { expiresAt }`.
+- `invite` `{ "email", "confirmOver" }` → invita a un amigo. Rate limit: 20 por hora por IP. `409 cannot_invite` si ya está invitado o en la lista, `409 already_has_place` si ya tiene un lugar.
+- `uninvite` `{ "invitationId" }` → quita la invitación.
+- `quota` `{ "clients", "friends", "pin" }` → cambia el cupo (de 0 a 200). `200 { offered }`: cuántos avisos salieron. `403 invalid_pin` y `429 pin_locked` como en §9.7.
+
+`409 quota_full` si se pasa del cupo sin `confirmOver`; `409 stale_waitlist` si la lista ya cambió; `502 email_failed` si el correo se rechazó, y entonces nada queda apartado. La página es `GET /panel/lista-de-espera`.
+
 Sin una sesión válida (sin cookie, alterada, vencida o cerrada), toda ruta que la exige responde `401 session_required`, sin datos, y borra la cookie.
 
 **Páginas.** `GET /panel/entrar` (si ya hay sesión, lleva a Clientes; con `?cliente=<uuid>`, a la ficha de ese cliente, también después de entrar: `utils/panel-links.ts` ignora cualquier valor que no sea un UUID; con `?seccion=transferencias`, a Transferencias); `GET /panel` → `/panel/clientes`; `GET /panel/clientes?filtro=pendientes|pruebas|activos|inactivos|todos&q=…`, `GET /panel/clientes/[id]` y `GET /panel/transferencias?estado=pendientes|vencidas|confirmadas` (vencidas y confirmadas, los últimos 90 días). Cada página valida la sesión contra la BD antes de leer datos (`requirePanelPageSession`) y si no hay una válida redirige a `/panel/entrar` (desde una ficha, con su `?cliente=`; desde Transferencias, con `?seccion=`); `src/proxy.ts` además responde `307` a esas páginas cuando llegan sin cookie. Definiciones de los filtros y orden en DECISIONS A43, A44 y A48 (`panel-customers.service`, con la lógica pura en `utils/panel-customer-list.ts` y `utils/plan-block.ts`). Clientes manda a todos los clientes que pagaron y `components/panel/CustomerList` filtra y busca en el navegador mientras Ferro escribe, actualizando la URL con `history.replaceState`; `filtro` y `q` solo fijan la vista inicial.
@@ -1050,6 +1092,23 @@ Las dos responden `200 { form }` con el formulario actualizado; `400 invalid_inp
 **`GET /recordatorios/[token]`** → página de solo lectura con el botón "Dejar de recibirlos", o el aviso de que ya no los recibe. No muestra ningún dato del cliente. `noindex`, `no-referrer` y `no-store`.
 
 **`POST /api/renewal-reminders/stop`** `{ "token" }` → guarda `Customer.renewalOptOutAt` y escribe `renewal.opted_out`. `200`; repetirlo responde lo mismo y no cambia nada. `404 link_unavailable` si el enlace no existe o venció (misma respuesta). Rate limit: 30 por IP cada 15 minutos.
+
+### 7.12 Cupo y lista de espera (Fase 17, DECISIONS A53)
+**Cupo.** `readPlaces` calcula los lugares ocupados y apartados, uno por persona; si alguien tiene varios motivos cuenta el primero: `active`, `renewing`, `invited`, `offered`, `transfer`, `paying`. Es de amigo si su último pago fue de $0 con un cupón. Todo lo que reparte lugares corre en una transacción con el mismo candado (`lockPlaces`). `/api/checkout` y `/api/transfers` ofrecen antes los lugares libres a la lista y después comprueban `assertPlace`: pasa quien ya tiene un lugar, o quien cabe si nadie espera. Si no, `409 no_place` con `waiting` (`{ programSlug, programName, paymentType }` de su entrada, o `null`), sin guardar nada.
+
+**`POST /api/waitlist`** (sesión de verificación): los campos del formulario, menos el correo, más `paymentType` (`transfer`, `one_time` o `subscription`) → entra a la lista, o cambia su elección si ya estaba. `409 already_has_place` si ya tiene un lugar.
+
+**`POST /api/waitlist/leave`** (sesión de verificación) `{}` → sale de la lista. Repetirlo responde lo mismo.
+
+**`GET /lugar/[token]`** y **`GET /lugar/[token]/salir`** → solo lectura. Muestran el nombre de pila, el programa y la fecha límite; nunca el correo ni el WhatsApp. `noindex`, `no-referrer` y `no-store`.
+
+**`POST /api/waitlist/continue`** `{ "token" }` → manda un código al correo de quien tiene el lugar. `200 { email }`. Después sigue el flujo normal con `savedData: true`.
+
+**`POST /api/waitlist/decline`** `{ "token" }` → sale de la lista y el lugar pasa a la siguiente persona.
+
+Las dos últimas: `404 offer_unavailable` si el enlace no existe, venció o ya se usó. Rate limit de las cuatro: 30 por IP cada 15 minutos.
+
+`advanceWaitlist` cierra los turnos vencidos y ofrece los lugares libres, en orden. Corre en cada solicitud de contratación, después de cada webhook de Stripe, al salir alguien, al cambiar el cupo y en el cron.
 
 ---
 
@@ -1257,6 +1316,18 @@ Renewal Reminder (cliente) -> enviado: sentAt
   |-- otro fallo: la fila se queda sin sentAt y no se repite
 ```
 
+### 8.12 Lista de espera (Fase 17)
+```
+Continuar al pago -> candado del cupo -> ¿tiene lugar o cabe?
+  |-- sí: contratación normal
+  |-- no: 409 no_place, sin guardar nada -> "Unirme a la lista" -> WaitlistEntry waiting
+Se libera un lugar -> primera entrada waiting -> offered (48 h) + Place Offer
+  |-- Resend lo rechazó: vuelve a waiting y se intenta con la siguiente
+  |-- "Continuar con mi pago": código al correo -> pago -> joined
+  |-- "Ya no me interesa" (POST) -> left -> siguiente persona
+  |-- 48 horas sin pagar -> expired -> siguiente persona
+```
+
 ---
 
 ## 9. Seguridad
@@ -1324,6 +1395,8 @@ El botón de entrega del plan abre el panel, que exige la sesión (DECISIONS A46
 El enlace de las pruebas iniciales (InitialTestLink) usa el mismo tipo de token (32 bytes, solo el hash) y vence a los 30 días. Es la excepción a "un solo uso": con él se guarda avance, se envía y se corrige. Solo da acceso a esas pruebas (DECISIONS A47).
 
 El enlace de baja de los recordatorios (RenewalReminder) también usa ese tipo de token y vence a los 90 días. Lo único que permite es dejar de recibirlos, con un POST explícito: abrirlo, también un escáner de correo, no cambia nada (DECISIONS A51).
+
+El enlace del lugar apartado (WaitlistEntry) usa ese tipo de token y vale 48 horas. Con él solo se puede pedir un código al correo del cliente o, con un POST explícito, dejar el lugar; no contrata ni muestra sus datos (DECISIONS A53).
 
 ### 9.4 Verificación de correo
 - Códigos de 6 dígitos guardados como hash, 10 minutos de vigencia, máximo 5 intentos, un solo uso.
@@ -1458,6 +1531,7 @@ El dominio se compra en GoDaddy (DECISIONS A17). Sus DNS se apuntan a Vercel y s
 - Envío del plan: con y sin PDF, correo que falla, reenvío, envío sin confirmar, doble clic y que ni el PDF ni el mensaje queden guardados.
 - Pruebas iniciales: formatos, límites y campos por programa, antigüedad de la marca, avance, envío, corrección hasta el plan, dos envíos a la vez y correo que falla.
 - Transferencia confirmada sobre un contrato vencido (pago tardío).
+- Cupo y lista de espera: último lugar con solicitudes simultáneas, renovaciones con el cupo lleno, días 7 y 8, turno vencido, admitir fuera de turno y sobre el cupo, cambiar el cupo, amigos con y sin cupón, invitaciones y permisos del panel.
 - Pendiente reutilizado, cambiado y vencido; pago tardío; mes vigente (sin pagos por adelantado); suscripción activa.
 - Precio de suscripción con 10 % de descuento.
 

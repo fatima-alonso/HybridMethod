@@ -24,6 +24,7 @@ import { recordFailedStripePayment, recordStripePayment } from "./payment.servic
 import { createServicePeriod } from "./service-period.service";
 import {
   fetchSubscriptionSnapshot,
+  markEndedByFailedPayment,
   programIdForPrice,
   subscriptionSnapshot,
   upsertSubscription,
@@ -124,6 +125,9 @@ async function applySubscriptionStatus(
   const { tx, event } = context;
   if (contract.status === "active" || contract.status === "payment_failed") {
     await cancelContract(contract.id, tx);
+    if (endReasonFromStripe(snapshot.cancellationReason) === "payment_failed") {
+      await markEndedByFailedPayment(contract.id, tx);
+    }
     await recordAudit(
       {
         ...auditFor(contract),
@@ -206,6 +210,7 @@ async function cancelExhaustedSubscription(
     await upsertSubscription(contract, current, tx, now);
   }
   await cancelContract(contract.id, tx);
+  await markEndedByFailedPayment(contract.id, tx);
   await recordAudit(
     {
       ...auditFor(contract),

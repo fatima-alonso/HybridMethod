@@ -6,12 +6,16 @@ import { z } from "zod";
  */
 
 const LOGIN_PATH = "/panel/entrar";
-const SECTION_PATHS = { transferencias: "/panel/transferencias" } as const;
+const SECTION_PATHS = {
+  transferencias: "/panel/transferencias",
+  lista: "/panel/lista-de-espera",
+} as const;
 const customerIdSchema = z.uuid();
-const sectionSchema = z.enum(["transferencias"]);
+const sectionSchema = z.enum(["transferencias", "lista"]);
 
 export const PANEL_CUSTOMERS_PATH = "/panel/clientes";
 export const PANEL_TRANSFERS_PATH = SECTION_PATHS.transferencias;
+export const PANEL_WAITLIST_PATH = SECTION_PATHS.lista;
 
 /** Página a la que se vuelve después de entrar; sin destino, Clientes. */
 export type PanelDestination = { customerId: string } | { section: keyof typeof SECTION_PATHS };

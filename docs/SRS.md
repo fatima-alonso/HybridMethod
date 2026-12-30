@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.21 |
+| **Versión** | 1.22 |
 | **Estado** | Actualizado para desarrollo |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 | **Tipo de sistema** | Landing page informativa y plataforma básica de contratación y pagos |
@@ -15,6 +15,7 @@
 | 1.4 | 2026-11-23 | Se incorporan las decisiones de `docs/DECISIONS.md` (A1–A8): verificación de correo obligatoria antes de contratar, confirmación de transferencias con enlace + PIN, eliminación de la acción de rechazo, mismo precio para el pago único y la suscripción, y expiración de enlaces definida. |
 | 1.5 | 2026-11-23 | RF-05: se define el formato permitido del número de WhatsApp (DECISIONS A11). |
 | 1.6 | 2026-11-23 | RF-04/RF-05: WhatsApp de cualquier país con selector de lada (México por defecto), validado por país y guardado en E.164 (DECISIONS A15, reemplaza a A11). |
+| 1.22 | 2026-12-30 | Fase 17 (DECISIONS B27, A53): RF-30 cupo de clientes y de amigos, y lista de espera; RF-06, RF-14, RF-17, RF-25, RF-29, §2.1, §10 y §12. |
 | 1.21 | 2026-12-29 | Fase 16 (DECISIONS B26, A51): RF-29 recordatorios de renovación para pago único y transferencia, y cómo dejar de recibirlos; RF-14, RF-25, §2.1, §10 y §12. |
 | 1.20 | 2026-12-23 | Fase 15, parte 1 (DECISIONS B25, A50): el entrenador edita el nombre, el WhatsApp y el correo de un cliente desde su ficha (RF-15, RF-16, RF-25, §3.3 y §12). |
 | 1.19 | 2026-12-23 | Fase 14 (DECISIONS B20, B21, A49): las transferencias se confirman en el panel con el PIN (RF-09, RF-11, RF-12, RF-13, RF-20, RN-04, §9.3); RF-28 resumen diario; RF-23 sin los botones de entrega con enlace; §2, §10, §12 y §13. |
@@ -85,6 +86,7 @@ La comunicación posterior a la contratación y la entrega de los planes de entr
 19. Formulario de pruebas iniciales por programa, que el cliente llena con un enlace personal y el entrenador ve en su panel (RF-27).
 20. Resumen diario por correo al entrenador con lo que tiene pendiente (RF-28).
 21. Recordatorios de renovación por correo a quien paga con pago único o transferencia, que el cliente puede dejar de recibir (RF-29).
+22. Cupo de clientes y de amigos, con lista de espera (RF-30).
 
 ### 2.2 Funcionalidades fuera del alcance
 El sistema no incluirá:
@@ -240,6 +242,8 @@ Una vez verificado el correo (RF-15), el sistema deberá permitir seleccionar un
 2. Pago único mediante Stripe.
 3. Suscripción mensual mediante Stripe.
 
+Si no hay lugares, al continuar no se cobra ni se guarda nada y se ofrece la lista de espera (RF-30).
+
 ### RF-07. Pago único mediante Stripe
 El sistema deberá permitir que el cliente haga un pago único mediante Stripe Checkout.
 
@@ -343,6 +347,7 @@ El sistema deberá enviar:
 - La confirmación de cancelación de la suscripción, al pedirla (con la fecha en que termina el servicio), y el aviso cuando la suscripción termina (DECISIONS A33).
 - Avisos sobre renovaciones y pagos fallidos.
 - Recordatorios de renovación, si paga con pago único o transferencia: antes de que termine su mes y después, si no ha renovado (RF-29).
+- El aviso de que hay un lugar para él, si está en la lista de espera, y la invitación a los amigos del entrenador (RF-30).
 - Avisos de cambio de programa y de cancelación deshecha en el portal (DECISIONS A33).
 
 ### RF-15. Verificación de correo y clientes recurrentes
@@ -364,6 +369,8 @@ El entrenador puede corregir el nombre, el WhatsApp y el correo de un cliente (R
 El sistema deberá registrar cada renovación exitosa como un nuevo pago asociado a la suscripción correspondiente.
 
 Cada renovación exitosa deberá generar una notificación al entrenador.
+
+Quien ya tiene un lugar renueva aunque el cupo esté lleno (RF-30).
 
 ### RF-18. Pagos fallidos
 El sistema deberá registrar los intentos de cobro fallidos y actualizar el estado de la suscripción.
@@ -430,6 +437,7 @@ En el panel, el entrenador ve a sus clientes sin depender del correo (DECISIONS 
 - Desde la ficha registra las entregas del plan, y corrige o quita la más reciente (RF-23). También envía el plan en PDF (RF-26).
 - La ficha muestra los resultados de las pruebas iniciales, con el historial de las anteriores, también al registrar una entrega (RF-27).
 - La ficha muestra los recordatorios de renovación del último mes pagado: cuáles se enviaron, cuál sigue y si el cliente pidió no recibirlos (RF-29).
+- **Lista de espera:** lugares ocupados y apartados, la lista en orden, admitir, invitar a un amigo y cambiar el cupo (RF-30).
 - **Editar datos de contacto** (DECISIONS A50): el nombre y el WhatsApp, con las mismas validaciones del formulario, y el correo. El correo pide el PIN y un código de un solo uso enviado al correo nuevo, que el cliente le da al entrenador. Los tres cambian también en Stripe, si el cliente está ahí; si Stripe falla, no cambia nada. No se puede usar el correo de otro cliente. Queda registrado qué dato cambió, sin los valores.
 - Funciona en celular y en escritorio.
 
@@ -482,6 +490,19 @@ Quien paga con pago único o transferencia recibe correos automáticos para que 
 - **No se envían** a quien ya pagó otro mes, tiene una transferencia por confirmar o tiene su última contratación con suscripción, ni a quien ya estaba inactivo cuando empezaron a funcionar.
 - Cada uno sale una sola vez. Si un día no se pudo enviar, puede salir hasta 2 días después; más tarde ya no. Nunca salen dos el mismo día.
 - **Dejar de recibirlos:** cada correo lleva al final un enlace a una página donde el cliente lo confirma con un botón; abrir el enlace no cambia nada. Vale también para los meses siguientes y solo quita estos recordatorios: las confirmaciones de pago y el plan siguen llegando.
+- El último dice que su lugar se guarda hasta el final de ese día (RF-30).
+
+### RF-30. Cupo y lista de espera
+El entrenador trabaja con un número limitado de personas (DECISIONS B27, A53): al inicio, 10 clientes y, aparte, 5 amigos con un cupón de cortesía.
+- **Ocupan un lugar,** uno por persona: quien tiene un mes pagado vigente; quien no ha renovado, hasta el final del día 7 después de que terminó su mes; quien tiene una transferencia por confirmar o está pagando con tarjeta; quien tiene un lugar apartado, y el amigo invitado que no ha pagado. Quien canceló su suscripción lo libera al terminar su mes pagado.
+- **Sin lugares,** el cliente llena sus datos, verifica su correo y elige cómo pagar como siempre. Al continuar se le dice que no hay lugares y que no se le cobró nada, y puede unirse a la lista o regresar. Regresar no guarda nada.
+- **Al liberarse un lugar,** se aparta 48 horas para la primera persona de la lista y le llega un correo para continuar, sin llenar sus datos otra vez; solo confirma su correo con un código. Si no paga a tiempo, sale de la lista y sigue la siguiente. Nadie nuevo se adelanta a la lista.
+- **Salir de la lista:** desde la página o con "Ya no me interesa" en el correo. Abrir ese enlace no cambia nada; se confirma con un botón.
+- **Admitir:** el entrenador puede apartarle un lugar a quien quiera, aunque no sea su turno o el cupo esté lleno; la ventana se lo advierte. Si es su amigo, lo marca y usa un lugar de amigos.
+- **Invitar a un amigo:** el entrenador registra su correo y se aparta un lugar de amigos. Al verificar ese mismo correo, el amigo pasa directo al pago. Puede quitar la invitación.
+- **Amigos:** el cupón se escribe solo en Stripe, al pagar. Quien paga $0 con un cupón ocupa un lugar de amigos; los demás, uno de clientes. Los correos explican los pasos sin escribir el código.
+- **Cambiar el cupo** pide el PIN. Si sube, se avisa a quienes siguen en la lista; si baja, nadie pierde su lugar.
+- Un pago ya hecho siempre se respeta, aunque se pase del cupo.
 
 ---
 
@@ -637,6 +658,7 @@ El sistema deberá guardar información de:
 - Pruebas iniciales: resultados, comentario y fechas de envío, corrección, recordatorio y cancelación, hasta 12 meses después del último mes pagado (RF-27).
 - Resúmenes diarios enviados: fecha y cuántos pendientes había, sin datos de clientes (RF-28).
 - Recordatorios de renovación enviados: a qué mes corresponden y cuándo salieron, y si el cliente pidió no recibirlos (RF-29).
+- Lista de espera: programa, forma de pago, fechas y lugar apartado; correos de los amigos invitados (hasta que se quita la invitación); y el cupo (RF-30).
 - Registros de auditoría de operaciones sensibles.
 
 La estructura técnica y las relaciones se especifican en el SDD.
@@ -684,6 +706,7 @@ La primera versión se considerará funcional cuando:
 19. Ferro reciba un solo resumen por día hábil, y solo si tiene pendientes.
 20. Ferro pueda corregir los datos de contacto de un cliente, y el correo solo cambie con su PIN y un código enviado al correo nuevo.
 21. Quien paga mes a mes reciba sus recordatorios de renovación una sola vez cada uno, y pueda dejar de recibirlos.
+22. Sin lugares, no se cobre a nadie y pueda entrar a la lista de espera; dos personas no tomen el mismo lugar, y las renovaciones no dependan del cupo.
 
 ---
 
@@ -748,6 +771,7 @@ La primera versión se considerará funcional cuando:
 | OTP | Código temporal para verificar la identidad mediante el correo electrónico. |
 | PIN de aprobación | Código secreto que solo conoce Ferro y que se necesita para confirmar transferencias y para entrar a su panel. |
 | Panel | Sección privada de la página donde Ferro ve a sus clientes (RF-24, RF-25). |
+| Cupo | Cuántos clientes y cuántos amigos puede tener el entrenador a la vez (RF-30). |
 | ORM | Herramienta para interactuar con la base de datos mediante código. |
 | Idempotencia | Propiedad que evita procesar dos veces la misma operación. |
 

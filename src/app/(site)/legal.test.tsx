@@ -12,7 +12,7 @@ describe("documentos legales (DECISIONS A22, A40)", () => {
     render(<PrivacyPage />);
     expect(screen.getByRole("heading", { level: 1, name: "Política de privacidad" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Tus derechos" })).toBeTruthy();
-    expect(screen.getByText(/Última actualización: 29 de diciembre de 2026/)).toBeTruthy();
+    expect(screen.getByText(/Última actualización: 30 de diciembre de 2026/)).toBeTruthy();
     expect(screen.getByText(/Puedes dejar de recibir estos recordatorios/)).toBeTruthy();
     expect(screen.queryByText(/Borrador/)).toBeNull();
   });

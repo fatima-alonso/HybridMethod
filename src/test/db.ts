@@ -14,6 +14,6 @@ export async function truncateAll(prisma: PrismaClient): Promise<void> {
   await prisma.$executeRawUnsafe(
     `TRUNCATE TABLE "audit_logs", "webhook_events", "otp_verifications", "transfer_approvals",
       "renewal_reminders", "initial_test_links", "initial_tests", "plan_emails", "plan_blocks", "service_periods", "payments", "subscriptions", "contracts", "programs", "customers",
-      "rate_limit_buckets", "auth_sessions", "daily_summaries" RESTART IDENTITY CASCADE`,
+      "waitlist_entries", "friend_invitations", "place_quota", "rate_limit_buckets", "auth_sessions", "daily_summaries" RESTART IDENTITY CASCADE`,
   );
 }

@@ -7,12 +7,11 @@ import {
   getVerificationSession,
   jsonError,
   jsonOk,
-  parseJsonBody,
   rateLimited,
   unexpectedError,
 } from "@/lib/http";
 import { consumeRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
-import { transferRequestSchema } from "@/lib/validations";
+import { transferRequestSchema, savedTransferRequestSchema } from "@/lib/validations";
 import {
   ActivePeriodError,
   PendingContractExistsError,
@@ -23,6 +22,8 @@ import {
 import { requestTransfer } from "@/services/transfer.service";
 import { CONTRACT_RULE_MESSAGES, transferWhatsAppMessage } from "@/content/checkout";
 import { buildWhatsAppLink } from "@/utils/whatsapp";
+
+import { parseContractBody, placeErrorResponse } from "../_lib/contract-request";
 
 /**
  * `POST /api/transfers` (RF-09, RF-10, SDD §7.6). Exige la sesión de verificación (RN-12): el
@@ -43,7 +44,11 @@ export async function POST(request: NextRequest) {
     const ipLimit = await consumeRateLimit(RATE_LIMITS.transferCreateIp, ip);
     if (!ipLimit.allowed) return rateLimited(ipLimit.retryAfterSeconds);
 
-    const body = await parseJsonBody(request, transferRequestSchema);
+    const body = await parseContractBody(
+      request,
+      { full: transferRequestSchema, saved: savedTransferRequestSchema },
+      session.email,
+    );
     if (!body.ok) return body.response;
 
     const { contract, program, outcome } = await requestTransfer(
@@ -100,6 +105,6 @@ export async function POST(request: NextRequest) {
     if (error instanceof PendingNotTransferError) {
       return jsonError(409, "pending_contract_exists", CONTRACT_RULE_MESSAGES.pendingNotTransfer);
     }
-    return unexpectedError("transfers.create", error);
+    return placeErrorResponse(error) ?? unexpectedError("transfers.create", error);
   }
 }

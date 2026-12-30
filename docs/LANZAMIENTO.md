@@ -201,6 +201,30 @@ Con tarjetas de prueba de Stripe (`4242 4242 4242 4242`, y `4000 0025 0000 3155`
       llega nada y su ficha dice que no se le envían. Hacerlo al final: marca a todos los clientes con el mes terminado.
 - [ ] **Publicar la Fase 16**: su migración agrega una tabla y dos columnas; la versión anterior sigue funcionando mientras se
       publica. El primer envío es a las 8:05 del día siguiente, a los clientes que seguían activos al publicar.
+- [ ] **Cupo y lista de espera (Fase 17)**: en el panel, Lista de espera, anotar cuántos clientes hay y poner ese número en
+      "Cambiar cupo" (con el PIN). Todos los avisos llegan a `STAGING_EMAIL_TO`.
+      1. Inscribirse con un correo nuevo: al continuar dice "Por ahora no hay lugares" y no se cobra. "Unirme a la lista": aparece
+         en el panel como "Siguiente en la lista". Repetir con otro correo.
+      2. Subir el cupo en 1: llega "Ya hay un lugar para ti" de la primera persona. "Continuar con mi pago" pide solo el código
+         y lleva a elegir cómo pagar.
+      3. Con la segunda, "Admitir": advierte que el cupo está lleno. En su correo, "Ya no me interesa": abrirlo no cambia nada;
+         con el botón, sale de la lista.
+      4. Turno vencido: unir a dos personas más, admitir a la primera, subir el cupo en 1 y ejecutar en la consola SQL de Neon
+         **de staging** la consulta de abajo; llamar al cron a mano (paso 5): la respuesta dice `"placesOffered":1` y llega el
+         correo de la siguiente persona.
+
+         ```sql
+         UPDATE waitlist_entries
+         SET "offeredAt" = now() AT TIME ZONE 'UTC' - interval '49 hours',
+             "offerExpiresAt" = now() AT TIME ZONE 'UTC' - interval '1 hour'
+         WHERE status = 'offered';
+         ```
+      5. "Invitar amigo" con un correo nuevo: llega la invitación. Al inscribirse con ese correo pasa directo al pago; con el
+         cupón de 100 % paga $0 y ocupa un lugar de amigos.
+      6. Al terminar, regresar el cupo a 10 y 5.
+- [ ] **Publicar la Fase 17**: su migración agrega tres tablas y dos columnas; la versión anterior sigue funcionando mientras se
+      publica. Desde ese momento el cupo de 10 y 5 está activo: revisarlo en el panel. El cupón de amigos debe existir en
+      Stripe live.
 - [ ] Página 404 (`/no-existe`), privacidad y condiciones se ven bien en el celular.
 - [ ] Vista previa del enlace en WhatsApp (pegar `https://staging.<dominio>` en un chat): sale la imagen y el título.
 

@@ -6,6 +6,7 @@
  */
 
 import type { RenewalReminderKind } from "@/generated/prisma/client";
+import { FRIEND_STEPS } from "@/content/places";
 import { SUBSCRIPTION_PAYMENT_ATTEMPTS } from "@/lib/stripe-constants";
 
 export type EmailContent = { subject: string; html: string; text: string };
@@ -498,6 +499,11 @@ export type RenewalReminderEmailInput = {
   programName: string;
   /** Día en que termina (o terminó) el mes, ya formateado. */
   endsOn: string;
+  /**
+   * Hoy, ya formateado, si el de 7 días sale en el último día en que se le guarda su lugar; `null` si ya
+   * se liberó (Fase 17, DECISIONS A53). Los otros recordatorios no lo usan.
+   */
+  placeHeldUntil?: string | null;
   renewUrl: string;
   /** Enlace `wa.me` con Ferro, o `null` si todavía no está configurado. */
   whatsappUrl: string | null;
@@ -510,7 +516,13 @@ const WRITE_FERRO_BUTTON = "Escribirle a Ferro";
 const RENEWAL_OPT_OUT = "Dejar de recibir estos recordatorios";
 
 /** Textos de la maqueta `docs/mockups/recordatorios-propuesta.png` (DECISIONS A51). */
-function renewalCopy({ kind, firstName, programName, endsOn }: RenewalReminderEmailInput): {
+function renewalCopy({
+  kind,
+  firstName,
+  programName,
+  endsOn,
+  placeHeldUntil,
+}: RenewalReminderEmailInput): {
   subject: string;
   title: string;
   paragraphs: string[];
@@ -542,10 +554,13 @@ function renewalCopy({ kind, firstName, programName, endsOn }: RenewalReminderEm
     case "after_7_days":
       return {
         subject: `¿Retomamos tu entrenamiento, ${firstName}?`,
-        title: "Tu lugar sigue aquí",
+        title: placeHeldUntil ? "Tu lugar sigue aquí" : "¿Retomamos?",
         paragraphs: [
           `Hola ${firstName}, hace una semana terminó tu mes de ${programName}.`,
-          "Si quieres retomar, puedes hacerlo hoy. Si algo no te funcionó, cuéntaselo a Ferro.",
+          placeHeldUntil
+            ? `Te guardamos tu lugar hasta el final del día de hoy, ${placeHeldUntil}. Después se lo ofreceremos a otra persona.`
+            : "Ya no podemos guardarte tu lugar, pero puedes volver a inscribirte: si no hay lugares, entras a la lista de espera.",
+          "Si algo no te funcionó, cuéntaselo a Ferro.",
           "Es el último recordatorio que te mandamos de este mes.",
         ],
         canRenew: true,
@@ -582,6 +597,150 @@ ${whatsappUrl ? outlineButton(whatsappUrl, WRITE_FERRO_BUTTON) : ""}`,
     "",
     `${RENEWAL_OPT_OUT}:`,
     optOutUrl,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+// ─── Place Offer y Friend Invitation (Fase 17) ──────────────────────────────
+
+const plainParagraph = (html: string) => `<p style="margin:0 0 16px;">${html}</p>`;
+
+/** Cómo pagar $0 con el cupón. Nunca escribe el código: se lo da Ferro (DECISIONS B27). */
+function friendStepsHtml(): string {
+  const items = FRIEND_STEPS.steps
+    .map(
+      ({ before, strong, after }) =>
+        `<li style="margin:0 0 6px;">${before}<strong>${strong}</strong>${after}</li>`,
+    )
+    .join("");
+  return `<p style="margin:0 0 8px;"><strong>${FRIEND_STEPS.title}</strong></p>
+<ol style="margin:0 0 16px;padding-left:24px;">${items}</ol>
+<p style="margin:0;color:${COLORS.muted};font-size:14px;">${FRIEND_STEPS.note}</p>`;
+}
+
+function friendStepsText(): string[] {
+  return [
+    FRIEND_STEPS.title,
+    ...FRIEND_STEPS.steps.map(
+      ({ before, strong, after }, index) => `${index + 1}. ${before}${strong}${after}`,
+    ),
+    "",
+    FRIEND_STEPS.note,
+  ];
+}
+
+export type PlaceOfferEmailInput = {
+  firstName: string;
+  programName: string;
+  /** Forma de pago que eligió, para media frase: "suscripción mensual". */
+  paymentType: string;
+  /** Ferro lo admitió como amigo: lleva los pasos del cupón. */
+  friend: boolean;
+  /** "30 de diciembre a las 10:00". */
+  expiresAt: string;
+  continueUrl: string;
+  declineUrl: string;
+  /** Enlace `wa.me` con Ferro; solo se usa en el de amigos. */
+  whatsappUrl: string | null;
+};
+
+const CONTINUE_BUTTON = "Continuar con mi pago";
+const DECLINE_LINK = "Ya no me interesa";
+const OFFER_TITLE = "Ya hay un lugar para ti";
+
+/** Textos de `docs/mockups/lista-de-espera-propuesta.png` y `correo-amigos-propuesta.png`. */
+export function placeOfferEmail(input: PlaceOfferEmailInput): EmailContent {
+  const { firstName, programName, paymentType, friend, expiresAt, continueUrl, declineUrl } = input;
+  const subject = `${OFFER_TITLE} en ${programName}`;
+  const until = `Tu lugar está apartado hasta el ${expiresAt}.`;
+  const next = "Después se lo ofreceremos a la siguiente persona.";
+  const name = escapeHtml(firstName);
+  const program = `<strong>${escapeHtml(programName)}</strong>`;
+  const whatsappUrl = friend ? input.whatsappUrl : null;
+  const body = friend
+    ? [
+        plainParagraph(
+          `Hola ${name}, Ferro te apartó un lugar en ${program}. Ya tenemos tus datos.`,
+        ),
+        plainParagraph(`<strong>${escapeHtml(until)}</strong>`),
+        friendStepsHtml(),
+      ]
+    : [
+        plainParagraph(`Hola ${name}, se liberó un lugar y lo apartamos para ti.`),
+        plainParagraph(`¿Quieres continuar con ${program} y ${escapeHtml(paymentType)}?`),
+        plainParagraph(`<strong>${escapeHtml(until)}</strong> ${next}`),
+      ];
+  const html = layout(
+    subject,
+    `<h1 style="margin:0 0 12px;font-size:22px;">${OFFER_TITLE}</h1>
+${body.join("\n")}
+${button(continueUrl, CONTINUE_BUTTON)}
+${whatsappUrl ? outlineButton(whatsappUrl, WRITE_FERRO_BUTTON) : ""}
+<p style="margin:20px 0 0;"><a href="${escapeHtml(declineUrl)}" style="color:${COLORS.muted};text-decoration:underline;">${DECLINE_LINK}</a></p>`,
+  );
+  const text = [
+    OFFER_TITLE,
+    "",
+    ...(friend
+      ? [
+          `Hola ${firstName}, Ferro te apartó un lugar en ${programName}. Ya tenemos tus datos.`,
+          "",
+          until,
+          "",
+          ...friendStepsText(),
+        ]
+      : [
+          `Hola ${firstName}, se liberó un lugar y lo apartamos para ti.`,
+          "",
+          `¿Quieres continuar con ${programName} y ${paymentType}?`,
+          "",
+          `${until} ${next}`,
+        ]),
+    "",
+    `${CONTINUE_BUTTON}:`,
+    continueUrl,
+    ...(whatsappUrl ? ["", `${WRITE_FERRO_BUTTON}:`, whatsappUrl] : []),
+    "",
+    `${DECLINE_LINK}:`,
+    declineUrl,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+export type FriendInvitationEmailInput = {
+  /** El correo invitado: debe inscribirse con ese mismo. */
+  email: string;
+  signUpUrl: string;
+  whatsappUrl: string | null;
+};
+
+export function friendInvitationEmail(input: FriendInvitationEmailInput): EmailContent {
+  const { email, signUpUrl, whatsappUrl } = input;
+  const subject = "Ferro te invitó a THE HYBRID METHOD";
+  const title = "Tienes un lugar apartado";
+  const intro = "Hola, Ferro te invitó a entrenar con él y te apartó un lugar.";
+  const signUp = "Inscribirme";
+  const html = layout(
+    subject,
+    `<h1 style="margin:0 0 12px;font-size:22px;">${title}</h1>
+${plainParagraph(intro)}
+${plainParagraph(`Inscríbete con este mismo correo, <strong>${escapeHtml(email)}</strong>, para que la página te reconozca.`)}
+${friendStepsHtml()}
+${button(signUpUrl, signUp)}
+${whatsappUrl ? outlineButton(whatsappUrl, WRITE_FERRO_BUTTON) : ""}`,
+  );
+  const text = [
+    title,
+    "",
+    intro,
+    "",
+    `Inscríbete con este mismo correo, ${email}, para que la página te reconozca.`,
+    "",
+    ...friendStepsText(),
+    "",
+    `${signUp}:`,
+    signUpUrl,
+    ...(whatsappUrl ? ["", `${WRITE_FERRO_BUTTON}:`, whatsappUrl] : []),
   ].join("\n");
   return { subject, html, text };
 }

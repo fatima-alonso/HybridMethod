@@ -29,8 +29,8 @@ export const LEGAL_CONTACT = {
 /** El plan también se puede enviar en PDF por correo, a través de Resend (DECISIONS A45). Pruebas iniciales: A48. */
 const UPDATED_AT = "22 de diciembre de 2026";
 
-/** Recordatorios de renovación y cómo dejar de recibirlos (DECISIONS A51). */
-const PRIVACY_UPDATED_AT = "29 de diciembre de 2026";
+/** Recordatorios de renovación (DECISIONS A51) y lista de espera (A53). */
+const PRIVACY_UPDATED_AT = "30 de diciembre de 2026";
 
 export const PRIVACY_POLICY: LegalDocument = {
   title: "Política de privacidad",
@@ -51,6 +51,8 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Correo electrónico.",
         "Número de WhatsApp.",
         "El programa que contratas, la modalidad de pago y el historial de tus pagos y periodos de servicio.",
+        "Si entras a la lista de espera: el programa y la forma de pago que elegiste, desde cuándo esperas y si te apartamos un lugar, además de tu nombre, correo y WhatsApp.",
+        "Si tu entrenador te invita: tu correo, que él registra para apartarte un lugar.",
         "Los resultados de tus pruebas iniciales, según tu programa: tiempos, fecha de tu marca de 5 km y cargas, y el comentario que quieras agregar.",
       ],
       paragraphs: [
@@ -64,6 +66,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Procesar tus pagos y, si te suscribes, tus renovaciones.",
         "Enviarte confirmaciones, avisos de pago y el inicio de cada mes de servicio.",
         "Recordarte por correo, si pagas mes a mes con pago único o transferencia, que tu mes está por terminar o ya terminó. Puedes dejar de recibir estos recordatorios con el enlace al final de cada uno; seguirás recibiendo los correos de tus pagos y tu plan.",
+        "Avisarte por correo cuando haya un lugar para ti, si entraste a la lista de espera o tu entrenador te invitó. Puedes salir de la lista desde la página o con el enlace del aviso.",
         "Preparar tu plan de entrenamiento con los resultados de tus pruebas iniciales y, si no los has enviado, recordártelo por correo una vez.",
         "Contactarte por WhatsApp para preparar tu plan de entrenamiento, y entregártelo por WhatsApp o por correo.",
       ],

@@ -23,6 +23,11 @@ describe("proxy del panel (Fase 9)", () => {
       "http://localhost:3000/panel/entrar?seccion=transferencias",
     );
 
+    const waitlist = proxy(new NextRequest("http://localhost:3000/panel/lista-de-espera"));
+    expect(waitlist.headers.get("location")).toBe(
+      "http://localhost:3000/panel/entrar?seccion=lista",
+    );
+
     const withCookie = proxy(
       new NextRequest("http://localhost:3000/panel/clientes", {
         headers: { cookie: `${panelCookieName(false)}=cualquier-valor` },
@@ -39,6 +44,7 @@ describe("proxy del panel (Fase 9)", () => {
       "/panel/clientes",
       "/panel/clientes/:path*",
       "/panel/transferencias",
+      "/panel/lista-de-espera",
     ]);
   });
 });

@@ -51,6 +51,13 @@ export type ApiErrorCode =
   | "portal_unavailable"
   | "session_required"
   | "invalid_login"
+  | "no_place"
+  | "already_has_place"
+  | "offer_unavailable"
+  | "stale_waitlist"
+  | "quota_full"
+  | "cannot_invite"
+  | "saved_data_missing"
   | "internal_error";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -113,15 +120,19 @@ export async function parseJsonBody<S extends z.ZodType>(
   request: NextRequest,
   schema: S,
 ): Promise<ParsedBody<z.output<S>>> {
+  const body = await readJson(request);
+  return body.ok ? validateBody(body.data, schema) : body;
+}
+
+/** Lee el JSON sin validarlo, para elegir después el esquema. */
+export async function readJson(request: NextRequest): Promise<ParsedBody<unknown>> {
   const notJson = requireJsonContentType(request);
   if (notJson) return { ok: false, response: notJson };
-  let raw: unknown;
   try {
-    raw = await request.json();
+    return { ok: true, data: await request.json() };
   } catch {
     return { ok: false, response: jsonError(400, "invalid_input", "El cuerpo no es JSON válido.") };
   }
-  return validateBody(raw, schema);
 }
 
 /** Valida datos ya leídos con Zod; si no pasan, `400 invalid_input` con los errores por campo. */

@@ -28,6 +28,7 @@ export const PANEL_NAV = {
   label: "Panel",
   customers: "Clientes",
   transfers: "Transferencias",
+  waitlist: "Lista de espera",
   logout: "Cerrar sesión",
   loggingOut: "Cerrando…",
   logoutAll: "Cerrar todas las sesiones",

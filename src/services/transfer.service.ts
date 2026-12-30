@@ -17,6 +17,8 @@ import { detachCheckoutSession } from "./contract.service";
 import { upsertVerifiedCustomer } from "./customer.service";
 import { sendTransferPendingEmail } from "./email.service";
 import { PendingNotTransferError } from "./errors";
+import { assertPlace, closeWaitlistEntry, lockPlaces } from "./places.service";
+import { advanceWaitlistQuietly } from "./waitlist.service";
 
 /**
  * Transferencias bancarias (RF-09, SDD §7.6, §8.4).
@@ -50,7 +52,8 @@ export type TransferRequestResult = {
 
 /**
  * Contratación por transferencia (RF-09, SDD §7.6), con las reglas de SDD §7.3 (DECISIONS A20):
- * 1. En una transacción con el candado del cliente: crea o actualiza el cliente (A4) y resuelve
+ * 1. En una transacción con el candado del cupo y el del cliente: crea o actualiza el cliente (A4),
+ *    comprueba que haya lugar (si no, lanza `NoPlaceError` y no guarda nada; Fase 17, A53) y resuelve
  *    la contratación (`resolveContractRequest`): contrato nuevo, pendiente reutilizado, retomado o
  *    cambiado, y escribe la auditoría.
  * 2. Después, si es nuevo o cambió, envía Transfer Pending a Ferro. Si el correo falla, la
@@ -73,10 +76,14 @@ export async function requestTransfer(
     whatsapp: input.whatsapp,
   };
 
+  // Antes que nadie nuevo, los lugares libres son de quienes esperan.
+  await advanceWaitlistQuietly(db, now);
   const result = await db.$transaction(async (tx) => {
+    await lockPlaces(tx);
     const customer = await upsertVerifiedCustomer(customerData, tx);
     // Serializa las solicitudes del mismo cliente (un solo pendiente, sin duplicados).
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${customer.id}, 0))`;
+    await assertPlace(customer.id, tx, now);
 
     const resolved = await resolveContractRequest(
       {
@@ -94,6 +101,9 @@ export async function requestTransfer(
       // Retomó un pendiente de pago con tarjeta: no se puede pagar por transferencia (Fase 5).
       throw new PendingNotTransferError(contract.reference);
     }
+
+    // Desde aquí el lugar lo ocupa la transferencia, hasta que se confirma o vence (A53).
+    await closeWaitlistEntry(customer.id, "joined", tx, now);
 
     // Si el pendiente era de pago con tarjeta, su sesión de Checkout ya no corresponde (A20).
     let staleSessionId: string | null = null;
