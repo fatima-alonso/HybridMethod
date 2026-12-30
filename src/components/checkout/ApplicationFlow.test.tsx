@@ -584,8 +584,14 @@ describe("lista de espera (Fase 17, DECISIONS A53)", () => {
   it("sin lugares: lo dice, no se une solo, y al unirse muestra su elección", async () => {
     await reachPaymentStep();
     reply("/api/checkout", 409, noPlace());
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
     await payWithSubscription();
-    await screen.findByRole("heading", { name: "Por ahora no hay lugares" });
+    const title = await screen.findByRole("heading", { name: "Por ahora no hay lugares" });
+    // El título queda arriba, para que el botón se vea sin desplazarse.
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+    expect(document.activeElement).toBe(title);
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
     expect(screen.getByText("HM RUN · Suscripción mensual")).toBeTruthy();
     expect(screen.getByText("No se te cobró nada.")).toBeTruthy();
     expect(calls.map((call) => call.url)).not.toContain("/api/waitlist");

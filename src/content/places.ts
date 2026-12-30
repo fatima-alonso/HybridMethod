@@ -110,7 +110,9 @@ export const DECLINE_PAGE = {
 } as const;
 
 export const WAITLIST_API_MESSAGES = {
-  noPlace: "Por ahora no hay lugares. No se te cobró nada.",
+  /** Solo se ve en una página abierta desde antes de publicar la Fase 17, que no conoce la lista. */
+  noPlace:
+    "Por ahora no hay lugares. No se te cobró nada. Actualiza la página para unirte a la lista de espera.",
   alreadyHasPlace: "Ya tienes un lugar: regresa y elige cómo pagar.",
   offerUnavailable: OFFER_PAGE.unavailable,
   savedDataMissing: "No encontramos tus datos. Inscríbete otra vez en la página.",

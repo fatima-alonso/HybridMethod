@@ -167,7 +167,6 @@ export const CHECKOUT_RETURN_PAGES = {
     lead: "Estamos procesando tu pago. En cuanto se confirme te llegarán por correo tu confirmación de compra y la bienvenida a tu programa.",
     steps: [
       "Revisa tu correo (y la carpeta de spam) en los próximos minutos.",
-      "Si pagaste en efectivo o con otro método que tarda en confirmarse, te avisaremos cuando se acredite.",
       "Ferro te escribirá por WhatsApp y te entregará tu plan en 3 a 5 días hábiles. Si te pedimos pruebas iniciales en el correo, el plazo cuenta desde que envías tus resultados.",
     ],
     home: "Volver al inicio",
