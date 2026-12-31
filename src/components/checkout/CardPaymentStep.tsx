@@ -55,6 +55,11 @@ type Props = {
   checkout: CheckoutCreated;
   /** Regresa a elegir la forma de pago. La sesión sigue abierta y se reutiliza si vuelve. */
   onBack: () => void;
+  /**
+   * Se aplicó un cupón que deja la suscripción en $0 solo por un tiempo: pide el formulario con tarjeta
+   * (DECISIONS A54). Responde `false` si no se pudo y se sigue con el actual.
+   */
+  onLimitedCoupon?: (couponCode: string) => Promise<boolean>;
 };
 
 type LoadState = "loading" | "ready" | "error";
@@ -83,6 +88,11 @@ export function discountSummary(session: StripeCheckoutSession): AppliedDiscount
   };
 }
 
+function cardNote(duration: AppliedDiscountSummary["duration"], cardRequired = false) {
+  if (duration === "forever") return "forever";
+  return cardRequired ? "required" : "limited";
+}
+
 /** Centavos → texto decimal exacto, sin pasar por `float` (CLAUDE.md). */
 function fromMinor(minor: number): `${number}` {
   const sign = minor < 0 ? "-" : "";
@@ -95,13 +105,37 @@ function fromMinor(minor: number): `${number}` {
  * RF-07, RF-08, DECISIONS A27, A29, A31), para el pago único o el primer mes de la suscripción. La tarjeta la captura Stripe en su propio iframe (RN-10). Al pagar,
  * el formulario lleva al cliente a `/pago/exito`; el servicio se activa solo con el webhook.
  */
-export function CardPaymentStep({ checkout, onBack }: Props) {
+export function CardPaymentStep({ checkout, onBack, onLimitedCoupon }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<LoadState>("loading");
   const [error, setError] = useState<string | null>(null);
   const [discount, setDiscount] = useState<AppliedDiscountSummary | null>(null);
+  const [updating, setUpdating] = useState(false);
+  const checkedCoupon = useRef<string | null>(null);
   const { clientSecret, publishableKey, returnUrl } = checkout;
   const subscription = checkout.mode === "subscription";
+
+  // Cupón de $0 que termina, en un formulario que no pediría la tarjeta.
+  const limitedCoupon =
+    subscription &&
+    !checkout.cardRequired &&
+    discount?.totalMinor === 0 &&
+    discount.duration !== "forever"
+      ? discount.promotionCode
+      : null;
+  useEffect(() => {
+    if (!limitedCoupon) {
+      checkedCoupon.current = null;
+      return;
+    }
+    if (!onLimitedCoupon || checkedCoupon.current === limitedCoupon) return;
+    checkedCoupon.current = limitedCoupon;
+    setUpdating(true);
+    // Si se cambia de formulario, este componente se desmonta.
+    onLimitedCoupon(limitedCoupon).then((replaced) => {
+      if (!replaced) setUpdating(false);
+    });
+  }, [limitedCoupon, onLimitedCoupon]);
 
   useEffect(() => {
     let cancelled = false;
@@ -183,7 +217,9 @@ export function CardPaymentStep({ checkout, onBack }: Props) {
             {discount.duration === "repeating" && discount.months
               ? CARD_STEP.discountDuration.repeating(discount.months)
               : CARD_STEP.discountDuration[discount.duration === "forever" ? "forever" : "once"]}
-            {discount.totalMinor === 0 ? ` ${CARD_STEP.courtesyCardNote}` : ""}
+            {discount.totalMinor === 0
+              ? ` ${CARD_STEP.courtesyCardNote[cardNote(discount.duration, checkout.cardRequired)]}`
+              : ""}
           </p>
         ) : null}
         {subscription ? <p className="text-sm text-bone/70">{CARD_STEP.subscriptionNote}</p> : null}
@@ -199,7 +235,17 @@ export function CardPaymentStep({ checkout, onBack }: Props) {
           {CARD_STEP.loadError}
         </p>
       ) : null}
-      <div ref={containerRef} className="min-h-24" data-testid="stripe-checkout-form" />
+      {updating ? (
+        <p role="status" className="text-bone/70">
+          {CARD_STEP.updating}
+        </p>
+      ) : null}
+      <div
+        ref={containerRef}
+        inert={updating}
+        className={`min-h-24 ${updating ? "opacity-40" : ""}`}
+        data-testid="stripe-checkout-form"
+      />
       <p role="alert" className="min-h-6 font-semibold text-volt">
         {error ?? ""}
       </p>

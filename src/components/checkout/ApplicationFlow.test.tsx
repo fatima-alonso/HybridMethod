@@ -327,7 +327,7 @@ describe("ApplicationFlow (SDD §8.1, §8.4)", () => {
     expect(screen.getByText(/−\$1,080/)).toBeTruthy();
     expect(screen.getByText("Sin costo (cortesía)")).toBeTruthy();
     expect(screen.getByText(/El descuento aplica en cada renovación/)).toBeTruthy();
-    expect(screen.getByText(/no se te cobrará mientras tengas el descuento/)).toBeTruthy();
+    expect(screen.getByText(/No necesitas registrar una tarjeta/)).toBeTruthy();
 
     // Si quita el código, vuelve al precio normal.
     act(() => {
@@ -337,6 +337,53 @@ describe("ApplicationFlow (SDD §8.1, §8.4)", () => {
       });
     });
     expect(screen.queryByText(/Descuento/)).toBeNull();
+  });
+
+  describe("cupón de $0 que dura unos meses (A54)", () => {
+    const limited = {
+      total: { total: { minorUnitsAmount: 0 }, discount: { minorUnitsAmount: 108000 } },
+      discountAmounts: [
+        { promotionCode: "DOS-MESES", recurring: { type: "repeating", durationInMonths: 2 } },
+      ],
+    };
+    async function openForm() {
+      await reachPaymentStep();
+      reply("/api/checkout", 201, checkoutCreated({ mode: "subscription", amount: "1080.00" }));
+      fireEvent.click(screen.getByRole("radio", { name: /Suscripción mensual/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+      await screen.findByText("Formulario de Stripe");
+    }
+
+    it("cambia una sola vez al formulario que pide tarjeta", async () => {
+      await openForm();
+      reply(
+        "/api/checkout",
+        200,
+        checkoutCreated({
+          mode: "subscription",
+          amount: "1080.00",
+          clientSecret: "cs_test_2_secret_y",
+          cardRequired: true,
+        }),
+      );
+      await act(async () => stripeJs.sdkHandlers.change?.(limited));
+      await waitFor(() =>
+        expect(stripeJs.sdkOptions.at(-1)).toMatchObject({ clientSecret: "cs_test_2_secret_y" }),
+      );
+      expect(calls.at(-1)?.body).toMatchObject({ mode: "subscription", couponCode: "DOS-MESES" });
+      const sent = calls.length;
+      await act(async () => stripeJs.sdkHandlers.change?.(limited));
+      expect(calls).toHaveLength(sent);
+      expect(screen.getByText(/Registra tu tarjeta para los cobros/)).toBeTruthy();
+    });
+
+    it("si no se puede, conserva el formulario y pide registrar la tarjeta después", async () => {
+      await openForm();
+      reply("/api/checkout", 503, { success: false, error: "payments_unavailable", message: "x" });
+      await act(async () => stripeJs.sdkHandlers.change?.(limited));
+      expect(screen.getByText(/registra una en «Administrar mi suscripción»/)).toBeTruthy();
+      expect(screen.queryByText(/Actualizando el formulario/)).toBeNull();
+    });
   });
 
   it("pago único: si Stripe no está disponible muestra el aviso y deja elegir otra forma", async () => {
@@ -593,7 +640,7 @@ describe("lista de espera (Fase 17, DECISIONS A53)", () => {
     expect(document.activeElement).toBe(title);
     Reflect.deleteProperty(Element.prototype, "scrollIntoView");
     expect(screen.getByText("HM RUN · Suscripción mensual")).toBeTruthy();
-    expect(screen.getByText("No se te cobró nada.")).toBeTruthy();
+    expect(screen.queryByText(/cobró/)).toBeNull();
     expect(calls.map((call) => call.url)).not.toContain("/api/waitlist");
 
     reply("/api/waitlist", 200, joined);

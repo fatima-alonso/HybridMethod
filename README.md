@@ -261,15 +261,17 @@ vez en live.
    `CORTESIA-ANA-7Q2K`, y una **fecha de vencimiento** corta (p. ej. 7 días). Un código fácil de adivinar
    (`CORTESIA-ANA`) lo podría canjear otra persona antes (DECISIONS A36). Evita caracteres que se confunden (O/0,
    I/1).
-3. La persona se inscribe en la landing con **"Suscripción mensual con tarjeta"**, escribe su código y registra su
-   tarjeta: ve "Sin costo (cortesía)" y paga $0. Cada mes se renueva en $0 y te llega la renovación con el botón de
-   entrega, como con cualquier cliente. La tarjeta no se cobra mientras tenga el cupón.
+3. La persona se inscribe en la landing con **"Suscripción mensual con tarjeta"** y escribe su código: ve
+   "Sin costo (cortesía)", paga $0 y el formulario deja de pedir la tarjeta (DECISIONS A54). Cada mes se renueva en $0 y
+   te llega la renovación con el botón de entrega, como con cualquier cliente.
 4. **Para terminarla**, en Stripe → Customers → la suscripción de la persona:
    - **Cancel subscription** (de inmediato o al final del periodo): les llega el aviso de fin, sin cobro.
    - O **quitar el cupón** (*Remove discount*) si va a seguir pagando: les llega "Tu descuento terminó" con el precio y
-     la fecha del siguiente cobro. Avísale antes por WhatsApp.
-   - No uses cupones de duración fija para cortesías: al terminar, Stripe cobraría el precio normal sin preguntar.
-5. Si alguien no quiere dar su tarjeta: **"Pago único con tarjeta"** con un código del 100 %. Cubre un mes; el siguiente
+     la fecha del siguiente cobro. Avísale antes por WhatsApp: si no tiene tarjeta registrada, debe agregarla en
+     "Administrar mi suscripción" o el cobro fallará.
+   - No uses cupones de duración fija para cortesías: al terminar, Stripe cobra el precio normal sin preguntar. Por
+     eso, con un cupón del 100 % que termina, el formulario sí pide la tarjeta.
+5. Para regalar un solo mes: **"Pago único con tarjeta"** con un código del 100 %. Cubre un mes; el siguiente
    mes necesita otro código.
 
 **Poner un cupón a mano a una suscripción que ya existe** (p. ej. convertir en cortesía a alguien que ya paga): en

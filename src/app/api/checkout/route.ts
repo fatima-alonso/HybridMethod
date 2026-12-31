@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
     );
     if (!body.ok) return body.response;
 
-    const { contract, program, outcome, clientSecret, publishableKey, returnUrl } =
+    const { contract, program, outcome, clientSecret, cardRequired, publishableKey, returnUrl } =
       await requestCheckout(
         {
           verifiedEmail: session.email,
@@ -65,6 +65,7 @@ export async function POST(request: NextRequest) {
           programSlug: body.data.program,
           mode: body.data.mode,
           pendingAction: body.data.pendingAction,
+          couponCode: body.data.couponCode,
         },
         { ip, userAgent: getUserAgent(request) },
       );
@@ -72,6 +73,7 @@ export async function POST(request: NextRequest) {
     return jsonOk(
       {
         clientSecret,
+        cardRequired,
         publishableKey,
         returnUrl,
         mode: body.data.mode,

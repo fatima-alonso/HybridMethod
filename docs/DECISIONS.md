@@ -759,6 +759,8 @@ Los correos se envían después de confirmar la transacción; un fallo se regist
 revierte nada.
 
 ### A34. Fase 7B: cupones de descuento y cortesías (2026-11-27)
+**La tarjeta en las suscripciones de $0 cambió en A54:** solo se pide si el descuento termina.
+
 Decisiones de la dueña del proyecto (B17, B18) y puntos que el SDD no definía, resueltos así al implementar. Todos son
 reversibles.
 
@@ -1306,11 +1308,29 @@ apartado de la lista (48 horas); transferencia por confirmar; o pagando con tarj
   lo promete.
 - **Al publicar,** el cupo empieza en 10 y 5 con los clientes que ya hay; si son más, nadie pierde su lugar.
 
+**Sin "No se te cobró nada" (2026-12-30).** Pedido de la dueña del proyecto: la pantalla "Por ahora no hay lugares" sale antes
+del formulario de tarjeta, así que la frase de la maqueta sobraba.
+
 **Pestañas abiertas desde antes de publicar.** Tienen el código anterior y no conocen la lista: con el cupo lleno muestran el
 aviso del servidor como un error, sin cobrar nada. Por eso ese aviso pide actualizar la página. Visto al probar en staging.
 
 **Aviso de privacidad:** datos de la lista y el correo que Ferro registra al invitar; fecha, 30 de diciembre de 2026. Las
 condiciones no cambian.
+
+### A54. Una suscripción de $0 pide tarjeta solo si después habrá un cobro (2026-12-30)
+Decisión de la dueña del proyecto al probar la Fase 17; reemplaza lo que decía A34 (siempre se pedía). El pago único de $0
+nunca la ha pedido, y con cualquier importe mayor a $0 siempre se pide.
+- **Cupón del 100 % para siempre** (amigos y cortesías): no se pide. La suscripción se crea con
+  `payment_method_collection: "if_required"` y el formulario quita la tarjeta cuando el total queda en $0. Cada factura es
+  de $0 y se paga sola. Cuentan como amigos igual que antes: depende del pago de $0 con descuento, no de la tarjeta.
+- **Cupón del 100 % por uno o varios meses:** sí se pide, porque después se cobra. Stripe no permite cambiar esa opción en una
+  sesión abierta: al aplicarse el código, la página manda solo su texto (`couponCode`), el servidor consulta en Stripe cuánto
+  dura y abre otra sesión con el cupón ya puesto y `payment_method_collection: "always"`. Si eso falla, el cliente sigue con el
+  formulario que tenía, sin tarjeta, y se le pide registrar una en "Administrar mi suscripción".
+- En ese formulario no se puede cambiar el código; "Elegir otra forma de pago" y continuar abre uno nuevo.
+- **Si Ferro le quita el cupón a alguien sin tarjeta,** el siguiente cobro falla y sigue el camino de un pago fallido. Por eso
+  "Tu descuento terminó" pide registrar una tarjeta antes.
+- **Una suscripción abierta de antes del cambio** no se reutiliza: se expira y se abre otra.
 
 ## B. Decisiones pendientes (de SRS §13.2 / SDD §13)
 

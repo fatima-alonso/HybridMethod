@@ -20,6 +20,7 @@ import {
   PendingNotCardError,
   ProgramUnavailableError,
 } from "./errors";
+import { limitedPromotionCodeId } from "./discount.service";
 import {
   assertPlace,
   CHECKOUT_SESSION_MINUTES,
@@ -67,6 +68,8 @@ export type CheckoutRequestInput = {
   /** `payment` (pago único) o `subscription` (suscripción mensual). Por defecto, `payment`. */
   mode?: CheckoutMode;
   pendingAction?: PendingAction;
+  /** Código ya aplicado en el formulario que dejó la suscripción en $0 (DECISIONS A54). */
+  couponCode?: string;
 };
 
 export type CheckoutRequestResult = {
@@ -76,6 +79,8 @@ export type CheckoutRequestResult = {
   outcome: ContractRequestOutcome;
   /** `client_secret` de la sesión de Embedded Checkout (DECISIONS A27). */
   clientSecret: string;
+  /** El formulario ya trae el cupón aplicado y pide tarjeta: su descuento termina (DECISIONS A54). */
+  cardRequired: boolean;
   /** Clave publicable para montar el formulario en el navegador (misma cuenta y modo). */
   publishableKey: string;
   /** Página a la que el formulario lleva al cliente al terminar de pagar (solo informa). */
@@ -121,7 +126,8 @@ function checkoutPublishableKey(): string {
  *    comprueba que haya lugar (si no, no guarda nada; Fase 17, A53), lo aparta y resuelve la
  *    contratación (nuevo, reutilizado, retomado o cambiado; SDD §7.3). Si el pendiente cambió de
  *    una transferencia, invalida su enlace; si tenía otra sesión de Checkout, la suelta.
- * 3. Reutiliza la sesión abierta del contrato o crea una nueva y la guarda en el contrato.
+ * 3. Reutiliza la sesión abierta del contrato o crea una nueva y la guarda en el contrato. Con
+ *    `couponCode` de un descuento que termina, la sesión lleva ese cupón y siempre pide tarjeta.
  *
  * Lanza `PaymentsUnavailableError` (sin Stripe o con un Price que no coincide),
  * `NoPlaceError`, `CheckoutInProgressError`, `PendingNotCardError` y los errores de las reglas de contratación.
@@ -221,15 +227,24 @@ export async function requestCheckout(
     verifiedPrices.get(program.id) ?? (await verifyProgramPrice(stripe, program, priceKind));
 
   try {
-    const clientSecret = await openCheckoutSession(
+    const { clientSecret, cardRequired } = await openCheckoutSession(
       stripe,
-      { contract, customer, program, priceId, mode },
+      { contract, customer, program, priceId, mode, couponCode: input.couponCode },
       db,
       now,
     );
     contract = await db.contract.findUniqueOrThrow({ where: { id: contract.id } });
     const returnUrl = `${getConfig().APP_URL}${CHECKOUT_RETURN_PATH}`;
-    return { contract, program, customer, outcome, clientSecret, publishableKey, returnUrl };
+    return {
+      contract,
+      program,
+      customer,
+      outcome,
+      clientSecret,
+      cardRequired,
+      publishableKey,
+      returnUrl,
+    };
   } catch (error) {
     if (error instanceof CheckoutInProgressError || error instanceof PaymentsUnavailableError) {
       throw error;
@@ -254,34 +269,49 @@ async function openCheckoutSession(
     program: Program;
     priceId: string;
     mode: CheckoutMode;
+    couponCode?: string;
   },
   db: Db,
   now: Date,
-): Promise<string> {
-  const { contract, customer, program, priceId, mode } = input;
+): Promise<{ clientSecret: string; cardRequired: boolean }> {
+  const { contract, customer, program, priceId, mode, couponCode } = input;
   const previous = contract.stripeCheckoutSessionId;
+  const stripeCustomerId = await ensureStripeCustomer(customer, stripe, db);
+  // El navegador solo dice qué código se aplicó; cuánto dura lo responde Stripe.
+  const limitedCoupon =
+    mode === "subscription" && couponCode
+      ? await limitedPromotionCodeId(stripe, couponCode, stripeCustomerId)
+      : null;
+  const cardRequired = limitedCoupon !== null;
+  const cardCollection = cardRequired ? "always" : "if_required";
+  let replaced: string | null = null;
 
   if (previous) {
     const session = await stripe.checkout.sessions.retrieve(previous);
     if (session.status === "complete") throw new CheckoutInProgressError(contract.reference);
     const samePrice = await sessionUsesPrice(stripe, session, priceId);
     // Una sesión abierta se reutiliza si cobra el mismo Price y es del formulario actual (una de
-    // `embedded_page`, de antes de A29, no se puede montar con el formulario nuevo).
+    // `embedded_page`, de antes de A29, no se puede montar con el formulario nuevo; una suscripción
+    // de antes de A54 pediría la tarjeta aunque el total sea $0).
     if (
       session.status === "open" &&
       session.client_secret &&
       samePrice &&
       session.mode === mode &&
-      session.ui_mode === "form"
+      session.ui_mode === "form" &&
+      (mode !== "subscription" || session.payment_method_collection === cardCollection) &&
+      (!cardRequired || sessionPromotionCodeId(session) === limitedCoupon)
     ) {
-      return session.client_secret;
+      return { clientSecret: session.client_secret, cardRequired };
     }
-    if (session.status === "open") {
+    // Al cambiar a la sesión con tarjeta, la anterior se expira hasta tener la nueva: si Stripe falla, el
+    // cliente conserva el formulario que ya tiene abierto.
+    if (session.status === "open" && cardRequired) replaced = session.id;
+    else if (session.status === "open") {
       await expireCheckoutSessionQuietly(stripe, session.id, contract.reference);
     }
   }
 
-  const stripeCustomerId = await ensureStripeCustomer(customer, stripe, db);
   const metadata = { contractId: contract.id, reference: contract.reference };
   const description = `${program.name} · ${contract.reference}`;
   const modeParams: Partial<Stripe.Checkout.SessionCreateParams> =
@@ -291,9 +321,8 @@ async function openCheckoutSession(
           // `invoice.paid` encuentra el contrato aunque llegue antes que `checkout.session.completed`.
           // La tarjeta queda guardada en la suscripción para las renovaciones (en Stripe, nunca aquí).
           subscription_data: { metadata, description },
-          // Siempre se pide la tarjeta, también con un cupón del 100 % (cortesía): así un cupón de
-          // "primer mes gratis" cobra el segundo mes (DECISIONS A34).
-          payment_method_collection: "always",
+          // Con un total de $0 no se pide tarjeta, salvo que el descuento termine (DECISIONS A54).
+          payment_method_collection: cardCollection,
         }
       : {
           payment_intent_data: { metadata, description },
@@ -309,7 +338,10 @@ async function openCheckoutSession(
     ...modeParams,
     // Códigos de descuento que Ferro crea en Stripe (Fase 7B, DECISIONS A34): el formulario muestra el
     // campo y Stripe calcula el descuento; el importe nunca sale del navegador.
-    allow_promotion_codes: true,
+    // Stripe no acepta el campo junto con un cupón ya aplicado.
+    ...(limitedCoupon
+      ? { discounts: [{ promotion_code: limitedCoupon }] }
+      : { allow_promotion_codes: true }),
     // El lugar se aparta mientras el formulario está abierto: si se deja a medias, se libera (A53).
     expires_at: Math.floor(Date.now() / 1000) + CHECKOUT_SESSION_MINUTES * 60,
     locale: "es-419",
@@ -325,7 +357,8 @@ async function openCheckoutSession(
   if (!session.client_secret) throw new Error("Stripe no devolvió el client_secret de Checkout.");
 
   if (await attachCheckoutSession(contract.id, session.id, previous, db, now)) {
-    return session.client_secret;
+    if (replaced) await expireCheckoutSessionQuietly(stripe, replaced, contract.reference);
+    return { clientSecret: session.client_secret, cardRequired };
   }
 
   // Otra solicitud simultánea guardó otra sesión (o el contrato dejó de estar pendiente): se usa
@@ -338,7 +371,16 @@ async function openCheckoutSession(
   const winner = await stripe.checkout.sessions.retrieve(current.stripeCheckoutSessionId);
   if (winner.status !== "open" || !winner.client_secret)
     throw new CheckoutInProgressError(contract.reference);
-  return winner.client_secret;
+  return {
+    clientSecret: winner.client_secret,
+    cardRequired: mode === "subscription" && winner.payment_method_collection === "always",
+  };
+}
+
+/** Código promocional aplicado en una sesión de Checkout. */
+function sessionPromotionCodeId(session: Stripe.Checkout.Session): string | null {
+  const ref = session.discounts?.[0]?.promotion_code;
+  return typeof ref === "string" ? ref : (ref?.id ?? null);
 }
 
 async function sessionUsesPrice(

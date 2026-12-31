@@ -475,12 +475,12 @@ export class FakeStripe {
   };
 
   asSession(session: FakeSession): Stripe.Checkout.Session {
-    const { params: _params, line_items: _items, promotionCodeId, subtotal, ...rest } = session;
-    void _params;
+    const { params, line_items: _items, promotionCodeId, subtotal, ...rest } = session;
     void _items;
     const promo = promotionCodeId ? this.promotionCodes.get(promotionCodeId) : null;
     return {
       ...rest,
+      payment_method_collection: params.payment_method_collection ?? "always",
       amount_subtotal: subtotal,
       total_details: {
         amount_discount: subtotal - (session.amount_total ?? subtotal),
@@ -561,6 +561,20 @@ export class FakeStripe {
       if (!promo) throw new MissingResourceError(id);
       return { id: promo.id, object: "promotion_code", code: promo.code } as Stripe.PromotionCode;
     },
+    list: async (params: Stripe.PromotionCodeListParams) => ({
+      data: [...this.promotionCodes.values()]
+        .filter((promo) => promo.code.toUpperCase() === params.code?.toUpperCase())
+        .map((promo) => ({
+          id: promo.id,
+          object: "promotion_code",
+          code: promo.code,
+          customer: null,
+          promotion: {
+            type: "coupon",
+            coupon: { id: promo.couponId, object: "coupon", duration: promo.duration },
+          },
+        })),
+    }),
   };
 
   readonly checkout = {
@@ -568,6 +582,10 @@ export class FakeStripe {
       create: async (params: Stripe.Checkout.SessionCreateParams) => {
         this.calls.sessionCreate += 1;
         if (this.failSessionCreate) throw this.failSessionCreate;
+        if (params.discounts && params.allow_promotion_codes !== undefined) {
+          throw new Error("Stripe no acepta `discounts` junto con `allow_promotion_codes`.");
+        }
+        const promo = this.promotionCodes.get(params.discounts?.[0]?.promotion_code ?? "");
         const items = (params.line_items ?? []).map((item) => ({
           price: item.price!,
           quantity: item.quantity ?? 1,
@@ -589,13 +607,13 @@ export class FakeStripe {
           customer: (params.customer as string | undefined) ?? null,
           client_reference_id: params.client_reference_id ?? null,
           metadata: { ...(params.metadata as Record<string, string>) },
-          amount_total: amount,
+          amount_total: amount - (promo ? this.discountFor(promo, amount) : 0),
           currency: this.prices.get(items[0]?.price ?? "")?.currency ?? "mxn",
           payment_intent: null,
           subscription: null,
           line_items: items,
           params,
-          promotionCodeId: null,
+          promotionCodeId: promo?.id ?? null,
           subtotal: amount,
         };
         this.sessions.set(id, session);

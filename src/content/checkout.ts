@@ -61,9 +61,16 @@ export const CARD_STEP = {
       `El descuento aplica en tus primeros ${months} ${months === 1 ? "mes" : "meses"}.`,
     once: "El descuento aplica solo en este primer cobro; después pagas el precio normal.",
   },
-  /** Con un cupón del 100 % se pide la tarjeta igual (DECISIONS A34). */
-  courtesyCardNote:
-    "Registramos tu tarjeta para la suscripción, pero no se te cobrará mientras tengas el descuento.",
+  /** Mientras se cambia al formulario que pide tarjeta (cupón de $0 que termina, DECISIONS A54). */
+  updating: "Actualizando el formulario con tu cupón…",
+  /** Con un total de $0 no se pide tarjeta, salvo que el descuento termine (DECISIONS A54). */
+  courtesyCardNote: {
+    forever: "No necesitas registrar una tarjeta.",
+    limited:
+      "Hoy no necesitas tarjeta, pero registra una en «Administrar mi suscripción» antes de tu primer cobro.",
+    required:
+      "Hoy no se te cobra nada. Registra tu tarjeta para los cobros después de que termine tu descuento.",
+  },
 } as const;
 
 /** Nombre de cada modalidad para el aviso del pendiente. */

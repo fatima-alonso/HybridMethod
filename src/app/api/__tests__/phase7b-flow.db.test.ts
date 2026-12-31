@@ -47,7 +47,7 @@ const COOKIE = "hm_verification";
 const EMAIL = "ana@example.com";
 let ipCounter = 0;
 
-function checkout(mode: "payment" | "subscription", program = "hm-run") {
+function checkout(mode: "payment" | "subscription", program = "hm-run", extra: object = {}) {
   const headers = new Headers({ "content-type": "application/json" });
   headers.set("x-forwarded-for", `10.8.0.${++ipCounter % 250}`);
   headers.set("cookie", `${COOKIE}=${createVerificationSessionToken(EMAIL).token}`);
@@ -61,6 +61,7 @@ function checkout(mode: "payment" | "subscription", program = "hm-run") {
         program,
         privacyAccepted: true,
         mode,
+        ...extra,
       }),
     }),
   );
@@ -149,7 +150,7 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 7B (cupones) con PostgreSQL", 
     expect(res.body).toMatchObject({ status: "processed" });
   };
 
-  it("el Checkout acepta códigos en los dos modos; la suscripción siempre pide la tarjeta", async () => {
+  it("el Checkout acepta códigos en los dos modos; la suscripción solo pide tarjeta si hay algo que cobrar", async () => {
     const oneTime = await open("payment");
     expect(fake.sessions.get(oneTime.sessionId)?.params).toMatchObject({
       allow_promotion_codes: true,
@@ -163,7 +164,87 @@ describe.skipIf(!testDatabaseUrl)("API de la Fase 7B (cupones) con PostgreSQL", 
     const subscription = await open("subscription");
     expect(fake.sessions.get(subscription.sessionId)?.params).toMatchObject({
       allow_promotion_codes: true,
-      payment_method_collection: "always",
+      payment_method_collection: "if_required",
+    });
+  });
+
+  it("no reutiliza una suscripción abierta que pedía la tarjeta siempre (A54)", async () => {
+    const first = await open("subscription");
+    fake.sessions.get(first.sessionId)!.params.payment_method_collection = "always";
+    const again = await checkout("subscription", "hm-run");
+    expect(again.status).toBe(200);
+    const { stripeCheckoutSessionId } = await prisma.contract.findUniqueOrThrow({
+      where: { id: first.contract.id },
+    });
+    expect(stripeCheckoutSessionId).not.toBe(first.sessionId);
+    expect(fake.sessions.get(first.sessionId)?.status).toBe("expired");
+  });
+
+  describe("cupón que deja la suscripción en $0 (A54)", () => {
+    const withCoupon = async (couponCode: string) => {
+      const res = await checkout("subscription", "hm-run", { couponCode });
+      return { status: res.status, body: await res.json() };
+    };
+
+    it("si dura unos meses, cambia a una sesión con el cupón puesto que pide tarjeta", async () => {
+      const promo = fake.addPromotionCode({
+        code: "DOS-MESES",
+        percentOff: 100,
+        duration: "repeating",
+        durationInMonths: 2,
+      });
+      const first = await open("subscription");
+      const swapped = await withCoupon("dos-meses");
+      expect(swapped).toMatchObject({ status: 200, body: { cardRequired: true } });
+      const { stripeCheckoutSessionId: id } = await prisma.contract.findUniqueOrThrow({
+        where: { id: first.contract.id },
+      });
+      expect(fake.sessions.get(first.sessionId)?.status).toBe("expired");
+      expect(fake.sessions.get(id!)?.params).toMatchObject({
+        payment_method_collection: "always",
+        discounts: [{ promotion_code: promo.id }],
+      });
+      // Repetirlo reutiliza la misma sesión.
+      expect((await withCoupon("DOS-MESES")).body.clientSecret).toBe(swapped.body.clientSecret);
+
+      const started = fake.startSubscription(id!);
+      await webhook(stripeEvent("checkout.session.completed", started.session));
+      await webhook(stripeEvent("invoice.paid", started.invoice));
+      const contract = await prisma.contract.findUniqueOrThrow({
+        where: { id: first.contract.id },
+      });
+      expect(contract.status).toBe("active");
+    });
+
+    it("si es para siempre o no existe, sigue la misma sesión sin pedir tarjeta", async () => {
+      fake.addPromotionCode({ code: "CORTESIA-ANA", percentOff: 100, duration: "forever" });
+      const first = await open("subscription");
+      for (const code of ["CORTESIA-ANA", "NO-EXISTE"]) {
+        expect((await withCoupon(code)).body).toMatchObject({ cardRequired: false });
+      }
+      expect(fake.calls.sessionCreate).toBe(1);
+      expect(fake.sessions.get(first.sessionId)?.status).toBe("open");
+    });
+
+    it("si Stripe falla al cambiar, la sesión anterior sigue abierta", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      fake.addPromotionCode({ code: "UN-MES", percentOff: 100, duration: "once" });
+      const first = await open("subscription");
+      fake.failSessionCreate = new Error("caído");
+      expect((await withCoupon("UN-MES")).status).toBe(503);
+      expect(fake.sessions.get(first.sessionId)?.status).toBe("open");
+    });
+
+    it("al volver a elegir la forma de pago, el formulario permite otro código", async () => {
+      fake.addPromotionCode({ code: "UN-MES", percentOff: 100, duration: "once" });
+      const first = await open("subscription");
+      await withCoupon("UN-MES");
+      const again = await (await checkout("subscription", "hm-run")).json();
+      expect(again.cardRequired).toBe(false);
+      const { stripeCheckoutSessionId: id } = await prisma.contract.findUniqueOrThrow({
+        where: { id: first.contract.id },
+      });
+      expect(fake.sessions.get(id!)?.params).toMatchObject({ allow_promotion_codes: true });
     });
   });
 

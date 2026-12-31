@@ -41,6 +41,32 @@ export async function resolvePromotionCode(
   }
 }
 
+/**
+ * ID del código promocional si su descuento termina (`once` o `repeating`): después habrá un cobro y
+ * hace falta una tarjeta (DECISIONS A54). `null` si dura para siempre, si no existe o si es de otro
+ * cliente.
+ */
+export async function limitedPromotionCodeId(
+  stripe: Pick<Stripe, "promotionCodes">,
+  code: string,
+  stripeCustomerId: string,
+): Promise<string | null> {
+  const found = await stripe.promotionCodes.list({
+    code,
+    active: true,
+    limit: 10,
+    expand: ["data.promotion.coupon"],
+  });
+  const owner = (promo: Stripe.PromotionCode) =>
+    typeof promo.customer === "string" ? promo.customer : (promo.customer?.id ?? null);
+  const promo =
+    found.data.find((p) => owner(p) === stripeCustomerId) ??
+    found.data.find((p) => owner(p) === null);
+  const coupon = promo?.promotion.coupon;
+  if (!promo || !coupon || typeof coupon === "string") return null;
+  return coupon.duration === "forever" ? null : promo.id;
+}
+
 /** Descuento de una sesión de Checkout en modo `payment`, o `null` si no lleva cupón. */
 export async function checkoutSessionDiscount(
   session: Stripe.Checkout.Session,

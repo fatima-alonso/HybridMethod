@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Versión** | 1.22 |
+| **Versión** | 1.23 |
 | **Estado** | Actualizado para desarrollo |
 | **Producto** | THE HYBRID METHOD / by Ferro Fits |
 | **Tipo de sistema** | Landing page informativa y plataforma básica de contratación y pagos |
@@ -15,6 +15,7 @@
 | 1.4 | 2026-11-23 | Se incorporan las decisiones de `docs/DECISIONS.md` (A1–A8): verificación de correo obligatoria antes de contratar, confirmación de transferencias con enlace + PIN, eliminación de la acción de rechazo, mismo precio para el pago único y la suscripción, y expiración de enlaces definida. |
 | 1.5 | 2026-11-23 | RF-05: se define el formato permitido del número de WhatsApp (DECISIONS A11). |
 | 1.6 | 2026-11-23 | RF-04/RF-05: WhatsApp de cualquier país con selector de lada (México por defecto), validado por país y guardado en E.164 (DECISIONS A15, reemplaza a A11). |
+| 1.23 | 2026-12-30 | RN-16: una suscripción de $0 pide tarjeta solo si el descuento termina (DECISIONS A54). |
 | 1.22 | 2026-12-30 | Fase 17 (DECISIONS B27, A53): RF-30 cupo de clientes y de amigos, y lista de espera; RF-06, RF-14, RF-17, RF-25, RF-29, §2.1, §10 y §12. |
 | 1.21 | 2026-12-29 | Fase 16 (DECISIONS B26, A51): RF-29 recordatorios de renovación para pago único y transferencia, y cómo dejar de recibirlos; RF-14, RF-25, §2.1, §10 y §12. |
 | 1.20 | 2026-12-23 | Fase 15, parte 1 (DECISIONS B25, A50): el entrenador edita el nombre, el WhatsApp y el correo de un cliente desde su ficha (RF-15, RF-16, RF-25, §3.3 y §12). |
@@ -495,7 +496,7 @@ Quien paga con pago único o transferencia recibe correos automáticos para que 
 ### RF-30. Cupo y lista de espera
 El entrenador trabaja con un número limitado de personas (DECISIONS B27, A53): al inicio, 10 clientes y, aparte, 5 amigos con un cupón de cortesía.
 - **Ocupan un lugar,** uno por persona: quien tiene un mes pagado vigente; quien no ha renovado, hasta el final del día 7 después de que terminó su mes; quien tiene una transferencia por confirmar o está pagando con tarjeta; quien tiene un lugar apartado, y el amigo invitado que no ha pagado. Quien canceló su suscripción lo libera al terminar su mes pagado.
-- **Sin lugares,** el cliente llena sus datos, verifica su correo y elige cómo pagar como siempre. Al continuar se le dice que no hay lugares y que no se le cobró nada, y puede unirse a la lista o regresar. Regresar no guarda nada.
+- **Sin lugares,** el cliente llena sus datos, verifica su correo y elige cómo pagar como siempre. Al continuar se le dice que no hay lugares, antes de abrir ningún formulario de pago, y puede unirse a la lista o regresar. Regresar no guarda nada.
 - **Al liberarse un lugar,** se aparta 48 horas para la primera persona de la lista y le llega un correo para continuar, sin llenar sus datos otra vez; solo confirma su correo con un código. Si no paga a tiempo, sale de la lista y sigue la siguiente. Nadie nuevo se adelanta a la lista.
 - **Salir de la lista:** desde la página o con "Ya no me interesa" en el correo. Abrir ese enlace no cambia nada; se confirma con un botón.
 - **Admitir:** el entrenador puede apartarle un lugar a quien quiera, aunque no sea su turno o el cupo esté lleno; la ventana se lo advierte. Si es su amigo, lo marca y usa un lugar de amigos.
@@ -538,7 +539,7 @@ El entrenador trabaja con un número limitado de personas (DECISIONS B27, A53): 
 
 **RN-15. Contratos pendientes.** Un cliente tiene como máximo un contrato pendiente de pago, que vence tras 7 días sin actividad (RF-21).
 
-**RN-16. Cupones de descuento.** El entrenador crea cupones y códigos promocionales en Stripe; el cliente los escribe en el formulario de pago con tarjeta (pago único o suscripción) y Stripe calcula el descuento. La transferencia no lleva cupones. En la suscripción el cupón se acumula con su 10 % de descuento y dura lo que indique (un cobro, varios meses o siempre). Un cupón del 100 % es una cortesía: el servicio se activa y se renueva igual, sin costo, y la suscripción pide la tarjeta de todas formas. El sistema registra en cada pago el descuento y el código (DECISIONS A34).
+**RN-16. Cupones de descuento.** El entrenador crea cupones y códigos promocionales en Stripe; el cliente los escribe en el formulario de pago con tarjeta (pago único o suscripción) y Stripe calcula el descuento. La transferencia no lleva cupones. En la suscripción el cupón se acumula con su 10 % de descuento y dura lo que indique (un cobro, varios meses o siempre). Un cupón del 100 % es una cortesía: el servicio se activa y se renueva igual, sin costo, y no se pide tarjeta, salvo en una suscripción cuyo descuento termina, porque después se cobra (DECISIONS A54). El sistema registra en cada pago el descuento y el código (DECISIONS A34).
 
 ---
 
