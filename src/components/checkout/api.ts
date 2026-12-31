@@ -87,6 +87,8 @@ export type TransferCreated = {
 /** Respuesta de `POST /api/checkout`: lo necesario para montar Embedded Checkout (DECISIONS A27). */
 export type CheckoutCreated = {
   clientSecret: string;
+  /** Ya trae el cupón aplicado y pide tarjeta, porque su descuento termina (DECISIONS A54). */
+  cardRequired?: boolean;
   publishableKey: string;
   /** Página de "¡Gracias!" a la que lleva el formulario al terminar de pagar. */
   returnUrl: string;

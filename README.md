@@ -269,8 +269,8 @@ vez en live.
    - O **quitar el cupón** (*Remove discount*) si va a seguir pagando: les llega "Tu descuento terminó" con el precio y
      la fecha del siguiente cobro. Avísale antes por WhatsApp: si no tiene tarjeta registrada, debe agregarla en
      "Administrar mi suscripción" o el cobro fallará.
-   - No uses cupones de duración fija para cortesías: al terminar, Stripe intentaría cobrar el precio normal, y sin tarjeta
-     registrada el cobro fallaría.
+   - No uses cupones de duración fija para cortesías: al terminar, Stripe cobra el precio normal sin preguntar. Por
+     eso, con un cupón del 100 % que termina, el formulario sí pide la tarjeta.
 5. Para regalar un solo mes: **"Pago único con tarjeta"** con un código del 100 %. Cubre un mes; el siguiente
    mes necesita otro código.
 

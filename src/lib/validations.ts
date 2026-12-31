@@ -141,11 +141,17 @@ export type SavedTransferRequestBody = z.input<typeof savedTransferRequestSchema
  */
 export const checkoutRequestSchema = transferRequestSchema.extend({
   mode: z.enum(["payment", "subscription"], { error: "Modalidad de pago no disponible." }),
+  /**
+   * Código que el cliente ya aplicó en el formulario de Stripe y dejó la suscripción en $0. Solo sirve
+   * para que el servidor consulte en Stripe cuánto dura (DECISIONS A54).
+   */
+  couponCode: z.string().trim().min(1).max(100).optional(),
 });
 
 export const savedCheckoutRequestSchema = z.object({
   ...savedDataFields,
   mode: checkoutRequestSchema.shape.mode,
+  couponCode: checkoutRequestSchema.shape.couponCode,
 });
 
 export type CheckoutMode = z.infer<typeof checkoutRequestSchema>["mode"];

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { FLOW_ERRORS, PAYMENT_STEP, PAYMENT_TYPE_LABELS } from "@/content/checkout";
 import { isProgramSlug, type ProgramSlug } from "@/content/programs";
@@ -186,6 +186,43 @@ export function ApplicationFlow({ programs, countries, preselectedProgram, offer
     setError(failureMessage(result));
   }
 
+  /** Datos de la contratación para el servidor: los del formulario, o los guardados con un lugar apartado. */
+  const contractBody = useCallback(
+    (choice: {
+      program: ProgramSlug;
+      pendingAction?: "continue" | "change";
+    }): TransferRequestBody | SavedTransferRequestBody | null => {
+      if (!values) return null;
+      if (offer) return { ...choice, savedData: true };
+      return {
+        ...choice,
+        fullName: values.fullName,
+        whatsapp: { country: values.whatsappCountry, number: values.whatsapp },
+        privacyAccepted: values.privacyAccepted as true,
+      };
+    },
+    [offer, values],
+  );
+
+  /** Cambia al formulario que pide tarjeta, por un cupón de $0 que termina (DECISIONS A54). */
+  const cardProgram = step.name === "card" ? step.checkout.program.slug : null;
+  const onLimitedCoupon = useCallback(
+    async (couponCode: string): Promise<boolean> => {
+      if (!cardProgram || !isProgramSlug(cardProgram)) return false;
+      const base = contractBody({ program: cardProgram });
+      if (!base) return false;
+      const body = { ...base, mode: "subscription", couponCode };
+      const result = await postJson<CheckoutCreated>("/api/checkout", body);
+      if (!result.ok || !result.data.cardRequired) return false;
+      // Si mientras tanto regresó a elegir otra forma de pago, se queda ahí.
+      setStep((current) =>
+        current.name === "card" ? { name: "card", checkout: result.data } : current,
+      );
+      return true;
+    },
+    [cardProgram, contractBody],
+  );
+
   /**
    * Crea la contratación con `method` y el programa del formulario, o con `program` si se indica
    * (al continuar con un pendiente, se pide lo que tiene el pendiente, DECISIONS A20).
@@ -199,18 +236,10 @@ export function ApplicationFlow({ programs, countries, preselectedProgram, offer
     setMethod(method);
     setBusy(true);
     setError(null);
-    const choice = {
+    const base = contractBody({
       program: program ?? values.program,
       ...(pendingAction ? { pendingAction } : {}),
-    };
-    const base: TransferRequestBody | SavedTransferRequestBody = offer
-      ? { ...choice, savedData: true }
-      : {
-          ...choice,
-          fullName: values.fullName,
-          whatsapp: { country: values.whatsappCountry, number: values.whatsapp },
-          privacyAccepted: values.privacyAccepted as true,
-        };
+    });
     let result: ApiResult<TransferCreated | CheckoutCreated>;
     if (method === "transfer") {
       result = await postJson<TransferCreated>("/api/transfers", base);
@@ -365,6 +394,13 @@ export function ApplicationFlow({ programs, countries, preselectedProgram, offer
     case "subscriptionActive":
       return <SubscriptionActiveStep onBack={backToPayment} />;
     case "card":
-      return <CardPaymentStep checkout={step.checkout} onBack={backToPayment} />;
+      return (
+        <CardPaymentStep
+          key={step.checkout.clientSecret}
+          checkout={step.checkout}
+          onBack={backToPayment}
+          onLimitedCoupon={onLimitedCoupon}
+        />
+      );
   }
 }
